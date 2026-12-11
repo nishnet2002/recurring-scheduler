@@ -1,0 +1,89 @@
+export type CadenceType =
+  | 'every_n_days'
+  | 'weekly'
+  | 'biweekly'
+  | 'every_4_weeks'
+  | 'monthly';
+
+export type SkipPolicy = 'skip_cycle' | 'reschedule_soonest';
+
+export type OccurrenceStatus = 'pending' | 'completed' | 'skipped';
+
+export interface ClassMetadata {
+  classCode: string; // Single leading character derived from task code (e.g., '1', '2')
+  name: string;
+  colorHex: string;
+  description: string;
+}
+
+export interface TaskDefinition {
+  id: string; // Task code, e.g. '1A1', '2A'
+  classCode: string; // First character of id
+  label: string;
+  notes: string;
+  cadenceType: CadenceType;
+  intervalDays: number; // 2 for every 2 days, 7 weekly, 14 biweekly, 28 every_4_weeks, 30 approx monthly
+  effortWeight: number; // 1..5 scale used in load balancing & gradient
+  skipPolicy: SkipPolicy;
+  startDate: string; // YYYY-MM-DD
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface TaskOccurrence {
+  occurrenceId: string;
+  taskId: string;
+  scheduledDate: string; // YYYY-MM-DD
+  originalDate: string; // YYYY-MM-DD
+  status: OccurrenceStatus;
+  isPinned: boolean;
+  completedAt?: string;
+  skippedAt?: string;
+  note?: string;
+}
+
+export interface ScheduleSettings {
+  horizonStartDate: string; // YYYY-MM-DD
+  horizonDays: number; // 365
+  weekStartsOn: 0 | 1; // 0 = Sunday, 1 = Monday
+  dailyCapacityPoints: number; // Target max comfortable points/day (default 3)
+  weeklyCapacityPoints: number; // Target comfortable points/week (default 12)
+}
+
+export type MoveSeverity = 'optimal' | 'warning' | 'error';
+
+export interface MoveValidation {
+  severity: MoveSeverity;
+  hardViolation: boolean;
+  reasons: string[];
+}
+
+export interface RebalanceSummary {
+  effectiveFrom: string;
+  movedCount: number;
+  addedCount: number;
+  removedCount: number;
+  fourWeekOverlaps: number;
+  cooldownViolations: number;
+  peakDailyLoad: number;
+  peakDailyTasks: number;
+}
+
+export interface ScheduleSnapshot {
+  id: string;
+  label: string;
+  timestamp: string;
+  classes: ClassMetadata[];
+  tasks: TaskDefinition[];
+  occurrences: TaskOccurrence[];
+  settings: ScheduleSettings;
+}
+
+export interface ScheduleExportBundle {
+  schemaVersion: number;
+  exportedAt: string;
+  classes: ClassMetadata[];
+  tasks: TaskDefinition[];
+  occurrences: TaskOccurrence[];
+  settings: ScheduleSettings;
+}

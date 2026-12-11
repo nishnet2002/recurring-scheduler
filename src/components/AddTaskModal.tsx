@@ -1,0 +1,291 @@
+import React from 'react';
+import { CalendarPlus, Sparkles, X } from 'lucide-react';
+import {
+  defaultIntervalForCadence,
+  extractClassCode,
+  getDefaultClassColor,
+} from '../data/seedData';
+import type {
+  CadenceType,
+  ClassMetadata,
+  SkipPolicy,
+  TaskDefinition,
+} from '../types/schedule';
+import { getTodayISO } from '../utils/dates';
+
+interface AddTaskModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  existingTasks: TaskDefinition[];
+  classes: ClassMetadata[];
+  horizonStartDate: string;
+  onAddTask: (task: TaskDefinition) => void;
+}
+
+export const AddTaskModal: React.FC<AddTaskModalProps> = ({
+  isOpen,
+  onClose,
+  existingTasks,
+  classes,
+  horizonStartDate,
+  onAddTask,
+}) => {
+  const [code, setCode] = React.useState('');
+  const [label, setLabel] = React.useState('');
+  const [notes, setNotes] = React.useState('');
+  const [cadenceType, setCadenceType] = React.useState<CadenceType>('biweekly');
+  const [intervalDays, setIntervalDays] = React.useState(14);
+  const [effortWeight, setEffortWeight] = React.useState(1);
+  const [skipPolicy, setSkipPolicy] = React.useState<SkipPolicy>('skip_cycle');
+  const [startDate, setStartDate] = React.useState(getTodayISO());
+  const [error, setError] = React.useState('');
+
+  React.useEffect(() => {
+    if (isOpen) {
+      setCode('');
+      setLabel('');
+      setNotes('');
+      setCadenceType('biweekly');
+      setIntervalDays(14);
+      setEffortWeight(1);
+      setSkipPolicy('skip_cycle');
+      setStartDate(getTodayISO() >= horizonStartDate ? getTodayISO() : horizonStartDate);
+      setError('');
+    }
+  }, [isOpen, horizonStartDate]);
+
+  if (!isOpen) return null;
+
+  const normalizedCode = code.trim().toUpperCase();
+  const derivedClass = extractClassCode(normalizedCode || '1');
+  const existingClass = classes.find((c) => c.classCode === derivedClass);
+  const classColor = existingClass?.colorHex ?? getDefaultClassColor(derivedClass);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!normalizedCode) {
+      setError('Task code is required (e.g., 1F1 or 2EB).');
+      return;
+    }
+    if (existingTasks.some((t) => t.id === normalizedCode)) {
+      setError(`Task code "${normalizedCode}" already exists.`);
+      return;
+    }
+
+    onAddTask({
+      id: normalizedCode,
+      classCode: derivedClass,
+      label: label.trim() || `Task ${normalizedCode}`,
+      notes: notes.trim(),
+      cadenceType,
+      intervalDays:
+        cadenceType === 'every_n_days'
+          ? Math.max(1, intervalDays)
+          : defaultIntervalForCadence(cadenceType),
+      effortWeight,
+      skipPolicy,
+      startDate,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+    });
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add New Recurring Task"
+    >
+      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+          <div className="flex items-center gap-2">
+            <CalendarPlus className="h-5 w-5 text-indigo-600" />
+            <h2 className="text-base font-bold text-slate-900">
+              Add Recurring Task & Rebalance
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+            aria-label="Close modal"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+          {error && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+              {error}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Task Code (First char = Class)
+              </label>
+              <div className="mt-1 flex items-center gap-2">
+                <input
+                  type="text"
+                  value={code}
+                  onChange={(e) => {
+                    setCode(e.target.value.toUpperCase());
+                    setError('');
+                  }}
+                  placeholder="e.g., 1F1, 2E1"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold uppercase focus:border-indigo-500 focus:outline-none"
+                  required
+                />
+                <span
+                  className="shrink-0 rounded-md px-2 py-1.5 text-xs font-bold text-white"
+                  style={{ backgroundColor: classColor }}
+                  title="Auto-derived Class from first character"
+                >
+                  Class {derivedClass}
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Task Label / Name
+              </label>
+              <input
+                type="text"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="e.g., Biweekly Sensor Calibration"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Recurrence Cadence
+              </label>
+              <select
+                value={cadenceType}
+                onChange={(e) => {
+                  const c = e.target.value as CadenceType;
+                  setCadenceType(c);
+                  setIntervalDays(defaultIntervalForCadence(c));
+                }}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="biweekly">Biweekly (Every 2 Weeks)</option>
+                <option value="weekly">Weekly</option>
+                <option value="every_4_weeks">Every 4 Weeks (28 days)</option>
+                <option value="monthly">Calendar Monthly</option>
+                <option value="every_n_days">Every N Days</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Effective Start Date
+              </label>
+              <input
+                type="date"
+                value={startDate}
+                min={horizonStartDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                required
+              />
+            </div>
+
+            {cadenceType === 'every_n_days' && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Repeat Every (Days)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={90}
+                  value={intervalDays}
+                  onChange={(e) =>
+                    setIntervalDays(Math.max(1, Number(e.target.value) || 1))
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                Effort Weight (1–5)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={5}
+                value={effortWeight}
+                onChange={(e) =>
+                  setEffortWeight(Math.min(5, Math.max(1, Number(e.target.value) || 1)))
+                }
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700">
+                On Skip Behavior
+              </label>
+              <select
+                value={skipPolicy}
+                onChange={(e) => setSkipPolicy(e.target.value as SkipPolicy)}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="skip_cycle">Skip cycle & smooth load</option>
+                <option value="reschedule_soonest">Reschedule soonest</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700">Notes</label>
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional checklist or instructions..."
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-start gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-900">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+            <span>
+              Dates before <strong>{startDate}</strong> remain frozen. All future unpinned
+              tasks from <strong>{startDate}</strong> onward will automatically rebalance to
+              prevent bunching and 4-week overlaps.
+            </span>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            >
+              Add Task & Rebalance
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

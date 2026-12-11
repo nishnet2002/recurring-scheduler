@@ -1,0 +1,151 @@
+import type {
+  CadenceType,
+  ClassMetadata,
+  ScheduleSettings,
+  TaskDefinition,
+} from '../types/schedule';
+import { getTodayISO } from '../utils/dates';
+
+const CLASS_PALETTE = [
+  '#4F46E5', // Indigo
+  '#0D9488', // Teal
+  '#D97706', // Amber
+  '#DB2777', // Pink
+  '#2563EB', // Blue
+  '#7C3AED', // Violet
+  '#059669', // Emerald
+  '#DC2626', // Red
+];
+
+export function extractClassCode(taskCode: string): string {
+  const normalized = taskCode.trim().toUpperCase();
+  return normalized.length > 0 ? normalized[0] : '1';
+}
+
+export function getDefaultClassColor(classCode: string): string {
+  if (classCode === '1') return '#4F46E5';
+  if (classCode === '2') return '#0D9488';
+  const charCode = classCode.charCodeAt(0) || 0;
+  return CLASS_PALETTE[charCode % CLASS_PALETTE.length];
+}
+
+export function defaultIntervalForCadence(cadence: CadenceType): number {
+  switch (cadence) {
+    case 'every_n_days':
+      return 2;
+    case 'weekly':
+      return 7;
+    case 'biweekly':
+      return 14;
+    case 'every_4_weeks':
+      return 28;
+    case 'monthly':
+      return 30;
+  }
+}
+
+export function formatCadenceLabel(cadence: CadenceType, intervalDays: number): string {
+  switch (cadence) {
+    case 'every_n_days':
+      return intervalDays === 1 ? 'Daily' : `Every ${intervalDays} Days`;
+    case 'weekly':
+      return 'Weekly';
+    case 'biweekly':
+      return 'Biweekly (2 Wks)';
+    case 'every_4_weeks':
+      return 'Every 4 Weeks';
+    case 'monthly':
+      return 'Monthly';
+  }
+}
+
+export function createSeedClasses(): ClassMetadata[] {
+  return [
+    {
+      classCode: '1',
+      name: 'Class 1 — Primary Periodic',
+      colorHex: '#4F46E5',
+      description: 'Tasks prefixed with 1 (deep/periodic 4-week inspections & items).',
+    },
+    {
+      classCode: '2',
+      name: 'Class 2 — Operational Cadence',
+      colorHex: '#0D9488',
+      description: 'Tasks prefixed with 2 (frequent 2-day, weekly, and C-series checks).',
+    },
+  ];
+}
+
+export function createSeedSettings(startDate = getTodayISO()): ScheduleSettings {
+  return {
+    horizonStartDate: startDate,
+    horizonDays: 365,
+    weekStartsOn: 1,
+    dailyCapacityPoints: 3,
+    weeklyCapacityPoints: 15,
+  };
+}
+
+export function createSeedTasks(startDate = getTodayISO()): TaskDefinition[] {
+  const now = new Date().toISOString();
+
+  const fourWeekIds = [
+    '1A1',
+    '1B1',
+    '1B2',
+    '1C2',
+    '1D4',
+    '1E1',
+    '1E2',
+    '1E3',
+    '1E4',
+    '2CA',
+    '2CB',
+  ];
+
+  const weeklyIds = ['2B', '2DA', '2DB'];
+
+  const fourWeekTasks: TaskDefinition[] = fourWeekIds.map((id) => ({
+    id,
+    classCode: extractClassCode(id),
+    label: `Task ${id}`,
+    notes: 'Every 4 weeks recurring task (click Edit to customize label & details).',
+    cadenceType: 'every_4_weeks',
+    intervalDays: 28,
+    effortWeight: 2,
+    skipPolicy: 'skip_cycle',
+    startDate,
+    isActive: true,
+    createdAt: now,
+  }));
+
+  const weeklyTasks: TaskDefinition[] = weeklyIds.map((id) => ({
+    id,
+    classCode: extractClassCode(id),
+    label: `Task ${id}`,
+    notes: 'Weekly recurring task.',
+    cadenceType: 'weekly',
+    intervalDays: 7,
+    effortWeight: 1,
+    skipPolicy: 'skip_cycle',
+    startDate,
+    isActive: true,
+    createdAt: now,
+  }));
+
+  const twoDayTask: TaskDefinition = {
+    id: '2A',
+    classCode: extractClassCode('2A'),
+    label: 'Task 2A',
+    notes: 'Every 2 days recurring task.',
+    cadenceType: 'every_n_days',
+    intervalDays: 2,
+    effortWeight: 1,
+    skipPolicy: 'skip_cycle',
+    startDate,
+    isActive: true,
+    createdAt: now,
+  };
+
+  return [...fourWeekTasks, ...weeklyTasks, twoDayTask];
+}
