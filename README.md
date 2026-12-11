@@ -33,6 +33,12 @@ npm run typecheck
 npm run build
 ```
 
+## GitHub Pages
+
+Pushes to `main` run the [GitHub Pages workflow](./.github/workflows/deploy.yml), which runs the tests, builds the app, and deploys `dist/`. The Vite base path is set for the repository URL in GitHub Actions and remains `/` for local development.
+
+The site is published at <https://nishnet2002.github.io/recurring-scheduler/>.
+
 ---
 
 ## Running Continuously in the Background (Windows)
