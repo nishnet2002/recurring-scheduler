@@ -8,12 +8,17 @@ import type {
 import {
   diffDays,
   formatUTCDateISO,
+  getDayOfWeekUTC,
   getWeekStart,
   getYearMonth,
   maxISO,
   minISO,
   parseISODateUTC,
 } from '../utils/dates';
+import {
+  formatAllowedWeekdaysSummary,
+  normalizeAllowedWeekdays,
+} from '../utils/weekdayRules';
 
 export interface RebalanceOptions {
   tasks: TaskDefinition[];
@@ -103,6 +108,7 @@ interface DayBucket {
 
 class DayIndexCalendar {
   private baseMs: number;
+  private baseDayOfWeek: number;
   private weekZeroDayOffset: number;
   private isoToDayCache = new Map<string, number>();
   private dayToIsoCache = new Map<number, string>();
@@ -110,10 +116,15 @@ class DayIndexCalendar {
 
   constructor(horizonStartDate: string, weekStartsOn: 0 | 1) {
     this.baseMs = parseISODateUTC(horizonStartDate);
+    this.baseDayOfWeek = new Date(this.baseMs).getUTCDay();
     const firstWeekStart = getWeekStart(horizonStartDate, weekStartsOn);
     this.weekZeroDayOffset = Math.round(
       (parseISODateUTC(firstWeekStart) - this.baseMs) / 86_400_000,
     );
+  }
+
+  dayOfWeek(day: number): number {
+    return (((this.baseDayOfWeek + day) % 7) + 7) % 7;
   }
 
   toDay(iso: string): number {
@@ -288,6 +299,11 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
     const fam = taskFamMap.get(task.id) ?? getPrefixFamily(task.id);
 
     let score = 0;
+
+    const allowed = normalizeAllowedWeekdays(task.allowedWeekdays);
+    if (allowed && !allowed.includes(cal.dayOfWeek(day))) {
+      score += 5_000_000;
+    }
 
     if (is4W) {
       if (fourWeekCount > 0) score += 1_000_000;
@@ -834,6 +850,14 @@ export function validateMove(
 
   const reasons: string[] = [];
   let hardViolation = false;
+
+  const allowed = normalizeAllowedWeekdays(task.allowedWeekdays);
+  if (allowed && !allowed.includes(getDayOfWeekUTC(targetDate))) {
+    hardViolation = true;
+    reasons.push(
+      `Day rule: ${task.id} is restricted to ${formatAllowedWeekdaysSummary(allowed)}.`,
+    );
+  }
 
   const sameTaskOther = allOccurrences.filter(
     (o) =>

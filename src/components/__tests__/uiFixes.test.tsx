@@ -5,10 +5,12 @@ import type { TaskOccurrence } from '../../types/schedule';
 import { AddTaskModal } from '../AddTaskModal';
 import { MonthCalendar } from '../MonthCalendar';
 import { MoveOccurrenceModal } from '../MoveOccurrenceModal';
+import { PastDueModal } from '../PastDueModal';
 import { SettingsBackupModal } from '../SettingsBackupModal';
 import { SkipConfirmModal } from '../SkipConfirmModal';
 import { TaskCatalogDrawer } from '../TaskCatalogDrawer';
 import { WeeklyCalendar } from '../WeeklyCalendar';
+import { YearHeatmap } from '../YearHeatmap';
 
 const START_DATE = '2026-12-14';
 const tasks = createSeedTasks(START_DATE);
@@ -81,8 +83,22 @@ describe('UI fixes regression checks', () => {
     expect(html).toContain('Week 1');
     expect(html).toContain('Week 5');
     expect(html).toContain('aria-label="Mark 2A done"');
-    expect(html).toContain('aria-label="Move 2A"');
-    expect(html).toContain('aria-label="Skip 2A"');
+    expect(html).toContain('aria-label="More actions for 2A"');
+  });
+
+  it('renders YearHeatmap as compact GitHub-style activity tiles', () => {
+    const html = renderToStaticMarkup(
+      <YearHeatmap
+        occurrences={sampleOccurrences}
+        tasks={tasks}
+        settings={settings}
+        selectedWeekStart="2026-12-14"
+        onSelectWeek={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain('aria-label="Year activity tiles"');
+    expect(html).toContain('h-3 w-3');
   });
 
   it('uses consistent Category nomenclature and mobile-scrollable containers across overlays', () => {
@@ -140,6 +156,8 @@ describe('UI fixes regression checks', () => {
 
     expect(addHtml).toContain('First char = Category');
     expect(addHtml).toContain('Category 1');
+    expect(addHtml).toContain('Allowed days');
+    expect(addHtml).toContain('Any day');
     expect(drawerHtml).toContain('Task Labels &amp; Categories');
     expect(drawerHtml).toContain('Categories (2)');
     expect(drawerHtml).toContain('h-dvh');
@@ -148,5 +166,40 @@ describe('UI fixes regression checks', () => {
       expect(modalHtml).toContain('max-h-[calc(100dvh-1rem)]');
       expect(modalHtml).toContain('overflow-y-auto');
     }
+  });
+
+  it('renders PastDueModal with overdue tasks and 3+ consecutive miss streak badge', () => {
+    const task = tasks.find((t) => t.id === '2A')!;
+    const html = renderToStaticMarkup(
+      <PastDueModal
+        isOpen
+        onClose={vi.fn()}
+        overdueOccurrences={[sampleOccurrences[0]]}
+        atRiskTasks={[
+          {
+            task,
+            attention: {
+              taskId: task.id,
+              overdueCount: 1,
+              consecutiveSkips: 2,
+              consecutiveMisses: 3,
+              isAtRisk: true,
+              lastCompletedDate: '2026-12-01',
+            },
+          },
+        ]}
+        tasks={tasks}
+        classes={classes}
+        todayIso="2026-12-18"
+        onMarkDone={vi.fn()}
+        onMoveToDate={vi.fn()}
+        onRequestSkip={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain('Catch-Up &amp; Missed Streaks');
+    expect(html).toContain('3× missed in a row');
+    expect(html).toContain('Past-due pending tasks (1)');
+    expect(html).toContain('max-h-[calc(100dvh-1rem)]');
   });
 });

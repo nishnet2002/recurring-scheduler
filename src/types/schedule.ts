@@ -25,6 +25,7 @@ export interface TaskDefinition {
   intervalDays: number; // 2 for every 2 days, 7 weekly, 14 biweekly, 28 every_4_weeks, 30 approx monthly
   effortWeight: number; // 1..5 scale used in load balancing & gradient
   skipPolicy: SkipPolicy;
+  allowedWeekdays?: number[]; // 0=Sun..6=Sat; undefined or all 7 = any day
   startDate: string; // YYYY-MM-DD
   isActive: boolean;
   createdAt: string;

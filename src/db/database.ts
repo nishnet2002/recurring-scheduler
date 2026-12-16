@@ -14,6 +14,7 @@ import type {
   TaskOccurrence,
 } from '../types/schedule';
 import { getTodayISO } from '../utils/dates';
+import { normalizeAllowedWeekdays } from '../utils/weekdayRules';
 
 interface MetaRecord {
   key: string;
@@ -143,6 +144,9 @@ export function validateImportBundle(raw: unknown): LoadedAppState {
     classCode: extractClassCode(String(t.id)),
     effortWeight: Number(t.effortWeight) || 1,
     intervalDays: Number(t.intervalDays) || 7,
+    allowedWeekdays: Array.isArray(t.allowedWeekdays)
+      ? normalizeAllowedWeekdays(t.allowedWeekdays.map(Number))
+      : undefined,
     isActive: t.isActive ?? true,
   }));
 

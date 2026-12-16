@@ -1,10 +1,12 @@
 import React from 'react';
 import {
+  AlertTriangle,
   ArrowRightLeft,
   CheckCircle2,
   FastForward,
   Lock,
   LockOpen,
+  MoreHorizontal,
   RotateCcw,
 } from 'lucide-react';
 import type {
@@ -25,6 +27,7 @@ import {
   getWeekStart,
 } from '../utils/dates';
 import { getLoadVisual } from '../utils/loadGradient';
+import type { TaskAttention } from '../utils/taskAttention';
 
 interface MonthCalendarProps {
   monthStart: string;
@@ -33,6 +36,7 @@ interface MonthCalendarProps {
   tasks: TaskDefinition[];
   classes: ClassMetadata[];
   settings: ScheduleSettings;
+  taskAttentionMap?: Map<string, TaskAttention>;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
   onRequestSkip: (occurrence: TaskOccurrence) => void;
   onTogglePin: (occurrence: TaskOccurrence) => void;
@@ -46,11 +50,13 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   tasks,
   classes,
   settings,
+  taskAttentionMap,
   onToggleComplete,
   onRequestSkip,
   onTogglePin,
   onOpenMoveModal,
 }) => {
+  const [expandedOccId, setExpandedOccId] = React.useState<string | null>(null);
   const today = getTodayISO();
   const dates = React.useMemo(() => getMonthDates(monthStart), [monthStart]);
   const taskMap = React.useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -242,6 +248,9 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                               classMap.get(task.classCode)?.colorHex ?? '#4F46E5';
                             const isCompleted = occurrence.status === 'completed';
                             const isSkipped = occurrence.status === 'skipped';
+                            const isOverdue =
+                              occurrence.status === 'pending' && occurrence.scheduledDate < today;
+                            const attention = taskAttentionMap?.get(task.id);
                             const is4W = isFourWeekOrMonthly(task);
 
                             return (
@@ -271,6 +280,20 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                     )}
                                     {occurrence.isPinned && (
                                       <Lock className="h-2.5 w-2.5 shrink-0 text-amber-700" />
+                                    )}
+                                    {isOverdue && (
+                                      <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-rose-800">
+                                        Due
+                                      </span>
+                                    )}
+                                    {occurrence.status === 'pending' && attention?.isAtRisk && (
+                                      <span
+                                        className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-amber-900"
+                                        title={`Missed or skipped ${attention.consecutiveMisses} times in a row`}
+                                      >
+                                        <AlertTriangle className="h-2.5 w-2.5" />
+                                        {attention.consecutiveMisses}×
+                                      </span>
                                     )}
                                   </div>
                                   <span className="shrink-0 tabular-nums text-[10px] text-slate-500">
@@ -308,54 +331,84 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                     Skipped
                                   </div>
                                 ) : (
-                                  <div className="mt-1 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => onToggleComplete(occurrence)}
-                                      title="Mark done"
-                                      aria-label={`Mark ${task.id} done`}
-                                      className="inline-flex h-6 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
-                                    >
-                                      <CheckCircle2 className="h-3 w-3" />
-                                      Done
-                                    </button>
-                                    <div className="flex items-center gap-0.5">
+                                  <div className="mt-1 border-t border-slate-100 pt-1">
+                                    <div className="flex items-center justify-between gap-1">
                                       <button
                                         type="button"
-                                        onClick={() => onOpenMoveModal(occurrence)}
-                                        title="Move to another date"
-                                        aria-label={`Move ${task.id}`}
+                                        onClick={() => onToggleComplete(occurrence)}
+                                        title="Mark done"
+                                        aria-label={`Mark ${task.id} done`}
+                                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                                      >
+                                        <CheckCircle2 className="h-3 w-3" />
+                                        Done
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedOccId((cur) =>
+                                            cur === occurrence.occurrenceId
+                                              ? null
+                                              : occurrence.occurrenceId,
+                                          )
+                                        }
+                                        aria-expanded={expandedOccId === occurrence.occurrenceId}
+                                        aria-label={`More actions for ${task.id}`}
+                                        title="Move, pin, or skip"
                                         className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                                       >
-                                        <ArrowRightLeft className="h-3 w-3" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => onTogglePin(occurrence)}
-                                        title={occurrence.isPinned ? 'Unpin date' : 'Keep on this date'}
-                                        aria-label={`${occurrence.isPinned ? 'Unpin' : 'Keep'} ${task.id} on this date`}
-                                        className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded ${
-                                          occurrence.isPinned
-                                            ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                                        }`}
-                                      >
-                                        {occurrence.isPinned ? (
-                                          <Lock className="h-3 w-3" />
-                                        ) : (
-                                          <LockOpen className="h-3 w-3" />
-                                        )}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => onRequestSkip(occurrence)}
-                                        title="Skip this task"
-                                        aria-label={`Skip ${task.id}`}
-                                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-amber-50 hover:text-amber-800"
-                                      >
-                                        <FastForward className="h-3 w-3" />
+                                        <MoreHorizontal className="h-3.5 w-3.5" />
                                       </button>
                                     </div>
+
+                                    {expandedOccId === occurrence.occurrenceId && (
+                                      <div className="mt-1 flex items-center justify-end gap-0.5 border-t border-slate-100 pt-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setExpandedOccId(null);
+                                            onOpenMoveModal(occurrence);
+                                          }}
+                                          title="Move to another date"
+                                          aria-label={`Move ${task.id}`}
+                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                        >
+                                          <ArrowRightLeft className="h-3 w-3" />
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setExpandedOccId(null);
+                                            onTogglePin(occurrence);
+                                          }}
+                                          title={occurrence.isPinned ? 'Unpin date' : 'Keep on this date'}
+                                          aria-label={`${occurrence.isPinned ? 'Unpin' : 'Keep'} ${task.id} on this date`}
+                                          className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded ${
+                                            occurrence.isPinned
+                                              ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                              : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+                                          }`}
+                                        >
+                                          {occurrence.isPinned ? (
+                                            <Lock className="h-3 w-3" />
+                                          ) : (
+                                            <LockOpen className="h-3 w-3" />
+                                          )}
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setExpandedOccId(null);
+                                            onRequestSkip(occurrence);
+                                          }}
+                                          title="Skip this task"
+                                          aria-label={`Skip ${task.id}`}
+                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-amber-50 hover:text-amber-800"
+                                        >
+                                          <FastForward className="h-3 w-3" />
+                                        </button>
+                                      </div>
+                                    )}
                                   </div>
                                 )}
                               </article>

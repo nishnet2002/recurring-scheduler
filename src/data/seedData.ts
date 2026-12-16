@@ -63,13 +63,13 @@ export function createSeedClasses(): ClassMetadata[] {
   return [
     {
       classCode: '1',
-      name: 'Class 1 — Primary Periodic',
+      name: 'Category 1 — Primary Periodic',
       colorHex: '#4F46E5',
       description: 'Tasks prefixed with 1 (deep/periodic 4-week inspections & items).',
     },
     {
       classCode: '2',
-      name: 'Class 2 — Operational Cadence',
+      name: 'Category 2 — Operational Cadence',
       colorHex: '#0D9488',
       description: 'Tasks prefixed with 2 (frequent 2-day, weekly, and C-series checks).',
     },

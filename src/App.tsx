@@ -4,11 +4,13 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Database,
   Plus,
   Search,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Tag,
   Undo2,
@@ -16,6 +18,7 @@ import {
 import { AddTaskModal } from './components/AddTaskModal';
 import { MonthCalendar } from './components/MonthCalendar';
 import { MoveOccurrenceModal } from './components/MoveOccurrenceModal';
+import { PastDueModal } from './components/PastDueModal';
 import { SettingsBackupModal } from './components/SettingsBackupModal';
 import { SkipConfirmModal } from './components/SkipConfirmModal';
 import { TaskCatalogDrawer } from './components/TaskCatalogDrawer';
@@ -58,6 +61,7 @@ import {
   maxISO,
 } from './utils/dates';
 import { getLoadVisual } from './utils/loadGradient';
+import { computeTaskAttentionMap, getOverdueOccurrences } from './utils/taskAttention';
 
 interface ToastMessage {
   id: number;
@@ -86,11 +90,13 @@ export function App() {
   const [classFilter, setClassFilter] = React.useState<string>('ALL');
   const [cadenceFilter, setCadenceFilter] = React.useState<'ALL' | CadenceType>('ALL');
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | OccurrenceStatus>('ALL');
+  const [showMobileFilters, setShowMobileFilters] = React.useState(false);
 
   // Modals & Drawers
   const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
   const [isAddOpen, setIsAddOpen] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
+  const [isPastDueOpen, setIsPastDueOpen] = React.useState(false);
   const [moveTarget, setMoveTarget] = React.useState<{
     occ: TaskOccurrence;
     targetDate?: string;
@@ -582,6 +588,27 @@ export function App() {
     return { count, points, fourWeekCount, targetPoints };
   }, [selectedMonthStart, settings, occurrences, taskMap]);
 
+  const todayIso = getTodayISO();
+  const overdueOccurrences = React.useMemo(
+    () => getOverdueOccurrences(occurrences, todayIso),
+    [occurrences, todayIso],
+  );
+  const taskAttentionMap = React.useMemo(
+    () => computeTaskAttentionMap(tasks, occurrences, todayIso),
+    [tasks, occurrences, todayIso],
+  );
+  const atRiskTasks = React.useMemo(
+    () =>
+      tasks
+        .filter((t) => t.isActive)
+        .map((task) => ({ task, attention: taskAttentionMap.get(task.id) }))
+        .filter(
+          (item): item is { task: TaskDefinition; attention: NonNullable<typeof item.attention> } =>
+            Boolean(item.attention?.isAtRisk),
+        ),
+    [tasks, taskAttentionMap],
+  );
+
   if (loading || !settings) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -628,6 +655,17 @@ export function App() {
     setSelectedWeekStart(weekStart);
     setSelectedMonthStart(getMonthStart(addDays(weekStart, 3)));
   };
+  const jumpToToday = () => {
+    const today = maxISO(getTodayISO(), settings.horizonStartDate);
+    selectWeek(getWeekStart(today, settings.weekStartsOn));
+    setSelectedMonthStart(getMonthStart(today));
+    setScrollToTodaySignal((n) => n + 1);
+  };
+  const activeFilterCount =
+    (classFilter !== 'ALL' ? 1 : 0) +
+    (cadenceFilter !== 'ALL' ? 1 : 0) +
+    (statusFilter !== 'ALL' ? 1 : 0) +
+    (searchQuery.trim() ? 1 : 0);
 
   const skipTaskDef = skipTarget ? taskMap.get(skipTarget.taskId) ?? null : null;
 
@@ -748,6 +786,33 @@ export function App() {
           </div>
         )}
 
+        {(overdueOccurrences.length > 0 || atRiskTasks.length > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Clock className="h-4 w-4 shrink-0 text-amber-700" />
+              <span className="font-semibold">
+                {overdueOccurrences.length > 0
+                  ? `${overdueOccurrences.length} past-due ${
+                      overdueOccurrences.length === 1 ? 'task' : 'tasks'
+                    }`
+                  : 'Attention needed'}
+              </span>
+              {atRiskTasks.length > 0 && (
+                <span className="rounded-full border border-rose-200 bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                  {atRiskTasks.length} missed 3+ times in a row
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsPastDueOpen(true)}
+              className="cursor-pointer rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/60"
+            >
+              Review & Catch Up
+            </button>
+          </div>
+        )}
+
         <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -773,14 +838,7 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
-                    (() => {
-                      const today = maxISO(getTodayISO(), settings.horizonStartDate);
-                      selectWeek(getWeekStart(today, settings.weekStartsOn));
-                      setSelectedMonthStart(getMonthStart(today));
-                      setScrollToTodaySignal((n) => n + 1);
-                    })()
-                  }
+                  onClick={jumpToToday}
                   className="min-h-11 cursor-pointer border-x border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   Today
@@ -890,8 +948,33 @@ export function App() {
             </div>
           </div>
 
-          {/* Search & Class/Cadence/Status Filters */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          {/* Mobile Filter Toggle */}
+          <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 sm:hidden">
+            <button
+              type="button"
+              onClick={() => setShowMobileFilters((v) => !v)}
+              aria-expanded={showMobileFilters}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
+              <span>Filters</span>
+              {activeFilterCount > 0 && (
+                <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  {activeFilterCount}
+                </span>
+              )}
+            </button>
+            <span className="tabular-nums text-xs font-medium text-slate-600">
+              {activeWorkload.count} tasks · {activeWorkload.points}/{activeWorkload.targetPoints} pts
+            </span>
+          </div>
+
+          {/* Search & Category/Frequency/Status Filters */}
+          <div
+            className={`${
+              showMobileFilters ? 'flex' : 'hidden'
+            } flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 sm:flex`}
+          >
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -986,6 +1069,7 @@ export function App() {
             tasks={tasks}
             classes={classes}
             settings={settings}
+            taskAttentionMap={taskAttentionMap}
             scrollToTodaySignal={scrollToTodaySignal}
             onToggleComplete={handleToggleComplete}
             onRequestSkip={(occ) => setSkipTarget(occ)}
@@ -1001,6 +1085,7 @@ export function App() {
             tasks={tasks}
             classes={classes}
             settings={settings}
+            taskAttentionMap={taskAttentionMap}
             onToggleComplete={handleToggleComplete}
             onRequestSkip={(occ) => setSkipTarget(occ)}
             onTogglePin={handleTogglePin}
@@ -1083,6 +1168,17 @@ export function App() {
         </details>
       </main>
 
+      {/* Mobile Floating Jump to Today */}
+      <button
+        type="button"
+        onClick={jumpToToday}
+        aria-label="Jump to Today"
+        className="fixed right-4 bottom-4 z-30 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 md:hidden"
+      >
+        <Calendar className="h-3.5 w-3.5" />
+        Today
+      </button>
+
       {/* Modals & Drawers */}
       <TaskCatalogDrawer
         isOpen={isCatalogOpen}
@@ -1129,6 +1225,21 @@ export function App() {
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onResetSeed={handleResetSeed}
+      />
+
+      <PastDueModal
+        isOpen={isPastDueOpen}
+        onClose={() => setIsPastDueOpen(false)}
+        overdueOccurrences={overdueOccurrences}
+        atRiskTasks={atRiskTasks}
+        tasks={tasks}
+        classes={classes}
+        todayIso={todayIso}
+        onMarkDone={handleToggleComplete}
+        onMoveToDate={(occ, suggestedDate) =>
+          setMoveTarget({ occ, targetDate: suggestedDate })
+        }
+        onRequestSkip={(occ) => setSkipTarget(occ)}
       />
     </div>
   );

@@ -12,6 +12,7 @@ import type {
   TaskDefinition,
 } from '../types/schedule';
 import { getTodayISO } from '../utils/dates';
+import { WeekdayRulePicker } from './WeekdayRulePicker';
 
 interface AddTaskModalProps {
   isOpen: boolean;
@@ -37,6 +38,9 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const [intervalDays, setIntervalDays] = React.useState(14);
   const [effortWeight, setEffortWeight] = React.useState(1);
   const [skipPolicy, setSkipPolicy] = React.useState<SkipPolicy>('skip_cycle');
+  const [allowedWeekdays, setAllowedWeekdays] = React.useState<number[] | undefined>(
+    undefined,
+  );
   const [startDate, setStartDate] = React.useState(getTodayISO());
   const [error, setError] = React.useState('');
 
@@ -49,6 +53,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       setIntervalDays(14);
       setEffortWeight(1);
       setSkipPolicy('skip_cycle');
+      setAllowedWeekdays(undefined);
       setStartDate(getTodayISO() >= horizonStartDate ? getTodayISO() : horizonStartDate);
       setError('');
     }
@@ -84,6 +89,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           : defaultIntervalForCadence(cadenceType),
       effortWeight,
       skipPolicy,
+      allowedWeekdays,
       startDate,
       isActive: true,
       createdAt: new Date().toISOString(),
@@ -248,6 +254,8 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
               </select>
             </div>
           </div>
+
+          <WeekdayRulePicker value={allowedWeekdays} onChange={setAllowedWeekdays} />
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">Notes</label>

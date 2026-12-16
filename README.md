@@ -6,11 +6,14 @@ A local-first Chrome web application for automating, balancing, and tracking rec
 
 - **1-Year Conflict-Free Scheduling**: Automatically arranges `every_4_weeks`, `monthly`, `biweekly`, `weekly`, and `every_n_days` tasks across 365 days.
 - **4-Week / Monthly Isolation & Cooldowns**: Prevents 4-week/monthly tasks from overlapping on the same day and enforces a minimum 28-day gap (no duplicates within a rolling 4-week window).
-- **Anti-Bunching & Load Gradients**: Spreads tasks evenly across days and weeks, with continuous color gradients + numeric effort indicators across both the **52-Week Overview** and **Weekly Calendar**.
-- **Task & Class Labeling**: Edit task labels, notes, cadences, effort weights (`1–5`), and skip policies. The first character of each Task Code automatically defines its Class (e.g., `1A1` → Class `1`, `2A` → Class `2`).
-- **Interactive Weekly Calendar**: Drag-and-drop tasks with live Optimal / Warning / Conflict validation, or use the Move modal for cross-week moves, pinning, completion, and skipping.
-- **Dynamic Rebalancing**: Adding a new task (e.g., a biweekly task from a chosen start date) or skipping an occurrence preserves completed/skipped/pinned history and rebalances future tasks automatically.
-- **Chrome Local Datastore (IndexedDB)**: All accomplished tasks, schedules, and custom labels persist locally in Chrome IndexedDB, with JSON Export/Import backup and 20-step Undo.
+- **Anti-Bunching & Load Gradients**: Spreads tasks evenly across days and weeks, with continuous color gradients + numeric effort indicators across the **Weekly**, **Monthly**, and **Planning overview** views.
+- **Week & Month Views**: Switch seamlessly between an interactive 7-day **Week** view (with drag-and-drop and live move validation) and a week-grouped **Month** view (with per-week totals and expandable task actions).
+- **Collapsible Planning Overview**: Keeps the schedule front and center on load, with schedule health metrics and a GitHub-style 53×7 year activity tile grid tucked below the calendar.
+- **Task & Category Labeling**: Edit task labels, notes, frequencies, effort weights (`1–5`), skip policies, and **Allowed Days** (`M T W T F S S` rules such as *Weekdays only*, *Mondays only*, or *Any of Tue, Wed, Thu*). The first character of each Task Code automatically defines its Category (e.g., `1A1` → `Category 1`, `2A` → `Category 2`).
+- **Past-Due Catch-Up & Missed-Streak Alerts**: Surfaces overdue pending tasks in a catch-up modal with one-click **Done**, **Move**, or **Skip**, and highlights tasks missed or skipped `3+` times in a row on both calendar cards and the catch-up overview.
+- **Dynamic Rebalancing**: Adding a new task (e.g., a biweekly task from a chosen start date), updating weekday rules, or skipping an occurrence preserves completed/skipped/pinned history and rebalances future tasks automatically.
+- **Mobile-Friendly Controls**: Compact top bar, collapsible mobile filters, chronological `Mon–Sun` week layout that auto-scrolls to Today, a floating `Today` jump button, and scrollable overlays on small screens.
+- **Browser Local Storage (IndexedDB)**: All completed tasks, schedules, and custom category labels persist locally in IndexedDB, with JSON Export/Import backup and 20-step Undo.
 
 ---
 
@@ -41,71 +44,20 @@ The site is published at <https://nishnet2002.github.io/recurring-scheduler/>.
 
 ---
 
-## Running Continuously in the Background (Windows)
-
-> **Important:** Chrome scopes **IndexedDB** to the exact origin (`http://localhost:4173`). Always open the same URL and port so your saved schedule and completed tasks remain available.
-
-This repository includes [launch-hidden.vbs](./launch-hidden.vbs), which starts the lightweight production server (`npm run preview -- --host localhost --port 4173 --strictPort`) with no visible terminal window.
-
-### 1. Build the App
-```powershell
-npm run build
-```
-*(Re-run `npm run build` whenever you pull or make code changes.)*
-
-### 2. Auto-Start on Login via Windows Task Scheduler (Current User)
-```powershell
-$repoPath = (Resolve-Path .).Path
-
-$action = New-ScheduledTaskAction `
-  -Execute "wscript.exe" `
-  -Argument ('"{0}\launch-hidden.vbs"' -f $repoPath)
-
-$trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
-
-Register-ScheduledTask `
-  -TaskName "RecurringSchedulerApp" `
-  -Action $action `
-  -Trigger $trigger `
-  -Settings $settings `
-  -Description "Runs Recurring Schedule Automation locally on http://localhost:4173"
-
-Start-ScheduledTask -TaskName "RecurringSchedulerApp"
-```
-
-To stop or remove the scheduled task later:
-```powershell
-Stop-ScheduledTask -TaskName "RecurringSchedulerApp"
-Unregister-ScheduledTask -TaskName "RecurringSchedulerApp" -Confirm:$false
-```
-
-### 3. Alternative: Windows Startup Folder (`shell:startup`)
-If Task Scheduler access is restricted on your machine, add a shortcut to [launch-hidden.vbs](./launch-hidden.vbs) in your user Startup folder:
-```powershell
-$repoPath = (Resolve-Path .).Path
-$startupDir = [Environment]::GetFolderPath("Startup")
-$wsh = New-Object -ComObject WScript.Shell
-$shortcut = $wsh.CreateShortcut((Join-Path $startupDir "RecurringSchedulerApp.lnk"))
-$shortcut.TargetPath = "wscript.exe"
-$shortcut.Arguments = ('"{0}\launch-hidden.vbs"' -f $repoPath)
-$shortcut.WorkingDirectory = $repoPath
-$shortcut.Save()
-```
-
-### 4. Pin as a Chrome Desktop App
-1. Open **`http://localhost:4173`** in Chrome.
-2. Open Chrome's **`⋮` menu → Cast, save, and share → Create shortcut…** and check **Open as window**.
-3. Pin the shortcut to your taskbar or desktop.
-
----
-
 ## Project Structure
 
 - [src/engine/scheduler.ts](./src/engine/scheduler.ts) — 1-year constraint solver, dynamic rebalancing, and move validation
 - [src/db/database.ts](./src/db/database.ts) — Dexie (`IndexedDB`) persistence, seeding, and JSON export/import
-- [src/data/seedData.ts](./src/data/seedData.ts) — 15 seed tasks and class nomenclature helpers
+- [src/data/seedData.ts](./src/data/seedData.ts) — 15 seed tasks and category helpers
+- [src/utils/dates.ts](./src/utils/dates.ts) — UTC-safe date, week, and month helpers
+- [src/utils/taskAttention.ts](./src/utils/taskAttention.ts) — Past-due pending task detection and `3+` consecutive miss/skip streak tracking
+- [src/utils/weekdayRules.ts](./src/utils/weekdayRules.ts) — Allowed-weekday normalization and plain-English rule summaries
 - [src/utils/loadGradient.ts](./src/utils/loadGradient.ts) — Daily and weekly workload color gradient calculations
-- [src/components/YearHeatmap.tsx](./src/components/YearHeatmap.tsx) — 52-week workload heatmap overview
-- [src/components/WeeklyCalendar.tsx](./src/components/WeeklyCalendar.tsx) — 7-day interactive calendar with drag-and-drop
-- [src/components/TaskCatalogDrawer.tsx](./src/components/TaskCatalogDrawer.tsx) — Task labeling and Class metadata manager
+- [src/components/WeeklyCalendar.tsx](./src/components/WeeklyCalendar.tsx) — 7-day interactive calendar with drag-and-drop and mobile auto-scroll to Today
+- [src/components/MonthCalendar.tsx](./src/components/MonthCalendar.tsx) — Week-grouped monthly calendar with per-week totals and expandable task actions
+- [src/components/YearHeatmap.tsx](./src/components/YearHeatmap.tsx) — GitHub-style 53×7 year activity tile overview
+- [src/components/TaskCatalogDrawer.tsx](./src/components/TaskCatalogDrawer.tsx) — Task labeling and Category manager
+- [src/components/WeekdayRulePicker.tsx](./src/components/WeekdayRulePicker.tsx) — Compact 7-day toggle bar and presets for allowed weekdays
+- [src/components/PastDueModal.tsx](./src/components/PastDueModal.tsx) — Catch-up and missed-streak review dialog
+- [src/components/AddTaskModal.tsx](./src/components/AddTaskModal.tsx), [MoveOccurrenceModal.tsx](./src/components/MoveOccurrenceModal.tsx), [SkipConfirmModal.tsx](./src/components/SkipConfirmModal.tsx), [SettingsBackupModal.tsx](./src/components/SettingsBackupModal.tsx) — Mobile-scrollable action and settings modals
+- [src/engine/__tests__/scheduler.test.ts](./src/engine/__tests__/scheduler.test.ts), [src/components/__tests__/uiFixes.test.tsx](./src/components/__tests__/uiFixes.test.tsx), [src/utils/__tests__/dates.test.ts](./src/utils/__tests__/dates.test.ts), [src/utils/__tests__/taskAttention.test.ts](./src/utils/__tests__/taskAttention.test.ts), [src/utils/__tests__/weekdayRules.test.ts](./src/utils/__tests__/weekdayRules.test.ts) — Engine, UI, and utility tests

@@ -12,6 +12,8 @@ import type {
   SkipPolicy,
   TaskDefinition,
 } from '../types/schedule';
+import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
+import { WeekdayRulePicker } from './WeekdayRulePicker';
 
 interface TaskCatalogDrawerProps {
   isOpen: boolean;
@@ -89,7 +91,9 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
       original.intervalDays !== draftTask.intervalDays ||
       original.effortWeight !== draftTask.effortWeight ||
       original.isActive !== draftTask.isActive ||
-      original.startDate !== draftTask.startDate;
+      original.startDate !== draftTask.startDate ||
+      JSON.stringify(original.allowedWeekdays ?? []) !==
+        JSON.stringify(draftTask.allowedWeekdays ?? []);
 
     onSaveTask(
       {
@@ -364,6 +368,14 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                           </div>
                         </div>
 
+                        <WeekdayRulePicker
+                          value={draftTask.allowedWeekdays}
+                          onChange={(next) => {
+                            setDraftTask({ ...draftTask, allowedWeekdays: next });
+                            setRebalanceOnSave(true);
+                          }}
+                        />
+
                         <div>
                           <label className="block text-xs font-semibold text-slate-700">
                             Notes / Checklist
@@ -449,6 +461,11 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                           <span>Frequency: {formatCadenceLabel(task.cadenceType, task.intervalDays)}</span>
                           <span>Effort: {task.effortWeight} points</span>
                           <span>Starts: {task.startDate}</span>
+                          {task.allowedWeekdays && task.allowedWeekdays.length > 0 && task.allowedWeekdays.length < 7 && (
+                            <span className="font-medium text-indigo-700">
+                              {formatAllowedWeekdaysSummary(task.allowedWeekdays)}
+                            </span>
+                          )}
                         </div>
                       </div>
 

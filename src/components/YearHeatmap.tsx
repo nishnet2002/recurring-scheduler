@@ -119,53 +119,49 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-13 lg:grid-cols-18 xl:grid-cols-26">
-        {weeks.map((w) => {
-          const visual = getLoadVisual(w.totalPoints, settings.weeklyCapacityPoints);
-          const isSelected = w.weekStart === selectedWeekStart;
+      <div className="overflow-x-auto pb-1">
+        <div className="inline-flex gap-1" role="grid" aria-label="Year activity tiles">
+          {weeks.map((w) => {
+            const isSelected = w.weekStart === selectedWeekStart;
 
-          return (
-            <button
-              key={w.weekStart}
-              type="button"
-              onClick={() => onSelectWeek(w.weekStart)}
-              title={`Week ${w.weekIndex} (${formatShortDate(w.weekStart)} – ${formatShortDate(w.weekEnd)}): ${w.totalTasks} tasks • ${w.totalPoints} pts • ${w.fourWeekCount} 4-wk (${visual.label})`}
-              aria-label={`Week ${w.weekIndex} starting ${formatShortDate(w.weekStart)}, ${w.totalTasks} tasks, ${w.totalPoints} effort points, load ${visual.label}`}
-              aria-pressed={isSelected}
-              className={`group relative flex cursor-pointer flex-col justify-between rounded-md border p-1.5 text-left transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
-                isSelected
-                  ? 'border-slate-900 ring-2 ring-indigo-600 ring-offset-1'
-                  : 'border-slate-200 hover:border-slate-400'
-              }`}
-              style={{ backgroundColor: visual.heatCellBg, color: visual.heatCellText }}
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="tabular-nums text-[10px] font-bold leading-none">
-                  W{w.weekIndex}
-                </span>
-                <span className="tabular-nums text-[10px] font-semibold leading-none opacity-85">
-                  {w.totalPoints}p
-                </span>
-              </div>
-
-              <div className="mt-1.5 flex h-1.5 items-end gap-px">
+            return (
+              <div
+                key={w.weekStart}
+                className={`flex flex-col gap-1 rounded p-0.5 transition-colors ${
+                  isSelected ? 'bg-indigo-50 ring-2 ring-indigo-600' : ''
+                }`}
+              >
                 {w.dailyPoints.map((dp, di) => {
-                  const pct = Math.min(
-                    100,
-                    Math.round((dp / Math.max(1, settings.dailyCapacityPoints)) * 100),
-                  );
+                  const dayIso = addDays(w.weekStart, di);
+                  const visual = getLoadVisual(dp, settings.dailyCapacityPoints);
+                  const tileColor =
+                    dp === 0
+                      ? '#F1F5F9'
+                      : dp <= settings.dailyCapacityPoints * 0.5
+                        ? '#6EE7B7'
+                        : dp <= settings.dailyCapacityPoints
+                          ? '#38BDF8'
+                          : dp <= settings.dailyCapacityPoints * 1.35
+                            ? '#FBBF24'
+                            : '#F43F5E';
+
                   return (
-                    <span
-                      key={di}
-                      className="flex-1 rounded-t-[1px] bg-slate-900/25"
-                      style={{ height: `${Math.max(18, pct)}%` }}
+                    <button
+                      key={dayIso}
+                      type="button"
+                      onClick={() => onSelectWeek(w.weekStart)}
+                      title={`${formatShortDate(dayIso)} (Week ${w.weekIndex}): ${dp} pts (${visual.label})`}
+                      aria-label={`Week ${w.weekIndex}, ${formatShortDate(dayIso)}, ${dp} points, ${visual.label}`}
+                      aria-pressed={isSelected}
+                      className="h-3 w-3 cursor-pointer rounded-[2px] border border-black/5 transition-transform hover:scale-125 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600"
+                      style={{ backgroundColor: tileColor }}
                     />
                   );
                 })}
               </div>
-            </button>
-          );
-        })}
+            );
+          })}
+        </div>
       </div>
     </section>
   );

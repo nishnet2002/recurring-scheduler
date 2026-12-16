@@ -20,6 +20,7 @@ import { formatCadenceLabel } from '../data/seedData';
 import { isFourWeekOrMonthly, validateMove } from '../engine/scheduler';
 import { formatShortDate, formatWeekdayShort, getTodayISO, getWeekDates } from '../utils/dates';
 import { getLoadVisual } from '../utils/loadGradient';
+import type { TaskAttention } from '../utils/taskAttention';
 
 interface WeeklyCalendarProps {
   weekStart: string;
@@ -28,6 +29,7 @@ interface WeeklyCalendarProps {
   tasks: TaskDefinition[];
   classes: ClassMetadata[];
   settings: ScheduleSettings;
+  taskAttentionMap?: Map<string, TaskAttention>;
   scrollToTodaySignal?: number;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
   onRequestSkip: (occurrence: TaskOccurrence) => void;
@@ -43,6 +45,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   tasks,
   classes,
   settings,
+  taskAttentionMap,
   scrollToTodaySignal = 0,
   onToggleComplete,
   onRequestSkip,
@@ -256,6 +259,8 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                   const classColor = cls?.colorHex ?? '#4F46E5';
                   const isCompleted = occ.status === 'completed';
                   const isSkipped = occ.status === 'skipped';
+                  const isOverdue = occ.status === 'pending' && occ.scheduledDate < today;
+                  const attention = taskAttentionMap?.get(task.id);
                   const is4W = isFourWeekOrMonthly(task);
 
                   return (
@@ -308,6 +313,23 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                                 title="Pinned to this date"
                               >
                                 <Lock className="h-2.5 w-2.5" />
+                              </span>
+                            )}
+                            {isOverdue && (
+                              <span
+                                className="rounded bg-rose-100 px-1 py-0.5 text-[10px] font-semibold text-rose-800"
+                                title="Past-due pending task"
+                              >
+                                Overdue
+                              </span>
+                            )}
+                            {occ.status === 'pending' && attention?.isAtRisk && (
+                              <span
+                                className="inline-flex items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-900"
+                                title={`Missed or skipped ${attention.consecutiveMisses} times in a row`}
+                              >
+                                <AlertTriangle className="h-2.5 w-2.5" />
+                                {attention.consecutiveMisses}×
                               </span>
                             )}
                           </div>
