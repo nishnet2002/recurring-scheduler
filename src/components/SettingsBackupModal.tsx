@@ -34,13 +34,13 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-2 backdrop-blur-[1px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Settings and Local Datastore Backup"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-slate-700" />
             <h2 className="text-base font-bold text-slate-900">
@@ -57,7 +57,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-5 p-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
@@ -134,11 +134,11 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
 
           <div className="space-y-2.5">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Chrome Local Datastore (IndexedDB)
+              Saved in this browser
             </h3>
             <p className="text-xs text-slate-600">
-              All completed tasks, custom labels, pins, and 1-year schedules are saved
-              automatically inside Chrome IndexedDB. Export JSON backups anytime.
+              Your tasks and schedule are saved automatically in this browser. You can
+              export a JSON backup at any time.
             </p>
 
             <div className="flex flex-wrap gap-2 pt-1">

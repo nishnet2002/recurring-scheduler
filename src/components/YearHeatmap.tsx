@@ -87,17 +87,17 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
 
   return (
     <section
-      aria-label="52-Week Workload Gradient Overview"
+      aria-label="Year-at-a-glance schedule overview"
       className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
-            1-Year Load Gradient ({weeks.length} Weeks)
+            Year at a glance ({weeks.length} weeks)
           </h2>
           <p className="text-xs text-slate-600">
-            Click any week to jump the calendar. Color intensity tracks effort points vs.{' '}
-            {settings.weeklyCapacityPoints} pt/wk target.
+            Choose a week to jump to it. Color shows the planned effort compared with the{' '}
+            {settings.weeklyCapacityPoints}-point weekly target.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">

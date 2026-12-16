@@ -93,17 +93,17 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-2 backdrop-blur-[1px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Add New Recurring Task"
+      aria-label="Add a task"
     >
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2">
             <CalendarPlus className="h-5 w-5 text-indigo-600" />
             <h2 className="text-base font-bold text-slate-900">
-              Add Recurring Task & Rebalance
+              Add a recurring task
             </h2>
           </div>
           <button
@@ -116,7 +116,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
+        <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
           {error && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
               {error}
@@ -126,7 +126,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Task Code (First char = Class)
+                Task Code (First char = Category)
               </label>
               <div className="mt-1 flex items-center gap-2">
                 <input
@@ -143,9 +143,9 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
                 <span
                   className="shrink-0 rounded-md px-2 py-1.5 text-xs font-bold text-white"
                   style={{ backgroundColor: classColor }}
-                  title="Auto-derived Class from first character"
+                  title="Auto-derived category from first character"
                 >
-                  Class {derivedClass}
+                  Category {derivedClass}
                 </span>
               </div>
             </div>
@@ -167,7 +167,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold text-slate-700">
-                Recurrence Cadence
+                How often?
               </label>
               <select
                 value={cadenceType}
@@ -281,7 +281,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
               type="submit"
               className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
             >
-              Add Task & Rebalance
+              Add task
             </button>
           </div>
         </form>

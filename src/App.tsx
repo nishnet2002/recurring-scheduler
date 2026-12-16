@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Calendar,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Database,
@@ -13,6 +14,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { AddTaskModal } from './components/AddTaskModal';
+import { MonthCalendar } from './components/MonthCalendar';
 import { MoveOccurrenceModal } from './components/MoveOccurrenceModal';
 import { SettingsBackupModal } from './components/SettingsBackupModal';
 import { SkipConfirmModal } from './components/SkipConfirmModal';
@@ -45,7 +47,11 @@ import type {
 } from './types/schedule';
 import {
   addDays,
+  addMonths,
+  formatMonthYear,
   formatShortDate,
+  getMonthDates,
+  getMonthStart,
   getTodayISO,
   getWeekDates,
   getWeekStart,
@@ -67,6 +73,11 @@ export function App() {
   const [settings, setSettings] = React.useState<ScheduleSettings | null>(null);
 
   const [selectedWeekStart, setSelectedWeekStart] = React.useState<string>('');
+  const [selectedMonthStart, setSelectedMonthStart] = React.useState<string>(
+    getMonthStart(getTodayISO()),
+  );
+  const [calendarView, setCalendarView] = React.useState<'week' | 'month'>('week');
+  const [scrollToTodaySignal, setScrollToTodaySignal] = React.useState(0);
   const [undoStack, setUndoStack] = React.useState<ScheduleSnapshot[]>([]);
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
 
@@ -106,9 +117,9 @@ export function App() {
         setTasks(loaded.tasks);
         setOccurrences(loaded.occurrences);
         setSettings(loaded.settings);
-        setSelectedWeekStart(
-          getWeekStart(getTodayISO(), loaded.settings.weekStartsOn),
-        );
+        const today = maxISO(getTodayISO(), loaded.settings.horizonStartDate);
+        setSelectedWeekStart(getWeekStart(today, loaded.settings.weekStartsOn));
+        setSelectedMonthStart(getMonthStart(today));
         setLoading(false);
       })
       .catch((err) => {
@@ -190,7 +201,7 @@ export function App() {
     );
     showToast(
       nextStatus === 'completed'
-        ? `${occ.taskId} accomplished & saved to Chrome IndexedDB.`
+        ? `${occ.taskId} marked done and saved in this browser.`
         : `${occ.taskId} reopened.`,
       nextStatus === 'completed' ? 'success' : 'info',
     );
@@ -233,7 +244,7 @@ export function App() {
         `Move ${occ.taskId} & rebalance`,
       );
       showToast(
-        `Moved ${occ.taskId} to ${formatShortDate(targetDate)} and rebalanced ${res.summary.movedCount} future occurrences.`,
+        `Moved ${occ.taskId} to ${formatShortDate(targetDate)} and adjusted ${res.summary.movedCount} later tasks.`,
         'success',
       );
     } else {
@@ -294,7 +305,7 @@ export function App() {
       `Skip ${occ.taskId} on ${occ.scheduledDate}`,
     );
     showToast(
-      `Skipped ${occ.taskId} on ${formatShortDate(occ.scheduledDate)} & rebalanced future window (${res.summary.movedCount} adjusted).`,
+      `Skipped ${occ.taskId} on ${formatShortDate(occ.scheduledDate)} and adjusted ${res.summary.movedCount} later tasks.`,
       'info',
     );
   };
@@ -308,7 +319,7 @@ export function App() {
           ...classes,
           {
             classCode: newTask.classCode,
-            name: `Class ${newTask.classCode}`,
+            name: `Category ${newTask.classCode}`,
             colorHex: getDefaultClassColor(newTask.classCode),
             description: `Tasks prefixed with ${newTask.classCode}.`,
           },
@@ -327,7 +338,7 @@ export function App() {
       `Add ${newTask.id}`,
     );
     showToast(
-      `Added ${newTask.id} (${newTask.label}) from ${formatShortDate(effectiveFrom)} and rebalanced ${res.summary.movedCount} future tasks.`,
+      `Added ${newTask.id} (${newTask.label}) from ${formatShortDate(effectiveFrom)} and adjusted ${res.summary.movedCount} upcoming tasks.`,
       'success',
     );
   };
@@ -341,7 +352,7 @@ export function App() {
           ...classes,
           {
             classCode: updated.classCode,
-            name: `Class ${updated.classCode}`,
+            name: `Category ${updated.classCode}`,
             colorHex: getDefaultClassColor(updated.classCode),
             description: `Tasks prefixed with ${updated.classCode}.`,
           },
@@ -365,7 +376,7 @@ export function App() {
     );
     showToast(
       shouldRebalance
-        ? `Updated ${updated.id} & rebalanced future schedule.`
+        ? `Updated ${updated.id} and adjusted the upcoming schedule.`
         : `Updated label for ${updated.id}.`,
       'success',
     );
@@ -397,7 +408,7 @@ export function App() {
       { classes: updatedClasses, tasks, occurrences, settings },
       'Update class metadata',
     );
-    showToast('Class names & colors saved.', 'success');
+    showToast('Category names & colors saved.', 'success');
   };
 
   const handleRebalanceFromToday = async () => {
@@ -463,9 +474,9 @@ export function App() {
       const text = await file.text();
       const parsed = validateImportBundle(JSON.parse(text));
       await persistState(parsed, 'Import JSON backup');
-      setSelectedWeekStart(
-        getWeekStart(parsed.settings.horizonStartDate, parsed.settings.weekStartsOn),
-      );
+      const start = parsed.settings.horizonStartDate;
+      setSelectedWeekStart(getWeekStart(start, parsed.settings.weekStartsOn));
+      setSelectedMonthStart(getMonthStart(start));
       showToast(`Imported ${parsed.tasks.length} tasks and schedule backup.`, 'success');
     } catch (err) {
       showToast(
@@ -485,6 +496,7 @@ export function App() {
     setSelectedWeekStart(
       getWeekStart(fresh.settings.horizonStartDate, fresh.settings.weekStartsOn),
     );
+    setSelectedMonthStart(getMonthStart(fresh.settings.horizonStartDate));
     showToast('Schedule reset to default 15 seed tasks.', 'info');
   };
 
@@ -547,30 +559,75 @@ export function App() {
     return { count, points, fourWeekCount, completedCount: weekCompleted };
   }, [selectedWeekStart, settings, occurrences, taskMap]);
 
+  const currentMonthStats = React.useMemo(() => {
+    if (!selectedMonthStart || !settings) {
+      return { count: 0, points: 0, fourWeekCount: 0, targetPoints: 1 };
+    }
+    const monthDates = getMonthDates(selectedMonthStart);
+    const dates = new Set(monthDates);
+    let count = 0;
+    let points = 0;
+    let fourWeekCount = 0;
+    for (const occ of occurrences) {
+      if (!dates.has(occ.scheduledDate) || occ.status === 'skipped') continue;
+      const t = taskMap.get(occ.taskId);
+      count++;
+      points += t ? t.effortWeight : 1;
+      if (t && isFourWeekOrMonthly(t)) fourWeekCount++;
+    }
+    const targetPoints = Math.max(
+      1,
+      Math.round((settings.weeklyCapacityPoints * monthDates.length) / 7),
+    );
+    return { count, points, fourWeekCount, targetPoints };
+  }, [selectedMonthStart, settings, occurrences, taskMap]);
+
   if (loading || !settings) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm font-medium text-slate-700 shadow-xs">
-          Loading 1-year schedule from Chrome IndexedDB...
+          Loading your schedule...
         </div>
       </div>
     );
   }
 
   const weekEnd = addDays(selectedWeekStart, 6);
+  const activeWorkload =
+    calendarView === 'week'
+      ? {
+          title: "This week's workload",
+          count: currentWeekStats.count,
+          points: currentWeekStats.points,
+          targetPoints: settings.weeklyCapacityPoints,
+          fourWeekCount: currentWeekStats.fourWeekCount,
+        }
+      : {
+          title: "This month's workload",
+          count: currentMonthStats.count,
+          points: currentMonthStats.points,
+          targetPoints: currentMonthStats.targetPoints,
+          fourWeekCount: currentMonthStats.fourWeekCount,
+        };
   const weekVisual = getLoadVisual(
-    currentWeekStats.points,
-    settings.weeklyCapacityPoints,
+    activeWorkload.points,
+    activeWorkload.targetPoints,
   );
   const weekFillPct = Math.min(
     100,
     Math.round(
-      (currentWeekStats.points / Math.max(1, settings.weeklyCapacityPoints)) * 100,
+      (activeWorkload.points / Math.max(1, activeWorkload.targetPoints)) * 100,
     ),
   );
   const horizonEnd = addDays(settings.horizonStartDate, settings.horizonDays - 1);
   const firstWeek = getWeekStart(settings.horizonStartDate, settings.weekStartsOn);
   const lastWeek = getWeekStart(horizonEnd, settings.weekStartsOn);
+  const firstMonth = getMonthStart(settings.horizonStartDate);
+  const lastMonth = getMonthStart(horizonEnd);
+  const selectWeek = (weekStart: string) => {
+    setSelectedWeekStart(weekStart);
+    setSelectedMonthStart(getMonthStart(addDays(weekStart, 3)));
+  };
 
   const skipTaskDef = skipTarget ? taskMap.get(skipTarget.taskId) ?? null : null;
 
@@ -578,21 +635,22 @@ export function App() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Top Application Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs sm:h-9 sm:w-9">
               <Calendar className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                Recurring Schedule Automation
+                <span className="sm:hidden">Schedule</span>
+                <span className="hidden sm:inline">Recurring Schedule</span>
               </h1>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+              <div className="hidden flex-wrap items-center gap-2 text-xs text-slate-600 sm:flex">
                 <span className="inline-flex items-center gap-1 text-emerald-700">
                   <Database className="h-3.5 w-3.5" />
-                  Chrome IndexedDB Synced
+                  Saved in this browser
                 </span>
-                <span>•</span>
+                <span aria-hidden="true">•</span>
                 <span className="tabular-nums">
                   {formatShortDate(settings.horizonStartDate)} –{' '}
                   {formatShortDate(horizonEnd)} ({settings.horizonDays}d)
@@ -601,33 +659,38 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid w-full grid-cols-5 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
             <button
               type="button"
               onClick={() => setIsAddOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+              aria-label="Add task"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-9 sm:gap-1.5 sm:px-3.5 sm:py-2"
             >
               <Plus className="h-4 w-4" />
-              Add Task
+              <span className="sm:hidden">Add</span>
+              <span className="hidden sm:inline">Add Task</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsCatalogOpen(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              aria-label={`Task categories (${tasks.length})`}
+              title="Task categories"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:gap-1.5 sm:px-3 sm:py-2"
             >
               <Tag className="h-4 w-4 text-slate-600" />
-              Labels & Classes ({tasks.length})
+              <span className="sr-only sm:not-sr-only">Task categories ({tasks.length})</span>
             </button>
 
             <button
               type="button"
               onClick={handleRebalanceFromToday}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-              title="Rebalance all future unpinned occurrences from today onward"
+              aria-label="Adjust upcoming tasks"
+              title="Adjust upcoming tasks"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:gap-1.5 sm:px-3 sm:py-2"
             >
               <Sparkles className="h-4 w-4 text-indigo-600" />
-              Rebalance Future
+              <span className="sr-only sm:not-sr-only">Adjust upcoming tasks</span>
             </button>
 
             <button
@@ -639,17 +702,18 @@ export function App() {
                   ? `Undo: ${undoStack[0].label}`
                   : 'Nothing to undo'
               }
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+              aria-label="Undo last change"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-9 sm:px-2.5 sm:py-2"
             >
               <Undo2 className="h-4 w-4" />
-              Undo
+              <span className="sr-only sm:not-sr-only">Undo</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
-              className="cursor-pointer rounded-lg border border-slate-300 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50"
-              title="Settings, Export & Reset"
+              className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9"
+              title="Settings and backup"
               aria-label="Settings and backup"
             >
               <Settings className="h-4 w-4" />
@@ -658,7 +722,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6">
+      <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
         {/* Toast Notification */}
         {toast && (
           <div
@@ -684,149 +748,144 @@ export function App() {
           </div>
         )}
 
-        {/* Schedule Health Metrics Bar */}
-        <section
-          aria-label="Schedule Health Metrics"
-          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-        >
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-            <div className="flex items-center justify-between text-xs font-medium text-slate-600">
-              <span>4-Week Overlaps</span>
-              <ShieldCheck
-                className={`h-4 w-4 ${
-                  metrics.fourWeekOverlaps === 0 ? 'text-emerald-600' : 'text-rose-600'
-                }`}
-              />
-            </div>
-            <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
-              {metrics.fourWeekOverlaps}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              {metrics.fourWeekWithAnyOverlap} days shared w/ other tasks
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-            <div className="text-xs font-medium text-slate-600">
-              Cooldown Duplicates
-            </div>
-            <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
-              {metrics.cooldownViolations}
-            </p>
-            <p className="text-[11px] text-slate-500">
-              No 4-wk repeat inside 28 days
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-            <div className="text-xs font-medium text-slate-600">Peak Daily Load</div>
-            <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
-              {metrics.peakDailyTasks} tasks • {metrics.peakDailyLoad} pts
-            </p>
-            <p className="text-[11px] text-slate-500">
-              Target cap: {settings.dailyCapacityPoints} pts/day
-            </p>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-            <div className="text-xs font-medium text-slate-600">Accomplished</div>
-            <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
-              {completedCount}{' '}
-              <span className="text-sm font-normal text-slate-500">
-                / {metrics.totalActiveOccurrences}
-              </span>
-            </p>
-            <p className="text-[11px] text-slate-500">Saved locally in browser</p>
-          </div>
-        </section>
-
-        {/* 52-Week Overview Heatmap */}
-        <YearHeatmap
-          occurrences={filteredOccurrences}
-          tasks={tasks}
-          settings={settings}
-          selectedWeekStart={selectedWeekStart}
-          onSelectWeek={(ws) => setSelectedWeekStart(ws)}
-        />
-
-        {/* Weekly Calendar Header, Gradient Meter & Filters */}
-        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-3">
+        <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
                 <button
                   type="button"
-                  disabled={selectedWeekStart <= firstWeek}
-                  onClick={() => setSelectedWeekStart(addDays(selectedWeekStart, -7))}
-                  className="cursor-pointer rounded-l-lg p-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Previous week"
+                  disabled={
+                    calendarView === 'week'
+                      ? selectedWeekStart <= firstWeek
+                      : selectedMonthStart <= firstMonth
+                  }
+                  onClick={() =>
+                    calendarView === 'week'
+                      ? selectWeek(addDays(selectedWeekStart, -7))
+                      : selectWeek(
+                          getWeekStart(addMonths(selectedMonthStart, -1), settings.weekStartsOn),
+                        )
+                  }
+                  className="min-h-11 min-w-11 cursor-pointer rounded-l-lg p-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label={calendarView === 'week' ? 'Previous week' : 'Previous month'}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    setSelectedWeekStart(
-                      getWeekStart(
-                        maxISO(getTodayISO(), settings.horizonStartDate),
-                        settings.weekStartsOn,
-                      ),
-                    )
+                    (() => {
+                      const today = maxISO(getTodayISO(), settings.horizonStartDate);
+                      selectWeek(getWeekStart(today, settings.weekStartsOn));
+                      setSelectedMonthStart(getMonthStart(today));
+                      setScrollToTodaySignal((n) => n + 1);
+                    })()
                   }
-                  className="cursor-pointer border-x border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                  className="min-h-11 cursor-pointer border-x border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
                 >
                   Today
                 </button>
                 <button
                   type="button"
-                  disabled={selectedWeekStart >= lastWeek}
-                  onClick={() => setSelectedWeekStart(addDays(selectedWeekStart, 7))}
-                  className="cursor-pointer rounded-r-lg p-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label="Next week"
+                  disabled={
+                    calendarView === 'week'
+                      ? selectedWeekStart >= lastWeek
+                      : selectedMonthStart >= lastMonth
+                  }
+                  onClick={() =>
+                    calendarView === 'week'
+                      ? selectWeek(addDays(selectedWeekStart, 7))
+                      : selectWeek(
+                          getWeekStart(addMonths(selectedMonthStart, 1), settings.weekStartsOn),
+                        )
+                  }
+                  className="min-h-11 min-w-11 cursor-pointer rounded-r-lg p-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  aria-label={calendarView === 'week' ? 'Next week' : 'Next month'}
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
 
-              <div>
+              <div className="min-w-[160px] sm:min-w-[230px]">
                 <h2 className="text-base font-bold text-slate-900">
-                  {formatShortDate(selectedWeekStart)} – {formatShortDate(weekEnd)}
+                  {calendarView === 'week'
+                    ? `${formatShortDate(selectedWeekStart)} – ${formatShortDate(weekEnd)}`
+                    : formatMonthYear(selectedMonthStart)}
                 </h2>
-                <p className="text-xs text-slate-600">
-                  Drag & drop cards between days or click the move icon for cross-week
-                  moves.
+                <p className="hidden text-xs text-slate-600 sm:block">
+                  {calendarView === 'week'
+                    ? 'Move tasks between days, or use Move for another date.'
+                    : 'See your tasks grouped week by week.'}
                 </p>
               </div>
             </div>
 
-            {/* Weekly Load Gradient Summary */}
-            <div
-              className="flex min-w-[240px] flex-col gap-1 rounded-xl border border-slate-200 px-3.5 py-2"
-              style={{ background: weekVisual.headerGradient }}
-            >
-              <div className="flex items-center justify-between gap-3 text-xs">
-                <span className="font-semibold text-slate-800">Weekly Load</span>
-                <span
-                  className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
-                >
-                  {weekVisual.label}
-                </span>
-              </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
-                <div
-                  className="h-full rounded-full transition-all duration-200"
-                  style={{
-                    width: `${currentWeekStats.points > 0 ? Math.max(8, weekFillPct) : 0}%`,
-                    background: weekVisual.barGradient,
+            <div className="flex items-center gap-3">
+              <div className="inline-flex shrink-0 rounded-lg border border-slate-300 bg-white p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const selectedWeekEnd = addDays(selectedWeekStart, 6);
+                    const selectedMonthEnd = addDays(addMonths(selectedMonthStart, 1), -1);
+                    if (
+                      selectedWeekStart > selectedMonthEnd ||
+                      selectedWeekEnd < selectedMonthStart
+                    ) {
+                      selectWeek(getWeekStart(selectedMonthStart, settings.weekStartsOn));
+                    }
+                    setCalendarView('week');
                   }}
-                />
+                  aria-pressed={calendarView === 'week'}
+                  className={`min-h-11 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold ${
+                    calendarView === 'week' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Week
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMonthStart(getMonthStart(addDays(selectedWeekStart, 3)));
+                    setCalendarView('month');
+                  }}
+                  aria-pressed={calendarView === 'month'}
+                  className={`min-h-11 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold ${
+                    calendarView === 'month' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Month
+                </button>
               </div>
-              <div className="tabular-nums flex justify-between text-[11px] font-medium text-slate-700">
-                <span>
-                  {currentWeekStats.count} tasks • {currentWeekStats.points}/
-                  {settings.weeklyCapacityPoints} pts
-                </span>
-                <span>{currentWeekStats.fourWeekCount} 4-wk</span>
+
+              {/* Workload Gradient Summary (kept mounted across Week/Month to prevent layout jump) */}
+              <div
+                className="hidden w-[240px] shrink-0 flex-col gap-1 rounded-xl border border-slate-200 px-3.5 py-2 sm:flex"
+                style={{ background: weekVisual.headerGradient }}
+              >
+                <div className="flex items-center justify-between gap-3 text-xs">
+                  <span className="font-semibold text-slate-800">{activeWorkload.title}</span>
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
+                  >
+                    {weekVisual.label}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
+                  <div
+                    className="h-full rounded-full transition-all duration-200"
+                    style={{
+                      width: `${activeWorkload.points > 0 ? Math.max(8, weekFillPct) : 0}%`,
+                      background: weekVisual.barGradient,
+                    }}
+                  />
+                </div>
+                <div className="tabular-nums flex justify-between text-[11px] font-medium text-slate-700">
+                  <span>
+                    {activeWorkload.count} tasks • {activeWorkload.points}/
+                    {activeWorkload.targetPoints} points
+                  </span>
+                  <span>{activeWorkload.fourWeekCount} 4-week</span>
+                </div>
               </div>
             </div>
           </div>
@@ -843,7 +902,7 @@ export function App() {
                     : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                All Classes
+                All categories
               </button>
               {distinctClasses.map((code) => {
                 const cls = classes.find((c) => c.classCode === code);
@@ -864,7 +923,9 @@ export function App() {
                       className="h-2 w-2 rounded-full"
                       style={{ backgroundColor: color }}
                     />
-                    {cls ? cls.name.split('—')[0].trim() : `Class ${code}`}
+                    {cls
+                      ? cls.name.split('—')[0].replace(/^Class\s+/i, 'Category ').trim()
+                      : `Category ${code}`}
                   </button>
                 );
               })}
@@ -884,14 +945,14 @@ export function App() {
               </div>
 
               <select
-                aria-label="Filter by cadence"
+                aria-label="Filter by frequency"
                 value={cadenceFilter}
                 onChange={(e) =>
                   setCadenceFilter(e.target.value as 'ALL' | CadenceType)
                 }
                 className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
               >
-                <option value="ALL">All Cadences</option>
+                <option value="ALL">All frequencies</option>
                 <option value="every_4_weeks">Every 4 Weeks</option>
                 <option value="weekly">Weekly</option>
                 <option value="biweekly">Biweekly</option>
@@ -908,8 +969,8 @@ export function App() {
                 className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
               >
                 <option value="ALL">All Statuses</option>
-                <option value="pending">Pending</option>
-                <option value="completed">Accomplished</option>
+                <option value="pending">To do</option>
+                <option value="completed">Done</option>
                 <option value="skipped">Skipped</option>
               </select>
             </div>
@@ -917,19 +978,109 @@ export function App() {
         </section>
 
         {/* 7-Day Interactive Weekly Calendar */}
-        <WeeklyCalendar
-          weekStart={selectedWeekStart}
-          occurrences={filteredOccurrences}
-          allOccurrences={occurrences}
-          tasks={tasks}
-          classes={classes}
-          settings={settings}
-          onToggleComplete={handleToggleComplete}
-          onRequestSkip={(occ) => setSkipTarget(occ)}
-          onTogglePin={handleTogglePin}
-          onOpenMoveModal={(occ) => setMoveTarget({ occ })}
-          onDropMove={handleDropMove}
-        />
+        {calendarView === 'week' ? (
+          <WeeklyCalendar
+            weekStart={selectedWeekStart}
+            occurrences={filteredOccurrences}
+            allOccurrences={occurrences}
+            tasks={tasks}
+            classes={classes}
+            settings={settings}
+            scrollToTodaySignal={scrollToTodaySignal}
+            onToggleComplete={handleToggleComplete}
+            onRequestSkip={(occ) => setSkipTarget(occ)}
+            onTogglePin={handleTogglePin}
+            onOpenMoveModal={(occ) => setMoveTarget({ occ })}
+            onDropMove={handleDropMove}
+          />
+        ) : (
+          <MonthCalendar
+            monthStart={selectedMonthStart}
+            occurrences={filteredOccurrences}
+            allOccurrences={occurrences}
+            tasks={tasks}
+            classes={classes}
+            settings={settings}
+            onToggleComplete={handleToggleComplete}
+            onRequestSkip={(occ) => setSkipTarget(occ)}
+            onTogglePin={handleTogglePin}
+            onOpenMoveModal={(occ) => setMoveTarget({ occ })}
+          />
+        )}
+
+        {/* Planning Overview (metrics & year-at-a-glance moved below the calendar) */}
+        <details className="group rounded-xl border border-slate-200 bg-white shadow-xs">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
+            <span>
+              Planning overview <span className="text-xs font-normal text-slate-500">· metrics and year-at-a-glance</span>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-3 border-t border-slate-100 p-3 sm:space-y-4 sm:p-4">
+            <section
+              aria-label="Schedule overview"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"
+            >
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+                  <span>4-week conflicts</span>
+                  <ShieldCheck
+                    className={`h-4 w-4 ${
+                      metrics.fourWeekOverlaps === 0 ? 'text-emerald-600' : 'text-rose-600'
+                    }`}
+                  />
+                </div>
+                <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
+                  {metrics.fourWeekOverlaps}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {metrics.fourWeekWithAnyOverlap} days share tasks
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                <div className="text-xs font-medium text-slate-600">
+                  Repeat-too-soon conflicts
+                </div>
+                <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
+                  {metrics.cooldownViolations}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Repeats spaced at least 4 weeks apart
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                <div className="text-xs font-medium text-slate-600">Busiest day</div>
+                <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
+                  {metrics.peakDailyTasks} tasks • {metrics.peakDailyLoad} pts
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Daily target: {settings.dailyCapacityPoints} points
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
+                <div className="text-xs font-medium text-slate-600">Tasks done</div>
+                <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
+                  {completedCount}{' '}
+                  <span className="text-sm font-normal text-slate-500">
+                    / {metrics.totalActiveOccurrences}
+                  </span>
+                </p>
+                <p className="text-[11px] text-slate-500">Saved in this browser</p>
+              </div>
+            </section>
+
+            <YearHeatmap
+              occurrences={filteredOccurrences}
+              tasks={tasks}
+              settings={settings}
+              selectedWeekStart={selectedWeekStart}
+              onSelectWeek={selectWeek}
+            />
+          </div>
+        </details>
       </main>
 
       {/* Modals & Drawers */}

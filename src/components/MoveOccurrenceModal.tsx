@@ -57,13 +57,13 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-2 backdrop-blur-[1px] sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={`Move ${task.id}`}
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4">
           <div className="flex items-center gap-2">
             <ArrowRightLeft className="h-5 w-5 text-indigo-600" />
             <h2 className="text-base font-bold text-slate-900">
@@ -80,9 +80,9 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            Currently scheduled on{' '}
+            Planned for{' '}
             <strong className="text-slate-900">
               {formatFullDate(occurrence.scheduledDate)}
             </strong>
@@ -90,7 +90,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
 
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Target Date (within 1-year horizon)
+              Move to a date
             </label>
             <input
               type="date"
@@ -125,10 +125,10 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
                 )}
                 <span>
                   {validation.severity === 'error'
-                    ? 'Constraint Violation Detected'
+                    ? 'Schedule conflict'
                     : validation.severity === 'warning'
-                      ? 'Soft Spacing Warning'
-                      : 'Optimal Date'}
+                      ? 'Dates may be close together'
+                      : 'Good spacing'}
                 </span>
               </div>
               <ul className="mt-1.5 list-disc space-y-1 pl-5">
@@ -145,7 +145,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
                     onChange={(e) => setOverrideHard(e.target.checked)}
                     className="h-4 w-4 rounded border-rose-400 text-rose-600"
                   />
-                  Force override constraint rule
+                  Move it here anyway
                 </label>
               )}
             </div>
@@ -162,10 +162,10 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
               />
               <span>
                 <strong className="block text-slate-900">
-                  Move this occurrence only (Pin to date)
+                  Move just this task
                 </strong>
                 <span className="text-slate-600">
-                  Keeps future occurrences where they are and locks this slot.
+                  Leave later tasks on their current dates.
                 </span>
               </span>
             </label>
@@ -180,11 +180,10 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
               />
               <span>
                 <strong className="block text-slate-900">
-                  Move & rebalance future cadence from target date
+                  Move this and adjust later tasks
                 </strong>
                 <span className="text-slate-600">
-                  Pins this move and rebalances all subsequent unpinned occurrences
-                  smoothly.
+                  Shift later tasks to keep the schedule balanced.
                 </span>
               </span>
             </label>

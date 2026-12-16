@@ -3,6 +3,7 @@ import { Layers, Plus, Save, Tag, Trash2, X } from 'lucide-react';
 import {
   defaultIntervalForCadence,
   extractClassCode,
+  formatCadenceLabel,
   getDefaultClassColor,
 } from '../data/seedData';
 import type {
@@ -108,18 +109,18 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
       className="fixed inset-0 z-40 flex justify-end bg-slate-900/40 backdrop-blur-[1px]"
       role="dialog"
       aria-modal="true"
-      aria-label="Task Labels & Class Manager"
+      aria-label="Task Labels & Category Manager"
     >
-      <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
+      <div className="flex h-dvh w-full max-w-2xl flex-col bg-white shadow-2xl">
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Task Labels & Class Nomenclature
+              Task Labels & Categories
             </h2>
             <p className="text-xs text-slate-600">
-              First character of every Task Code defines its Class (e.g., 1A1 → Class 1,
-              2A → Class 2).
+              First character of every Task Code defines its Category (e.g., 1A1 → Category 1,
+              2A → Category 2).
             </p>
           </div>
           <button
@@ -157,7 +158,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
               }`}
             >
               <Layers className="h-4 w-4" />
-              Classes ({distinctClasses.length})
+              Categories ({distinctClasses.length})
             </button>
           </div>
 
@@ -212,7 +213,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                           backgroundColor: cls?.colorHex ?? getDefaultClassColor(code),
                         }}
                       />
-                      Class {code} ({count})
+                      Category {code} ({count})
                     </button>
                   );
                 })}
@@ -241,7 +242,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                               {draftTask.id}
                             </span>
                             <span className="text-xs font-medium text-slate-600">
-                              Class {extractClassCode(draftTask.id)}
+                              Category {extractClassCode(draftTask.id)}
                             </span>
                           </div>
                           <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
@@ -277,7 +278,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
 
                           <div>
                             <label className="block text-xs font-semibold text-slate-700">
-                              Cadence
+                              How often?
                             </label>
                             <select
                               value={draftTask.cadenceType}
@@ -385,7 +386,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                               onChange={(e) => setRebalanceOnSave(e.target.checked)}
                               className="h-4 w-4 rounded border-slate-300 text-indigo-600"
                             />
-                            Rebalance future unpinned schedule from today
+                            Adjust upcoming tasks to keep days balanced
                           </label>
 
                           <div className="flex items-center gap-2">
@@ -433,7 +434,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                             {task.label}
                           </span>
                           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                            Class {task.classCode}
+                            Category {task.classCode}
                           </span>
                           {!task.isActive && (
                             <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
@@ -445,10 +446,9 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                           <p className="mt-1 text-xs text-slate-600">{task.notes}</p>
                         )}
                         <div className="mt-1.5 flex flex-wrap gap-3 text-[11px] text-slate-500">
-                          <span>Cadence: {task.cadenceType.replace(/_/g, ' ')}</span>
-                          <span>Interval: {task.intervalDays}d</span>
-                          <span>Effort: {task.effortWeight} pt</span>
-                          <span>Start: {task.startDate}</span>
+                          <span>Frequency: {formatCadenceLabel(task.cadenceType, task.intervalDays)}</span>
+                          <span>Effort: {task.effortWeight} points</span>
+                          <span>Starts: {task.startDate}</span>
                         </div>
                       </div>
 
@@ -478,14 +478,14 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
           ) : (
             <div className="space-y-4">
               <p className="text-xs text-slate-600">
-                Customize display names and accent colors for each Class prefix derived
+                Customize display names and accent colors for each Category prefix derived
                 from the first character of task codes.
               </p>
 
               {distinctClasses.map((code) => {
                 const existing = draftClasses.find((c) => c.classCode === code) ?? {
                   classCode: code,
-                  name: `Class ${code}`,
+                  name: `Category ${code}`,
                   colorHex: getDefaultClassColor(code),
                   description: '',
                 };
@@ -513,7 +513,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                       </span>
                       <div className="flex-1">
                         <label className="block text-xs font-semibold text-slate-700">
-                          Class {code} Name
+                          Category {code} Name
                         </label>
                         <input
                           type="text"
@@ -556,7 +556,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
                 >
                   <Save className="h-4 w-4" />
-                  Save Class Metadata
+                  Save Categories
                 </button>
               </div>
             </div>

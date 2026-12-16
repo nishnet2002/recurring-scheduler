@@ -1,0 +1,376 @@
+import React from 'react';
+import {
+  ArrowRightLeft,
+  CheckCircle2,
+  FastForward,
+  Lock,
+  LockOpen,
+  RotateCcw,
+} from 'lucide-react';
+import type {
+  ClassMetadata,
+  ScheduleSettings,
+  TaskDefinition,
+  TaskOccurrence,
+} from '../types/schedule';
+import { formatCadenceLabel } from '../data/seedData';
+import { isFourWeekOrMonthly } from '../engine/scheduler';
+import {
+  formatShortDate,
+  formatWeekdayShort,
+  getDayOfWeekUTC,
+  getMonthDates,
+  getTodayISO,
+  getWeekDates,
+  getWeekStart,
+} from '../utils/dates';
+import { getLoadVisual } from '../utils/loadGradient';
+
+interface MonthCalendarProps {
+  monthStart: string;
+  occurrences: TaskOccurrence[];
+  allOccurrences: TaskOccurrence[];
+  tasks: TaskDefinition[];
+  classes: ClassMetadata[];
+  settings: ScheduleSettings;
+  onToggleComplete: (occurrence: TaskOccurrence) => void;
+  onRequestSkip: (occurrence: TaskOccurrence) => void;
+  onTogglePin: (occurrence: TaskOccurrence) => void;
+  onOpenMoveModal: (occurrence: TaskOccurrence) => void;
+}
+
+export const MonthCalendar: React.FC<MonthCalendarProps> = ({
+  monthStart,
+  occurrences,
+  allOccurrences,
+  tasks,
+  classes,
+  settings,
+  onToggleComplete,
+  onRequestSkip,
+  onTogglePin,
+  onOpenMoveModal,
+}) => {
+  const today = getTodayISO();
+  const dates = React.useMemo(() => getMonthDates(monthStart), [monthStart]);
+  const taskMap = React.useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
+  const classMap = React.useMemo(
+    () => new Map(classes.map((item) => [item.classCode, item])),
+    [classes],
+  );
+  const visibleByDay = React.useMemo(() => {
+    const map = new Map<string, TaskOccurrence[]>();
+    for (const date of dates) map.set(date, []);
+    for (const occurrence of occurrences) {
+      map.get(occurrence.scheduledDate)?.push(occurrence);
+    }
+    return map;
+  }, [dates, occurrences]);
+  const loadByDay = React.useMemo(() => {
+    const map = new Map<string, { count: number; points: number }>();
+    for (const date of dates) map.set(date, { count: 0, points: 0 });
+    for (const occurrence of allOccurrences) {
+      if (occurrence.status === 'skipped') continue;
+      const entry = map.get(occurrence.scheduledDate);
+      if (!entry) continue;
+      const task = taskMap.get(occurrence.taskId);
+      entry.count += 1;
+      entry.points += task ? task.effortWeight : 1;
+    }
+    return map;
+  }, [allOccurrences, dates, taskMap]);
+
+  const weekdayDates = getWeekDates(getWeekStart(monthStart, settings.weekStartsOn));
+  const leadingDays = (getDayOfWeekUTC(monthStart) - settings.weekStartsOn + 7) % 7;
+
+  const weeks = React.useMemo(() => {
+    const cells: Array<string | null> = [
+      ...Array.from({ length: leadingDays }, () => null),
+      ...dates,
+    ];
+    while (cells.length % 7 !== 0) cells.push(null);
+
+    const rows: Array<{
+      weekIndex: number;
+      cells: Array<string | null>;
+      firstDate: string;
+      lastDate: string;
+      taskCount: number;
+      points: number;
+    }> = [];
+
+    for (let i = 0; i < cells.length; i += 7) {
+      const slice = cells.slice(i, i + 7);
+      const validDates = slice.filter((d): d is string => d !== null);
+      let taskCount = 0;
+      let points = 0;
+      for (const d of validDates) {
+        const stats = loadByDay.get(d);
+        if (stats) {
+          taskCount += stats.count;
+          points += stats.points;
+        }
+      }
+      rows.push({
+        weekIndex: i / 7 + 1,
+        cells: slice,
+        firstDate: validDates[0] ?? monthStart,
+        lastDate: validDates[validDates.length - 1] ?? monthStart,
+        taskCount,
+        points,
+      });
+    }
+    return rows;
+  }, [dates, leadingDays, loadByDay, monthStart]);
+
+  return (
+    <section aria-label="Monthly schedule" className="space-y-3">
+      {/* Desktop Weekday Header */}
+      <div className="hidden grid-cols-7 gap-2 rounded-xl border border-slate-200 bg-white px-2 py-2 shadow-2xs lg:grid">
+        {weekdayDates.map((date) => (
+          <div key={date} className="text-center text-xs font-bold uppercase tracking-wide text-slate-600">
+            {formatWeekdayShort(date)}
+          </div>
+        ))}
+      </div>
+
+      {/* Distinct Week Rows */}
+      <div className="space-y-4">
+        {weeks.map((week) => {
+          const weekVisual = getLoadVisual(week.points, settings.weeklyCapacityPoints);
+          const hasToday = week.cells.includes(today);
+
+          return (
+            <div
+              key={week.weekIndex}
+              className={`overflow-hidden rounded-xl border bg-white shadow-xs ${
+                hasToday ? 'border-indigo-300' : 'border-slate-200'
+              }`}
+            >
+              {/* Week Divider Header */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-1.5 text-xs">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-800">
+                    Week {week.weekIndex}
+                  </span>
+                  <span className="tabular-nums text-slate-600">
+                    {formatShortDate(week.firstDate)} – {formatShortDate(week.lastDate)}
+                  </span>
+                  {hasToday && (
+                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">
+                      Current week
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="tabular-nums text-[11px] font-medium text-slate-600">
+                    {week.taskCount} {week.taskCount === 1 ? 'task' : 'tasks'} · {week.points} pts
+                  </span>
+                  <span
+                    className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
+                  >
+                    {weekVisual.label}
+                  </span>
+                </div>
+              </div>
+
+              {/* 7-Day Grid for This Week */}
+              <div className="grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-2 sm:gap-px sm:divide-y-0 sm:bg-slate-200 lg:grid-cols-7">
+                {week.cells.map((date, cellIdx) => {
+                  if (!date) {
+                    return (
+                      <div
+                        key={`empty-${week.weekIndex}-${cellIdx}`}
+                        aria-hidden="true"
+                        className="hidden min-h-32 bg-slate-50/80 lg:block"
+                      />
+                    );
+                  }
+
+                  const dayOccurrences = visibleByDay.get(date) ?? [];
+                  const dayStats = loadByDay.get(date) ?? { count: 0, points: 0 };
+                  const loadVisual = getLoadVisual(dayStats.points, settings.dailyCapacityPoints);
+                  const isToday = date === today;
+
+                  return (
+                    <div
+                      key={date}
+                      className={`flex min-h-28 flex-col bg-white sm:min-h-36 ${
+                        isToday ? 'ring-2 ring-inset ring-indigo-600/80' : ''
+                      }`}
+                    >
+                      {/* Day Header Strip */}
+                      <div
+                        className="flex items-center justify-between gap-1.5 border-b border-slate-100 px-2.5 py-1.5"
+                        style={{
+                          background:
+                            dayStats.points > 0 ? loadVisual.headerGradient : undefined,
+                        }}
+                      >
+                        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                          <span className="text-[11px] font-semibold uppercase text-slate-500 lg:hidden">
+                            {formatWeekdayShort(date)}
+                          </span>
+                          <span className="tabular-nums">{Number(date.slice(-2))}</span>
+                          {isToday && (
+                            <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                              Today
+                            </span>
+                          )}
+                        </span>
+                        {dayStats.points > 0 && (
+                          <span
+                            title={`${dayStats.points} effort ${dayStats.points === 1 ? 'point' : 'points'}`}
+                            className={`tabular-nums rounded border px-1.5 py-0.5 text-[10px] font-semibold ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
+                          >
+                            {dayStats.points} pt
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Day Tasks */}
+                      <div className="flex flex-1 flex-col gap-1.5 p-2">
+                        {dayOccurrences.length === 0 ? (
+                          <div className="flex flex-1 items-center justify-center text-[11px] text-slate-300">
+                            —
+                          </div>
+                        ) : (
+                          dayOccurrences.map((occurrence) => {
+                            const task = taskMap.get(occurrence.taskId);
+                            if (!task) return null;
+                            const classColor =
+                              classMap.get(task.classCode)?.colorHex ?? '#4F46E5';
+                            const isCompleted = occurrence.status === 'completed';
+                            const isSkipped = occurrence.status === 'skipped';
+                            const is4W = isFourWeekOrMonthly(task);
+
+                            return (
+                              <article
+                                key={occurrence.occurrenceId}
+                                className={`overflow-hidden rounded-md border border-l-4 p-1.5 shadow-2xs ${
+                                  isCompleted
+                                    ? 'border-emerald-200 bg-emerald-50/60'
+                                    : isSkipped
+                                      ? 'border-dashed border-slate-300 bg-slate-100/80 opacity-75'
+                                      : 'border-slate-200 bg-white'
+                                }`}
+                                style={{ borderLeftColor: classColor }}
+                              >
+                                <div className="flex items-center justify-between gap-1">
+                                  <div className="flex min-w-0 items-center gap-1">
+                                    <span
+                                      className="inline-flex shrink-0 items-center rounded px-1 py-0.5 text-[10px] font-bold leading-none text-white"
+                                      style={{ backgroundColor: classColor }}
+                                    >
+                                      {task.id}
+                                    </span>
+                                    {is4W && (
+                                      <span className="shrink-0 rounded bg-violet-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-violet-800">
+                                        4W
+                                      </span>
+                                    )}
+                                    {occurrence.isPinned && (
+                                      <Lock className="h-2.5 w-2.5 shrink-0 text-amber-700" />
+                                    )}
+                                  </div>
+                                  <span className="shrink-0 tabular-nums text-[10px] text-slate-500">
+                                    {task.effortWeight}p
+                                  </span>
+                                </div>
+
+                                <p
+                                  className={`mt-1 truncate text-[11px] font-semibold ${
+                                    isCompleted || isSkipped
+                                      ? 'text-slate-500 line-through'
+                                      : 'text-slate-900'
+                                  }`}
+                                  title={`${task.id}: ${task.label} (${formatCadenceLabel(task.cadenceType, task.intervalDays)})`}
+                                >
+                                  {task.label}
+                                </p>
+
+                                {isCompleted ? (
+                                  <div className="mt-1 flex items-center justify-between border-t border-emerald-200/70 pt-1 text-[10px] font-medium text-emerald-800">
+                                    <span>Done</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => onToggleComplete(occurrence)}
+                                      title="Mark as not done"
+                                      aria-label={`Undo completion for ${task.id}`}
+                                      className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded px-1 text-slate-600 hover:bg-emerald-100"
+                                    >
+                                      <RotateCcw className="h-3 w-3" />
+                                      Undo
+                                    </button>
+                                  </div>
+                                ) : isSkipped ? (
+                                  <div className="mt-1 border-t border-slate-200 pt-1 text-[10px] text-slate-500">
+                                    Skipped
+                                  </div>
+                                ) : (
+                                  <div className="mt-1 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => onToggleComplete(occurrence)}
+                                      title="Mark done"
+                                      aria-label={`Mark ${task.id} done`}
+                                      className="inline-flex h-6 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                                    >
+                                      <CheckCircle2 className="h-3 w-3" />
+                                      Done
+                                    </button>
+                                    <div className="flex items-center gap-0.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => onOpenMoveModal(occurrence)}
+                                        title="Move to another date"
+                                        aria-label={`Move ${task.id}`}
+                                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                      >
+                                        <ArrowRightLeft className="h-3 w-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => onTogglePin(occurrence)}
+                                        title={occurrence.isPinned ? 'Unpin date' : 'Keep on this date'}
+                                        aria-label={`${occurrence.isPinned ? 'Unpin' : 'Keep'} ${task.id} on this date`}
+                                        className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded ${
+                                          occurrence.isPinned
+                                            ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+                                        }`}
+                                      >
+                                        {occurrence.isPinned ? (
+                                          <Lock className="h-3 w-3" />
+                                        ) : (
+                                          <LockOpen className="h-3 w-3" />
+                                        )}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => onRequestSkip(occurrence)}
+                                        title="Skip this task"
+                                        aria-label={`Skip ${task.id}`}
+                                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-amber-50 hover:text-amber-800"
+                                      >
+                                        <FastForward className="h-3 w-3" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </article>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+};

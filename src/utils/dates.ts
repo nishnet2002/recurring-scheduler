@@ -47,6 +47,31 @@ export function getYearMonth(iso: string): string {
   return iso.slice(0, 7);
 }
 
+export function getMonthStart(iso: string): string {
+  return `${getYearMonth(iso)}-01`;
+}
+
+export function addMonths(iso: string, months: number): string {
+  const [year, month] = iso.split('-').map(Number);
+  return formatUTCDateISO(Date.UTC(year, month - 1 + months, 1));
+}
+
+export function getMonthDates(monthStartIso: string): string[] {
+  const [year, month] = monthStartIso.split('-').map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Array.from({ length: daysInMonth }, (_, index) =>
+    formatUTCDateISO(Date.UTC(year, month - 1, index + 1)),
+  );
+}
+
+export function formatMonthYear(iso: string): string {
+  return new Date(parseISODateUTC(iso)).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
 export function formatShortDate(iso: string): string {
   const dt = new Date(parseISODateUTC(iso));
   return dt.toLocaleDateString('en-US', {

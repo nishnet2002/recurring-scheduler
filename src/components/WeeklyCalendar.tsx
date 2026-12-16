@@ -28,6 +28,7 @@ interface WeeklyCalendarProps {
   tasks: TaskDefinition[];
   classes: ClassMetadata[];
   settings: ScheduleSettings;
+  scrollToTodaySignal?: number;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
   onRequestSkip: (occurrence: TaskOccurrence) => void;
   onTogglePin: (occurrence: TaskOccurrence) => void;
@@ -42,6 +43,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   tasks,
   classes,
   settings,
+  scrollToTodaySignal = 0,
   onToggleComplete,
   onRequestSkip,
   onTogglePin,
@@ -50,9 +52,23 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
 }) => {
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
+  const todayCardRef = React.useRef<HTMLDivElement | null>(null);
+  const hasAutoScrolledRef = React.useRef(false);
 
   const today = getTodayISO();
   const weekDates = React.useMemo(() => getWeekDates(weekStart), [weekStart]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || window.innerWidth >= 768) return;
+    if (!weekDates.includes(today) || !todayCardRef.current) return;
+    if (!hasAutoScrolledRef.current || scrollToTodaySignal > 0) {
+      hasAutoScrolledRef.current = true;
+      todayCardRef.current.scrollIntoView({
+        block: 'start',
+        behavior: scrollToTodaySignal > 0 ? 'smooth' : 'auto',
+      });
+    }
+  }, [today, weekDates, scrollToTodaySignal]);
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const classMap = React.useMemo(
     () => new Map(classes.map((c) => [c.classCode, c])),
@@ -138,6 +154,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
         return (
           <div
             key={dateIso}
+            ref={isToday ? todayCardRef : undefined}
             onDragOver={(e) => {
               if (!draggingOcc || draggingOcc.scheduledDate === dateIso) return;
               e.preventDefault();
@@ -153,7 +170,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
               setDraggingId(null);
               if (occId) onDropMove(occId, dateIso);
             }}
-            className={`flex min-h-[260px] flex-col overflow-hidden rounded-xl border transition-colors duration-150 ${dropZoneClass} ${
+            className={`flex min-h-[260px] scroll-mt-28 flex-col overflow-hidden rounded-xl border transition-colors duration-150 ${dropZoneClass} ${
               isToday ? 'ring-2 ring-indigo-600/70' : ''
             }`}
           >
@@ -254,7 +271,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                         setDraggingId(null);
                         setDragOverDate(null);
                       }}
-                      className={`group relative rounded-lg border p-2 shadow-2xs transition-all duration-150 ${
+                      className={`group relative overflow-hidden rounded-lg border p-2 shadow-2xs transition-all duration-150 ${
                         isCompleted
                           ? 'border-emerald-200 bg-emerald-50/60'
                           : isSkipped
@@ -274,8 +291,8 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                               style={{ backgroundColor: classColor }}
                               title={
                                 cls
-                                  ? `${cls.name} (Class ${task.classCode})`
-                                  : `Class ${task.classCode}`
+                                  ? `${cls.name} (Category ${task.classCode})`
+                                  : `Category ${task.classCode}`
                               }
                             >
                               {task.id}
@@ -319,7 +336,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                         <div className="mt-1.5 flex items-center justify-between text-[10px] font-medium text-emerald-800">
                           <span className="inline-flex items-center gap-1">
                             <CheckCircle2 className="h-3 w-3" />
-                            Accomplished
+                            Done
                           </span>
                           <button
                             type="button"
@@ -342,23 +359,23 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                       )}
 
                       {occ.status === 'pending' && (
-                        <div className="mt-2 flex items-center justify-between gap-1 border-t border-slate-100 pt-1.5">
+                        <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-1.5">
                           <button
                             type="button"
                             onClick={() => onToggleComplete(occ)}
-                            className="inline-flex cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-emerald-600"
-                            title="Mark accomplished (saves to Chrome IndexedDB)"
+                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-emerald-600"
+                            title="Mark done"
                             aria-label={`Complete ${task.id} on ${dateIso}`}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
-                            Done
+                            <span>Done</span>
                           </button>
 
-                          <div className="flex items-center gap-0.5">
+                          <div className="flex shrink-0 items-center gap-0.5">
                             <button
                               type="button"
                               onClick={() => onOpenMoveModal(occ)}
-                              className="cursor-pointer rounded p-1 text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 lg:h-6 lg:w-6"
                               title="Move task to another date"
                               aria-label={`Move ${task.id} from ${dateIso}`}
                             >
@@ -368,7 +385,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             <button
                               type="button"
                               onClick={() => onTogglePin(occ)}
-                              className={`cursor-pointer rounded p-1 transition-colors focus-visible:outline-2 focus-visible:outline-indigo-600 ${
+                              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-indigo-600 lg:h-6 lg:w-6 ${
                                 occ.isPinned
                                   ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
                                   : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
@@ -390,8 +407,8 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             <button
                               type="button"
                               onClick={() => onRequestSkip(occ)}
-                              className="cursor-pointer rounded p-1 text-slate-600 transition-colors hover:bg-amber-50 hover:text-amber-800 focus-visible:outline-2 focus-visible:outline-amber-600"
-                              title="Skip occurrence & rebalance future window"
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-slate-600 transition-colors hover:bg-amber-50 hover:text-amber-800 focus-visible:outline-2 focus-visible:outline-amber-600 lg:h-6 lg:w-6"
+                              title="Skip this task and adjust the schedule"
                               aria-label={`Skip ${task.id} on ${dateIso}`}
                             >
                               <FastForward className="h-3.5 w-3.5" />
