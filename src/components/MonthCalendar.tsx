@@ -8,15 +8,17 @@ import {
   LockOpen,
   MoreHorizontal,
   RotateCcw,
+  ShieldAlert,
 } from 'lucide-react';
 import type {
   ClassMetadata,
+  MoveValidation,
   ScheduleSettings,
   TaskDefinition,
   TaskOccurrence,
 } from '../types/schedule';
 import { formatCadenceLabel } from '../data/seedData';
-import { isFourWeekOrMonthly } from '../engine/scheduler';
+import { isFourWeekOrMonthly, validateMove } from '../engine/scheduler';
 import {
   formatShortDate,
   formatWeekdayShort,
@@ -41,6 +43,9 @@ interface MonthCalendarProps {
   onRequestSkip: (occurrence: TaskOccurrence) => void;
   onTogglePin: (occurrence: TaskOccurrence) => void;
   onOpenMoveModal: (occurrence: TaskOccurrence) => void;
+  onSelectTask?: (taskId: string) => void;
+  onDropMove?: (occurrenceId: string, targetDate: string) => void;
+  onSelectWeek?: (weekStart: string) => void;
 }
 
 export const MonthCalendar: React.FC<MonthCalendarProps> = ({
@@ -55,8 +60,13 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   onRequestSkip,
   onTogglePin,
   onOpenMoveModal,
+  onSelectTask,
+  onDropMove,
+  onSelectWeek,
 }) => {
   const [expandedOccId, setExpandedOccId] = React.useState<string | null>(null);
+  const [draggingId, setDraggingId] = React.useState<string | null>(null);
+  const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
   const today = getTodayISO();
   const dates = React.useMemo(() => getMonthDates(monthStart), [monthStart]);
   const taskMap = React.useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
@@ -64,6 +74,19 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
     () => new Map(classes.map((item) => [item.classCode, item])),
     [classes],
   );
+  const draggingOcc = React.useMemo(
+    () => allOccurrences.find((o) => o.occurrenceId === draggingId) ?? null,
+    [allOccurrences, draggingId],
+  );
+  const dragValidationByDate = React.useMemo(() => {
+    const map = new Map<string, MoveValidation>();
+    if (!draggingOcc || !onDropMove) return map;
+    for (const d of dates) {
+      if (d === draggingOcc.scheduledDate) continue;
+      map.set(d, validateMove(draggingOcc, d, tasks, allOccurrences, settings));
+    }
+    return map;
+  }, [draggingOcc, onDropMove, dates, tasks, allOccurrences, settings]);
   const visibleByDay = React.useMemo(() => {
     const map = new Map<string, TaskOccurrence[]>();
     for (const date of dates) map.set(date, []);
@@ -156,12 +179,30 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
               {/* Week Divider Header */}
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-1.5 text-xs">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-800">
-                    Week {week.weekIndex}
-                  </span>
-                  <span className="tabular-nums text-slate-600">
-                    {formatShortDate(week.firstDate)} – {formatShortDate(week.lastDate)}
-                  </span>
+                  {onSelectWeek ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectWeek(getWeekStart(week.firstDate, settings.weekStartsOn))}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-indigo-50 hover:text-indigo-700"
+                      title={`Open Week ${week.weekIndex} in Week view`}
+                    >
+                      <span className="font-bold text-slate-800">
+                        Week {week.weekIndex}
+                      </span>
+                      <span className="tabular-nums text-slate-600">
+                        {formatShortDate(week.firstDate)} – {formatShortDate(week.lastDate)}
+                      </span>
+                    </button>
+                  ) : (
+                    <>
+                      <span className="font-bold text-slate-800">
+                        Week {week.weekIndex}
+                      </span>
+                      <span className="tabular-nums text-slate-600">
+                        {formatShortDate(week.firstDate)} – {formatShortDate(week.lastDate)}
+                      </span>
+                    </>
+                  )}
                   {hasToday && (
                     <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">
                       Current week
@@ -197,12 +238,48 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                   const dayStats = loadByDay.get(date) ?? { count: 0, points: 0 };
                   const loadVisual = getLoadVisual(dayStats.points, settings.dailyCapacityPoints);
                   const isToday = date === today;
+                  const dropInfo = dragValidationByDate.get(date);
+                  const isDragOver = dragOverDate === date;
+
+                  let dropZoneClass = 'bg-white';
+                  if (onDropMove && draggingOcc && date !== draggingOcc.scheduledDate && dropInfo) {
+                    if (isDragOver) {
+                      if (dropInfo.severity === 'error') {
+                        dropZoneClass = 'bg-rose-50/80 ring-2 ring-inset ring-rose-400';
+                      } else if (dropInfo.severity === 'warning') {
+                        dropZoneClass = 'bg-amber-50/80 ring-2 ring-inset ring-amber-400';
+                      } else {
+                        dropZoneClass = 'bg-emerald-50/80 ring-2 ring-inset ring-emerald-400';
+                      }
+                    } else if (dropInfo.severity === 'optimal') {
+                      dropZoneClass = 'bg-emerald-50/25';
+                    } else if (dropInfo.severity === 'error') {
+                      dropZoneClass = 'bg-rose-50/25';
+                    }
+                  }
 
                   return (
                     <div
                       key={date}
-                      className={`flex min-h-28 flex-col bg-white sm:min-h-36 ${
-                        isToday ? 'ring-2 ring-inset ring-indigo-600/80' : ''
+                      onDragOver={(e) => {
+                        if (!onDropMove || !draggingOcc || draggingOcc.scheduledDate === date) return;
+                        e.preventDefault();
+                        if (dragOverDate !== date) setDragOverDate(date);
+                      }}
+                      onDragLeave={(e) => {
+                        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                        if (dragOverDate === date) setDragOverDate(null);
+                      }}
+                      onDrop={(e) => {
+                        if (!onDropMove) return;
+                        e.preventDefault();
+                        const occId = e.dataTransfer.getData('text/plain') || draggingId;
+                        setDragOverDate(null);
+                        setDraggingId(null);
+                        if (occId) onDropMove(occId, date);
+                      }}
+                      className={`relative flex min-h-28 flex-col transition-colors duration-150 sm:min-h-36 ${dropZoneClass} ${
+                        isToday && !isDragOver ? 'ring-2 ring-inset ring-indigo-600/80' : ''
                       }`}
                     >
                       {/* Day Header Strip */}
@@ -235,7 +312,31 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                       </div>
 
                       {/* Day Tasks */}
-                      <div className="flex flex-1 flex-col gap-1.5 p-2">
+                      <div className="relative flex flex-1 flex-col gap-1.5 p-2">
+                        {isDragOver && dropInfo && (
+                          <div
+                            role="status"
+                            className={`pointer-events-none absolute inset-x-1 top-1 z-20 rounded border px-1.5 py-1 text-[10px] font-medium shadow-sm ${
+                              dropInfo.severity === 'error'
+                                ? 'border-rose-300 bg-rose-100/95 text-rose-900'
+                                : dropInfo.severity === 'warning'
+                                  ? 'border-amber-300 bg-amber-100/95 text-amber-900'
+                                  : 'border-emerald-300 bg-emerald-100/95 text-emerald-900'
+                            }`}
+                          >
+                            <div className="flex items-start gap-1">
+                              {dropInfo.severity === 'error' ? (
+                                <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0" />
+                              ) : dropInfo.severity === 'warning' ? (
+                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                              ) : (
+                                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" />
+                              )}
+                              <span>{dropInfo.reasons[0]}</span>
+                            </div>
+                          </div>
+                        )}
+
                         {dayOccurrences.length === 0 ? (
                           <div className="flex flex-1 items-center justify-center text-[11px] text-slate-300">
                             —
@@ -256,23 +357,49 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                             return (
                               <article
                                 key={occurrence.occurrenceId}
+                                draggable={Boolean(onDropMove && !isCompleted && !isSkipped)}
+                                onDragStart={(e) => {
+                                  if (!onDropMove) return;
+                                  e.dataTransfer.setData('text/plain', occurrence.occurrenceId);
+                                  e.dataTransfer.effectAllowed = 'move';
+                                  setDraggingId(occurrence.occurrenceId);
+                                }}
+                                onDragEnd={() => {
+                                  setDraggingId(null);
+                                  setDragOverDate(null);
+                                }}
                                 className={`overflow-hidden rounded-md border border-l-4 p-1.5 shadow-2xs ${
                                   isCompleted
                                     ? 'border-emerald-200 bg-emerald-50/60'
                                     : isSkipped
                                       ? 'border-dashed border-slate-300 bg-slate-100/80 opacity-75'
-                                      : 'border-slate-200 bg-white'
+                                      : onDropMove
+                                        ? 'cursor-grab border-slate-200 bg-white active:cursor-grabbing'
+                                        : 'border-slate-200 bg-white'
                                 }`}
                                 style={{ borderLeftColor: classColor }}
                               >
                                 <div className="flex items-center justify-between gap-1">
                                   <div className="flex min-w-0 items-center gap-1">
-                                    <span
-                                      className="inline-flex shrink-0 items-center rounded px-1 py-0.5 text-[10px] font-bold leading-none text-white"
-                                      style={{ backgroundColor: classColor }}
-                                    >
-                                      {task.id}
-                                    </span>
+                                    {onSelectTask ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onSelectTask(task.id)}
+                                        className="inline-flex shrink-0 cursor-pointer items-center rounded px-1 py-0.5 text-[10px] font-bold leading-none text-white hover:opacity-90"
+                                        style={{ backgroundColor: classColor }}
+                                        title={`View history for ${task.id}`}
+                                        aria-label={`View history for ${task.id}`}
+                                      >
+                                        {task.id}
+                                      </button>
+                                    ) : (
+                                      <span
+                                        className="inline-flex shrink-0 items-center rounded px-1 py-0.5 text-[10px] font-bold leading-none text-white"
+                                        style={{ backgroundColor: classColor }}
+                                      >
+                                        {task.id}
+                                      </span>
+                                    )}
                                     {is4W && (
                                       <span className="shrink-0 rounded bg-violet-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-violet-800">
                                         4W

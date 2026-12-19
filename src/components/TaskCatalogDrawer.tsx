@@ -1,5 +1,5 @@
 import React from 'react';
-import { Layers, Plus, Save, Tag, Trash2, X } from 'lucide-react';
+import { History, Layers, Plus, Save, Tag, Trash2, X } from 'lucide-react';
 import {
   defaultIntervalForCadence,
   extractClassCode,
@@ -24,6 +24,7 @@ interface TaskCatalogDrawerProps {
   onDeleteTask: (taskId: string) => void;
   onSaveClasses: (updatedClasses: ClassMetadata[]) => void;
   onOpenAddTask: () => void;
+  onViewTaskHistory?: (taskId: string) => void;
 }
 
 export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
@@ -35,6 +36,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   onDeleteTask,
   onSaveClasses,
   onOpenAddTask,
+  onViewTaskHistory,
 }) => {
   const [activeTab, setActiveTab] = React.useState<'tasks' | 'classes'>('tasks');
   const [selectedClassFilter, setSelectedClassFilter] = React.useState<string>('ALL');
@@ -470,6 +472,20 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1.5">
+                        {onViewTaskHistory && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onViewTaskHistory(task.id);
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                            title={`View history for ${task.id}`}
+                          >
+                            <History className="h-3.5 w-3.5 text-indigo-600" />
+                            History
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => startEdit(task)}

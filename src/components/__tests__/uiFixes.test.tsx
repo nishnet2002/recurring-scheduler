@@ -6,9 +6,13 @@ import { AddTaskModal } from '../AddTaskModal';
 import { MonthCalendar } from '../MonthCalendar';
 import { MoveOccurrenceModal } from '../MoveOccurrenceModal';
 import { PastDueModal } from '../PastDueModal';
+import { PeriodNavBar } from '../PeriodNavBar';
+import { PeriodSnapshotStrip } from '../PeriodSnapshotStrip';
 import { SettingsBackupModal } from '../SettingsBackupModal';
 import { SkipConfirmModal } from '../SkipConfirmModal';
 import { TaskCatalogDrawer } from '../TaskCatalogDrawer';
+import { TaskDetailDrawer } from '../TaskDetailDrawer';
+import { TasksOverviewPanel } from '../TasksOverviewPanel';
 import { WeeklyCalendar } from '../WeeklyCalendar';
 import { YearHeatmap } from '../YearHeatmap';
 
@@ -201,5 +205,128 @@ describe('UI fixes regression checks', () => {
     expect(html).toContain('3× missed in a row');
     expect(html).toContain('Past-due pending tasks (1)');
     expect(html).toContain('max-h-[calc(100dvh-1rem)]');
+  });
+
+  it('renders PeriodNavBar, PeriodSnapshotStrip, and TaskDetailDrawer with history and next date', () => {
+    const navHtml = renderToStaticMarkup(
+      <PeriodNavBar
+        mode="month"
+        label="January 2027"
+        disablePrev={false}
+        disableNext={false}
+        onPrev={vi.fn()}
+        onToday={vi.fn()}
+        onNext={vi.fn()}
+        compact
+      />,
+    );
+    expect(navHtml).toContain('aria-label="Previous month"');
+    expect(navHtml).toContain('aria-label="Next month"');
+    expect(navHtml).toContain('January 2027');
+
+    const snapHtml = renderToStaticMarkup(
+      <PeriodSnapshotStrip
+        mode="month"
+        metrics={{
+          total: 10,
+          completed: 4,
+          pending: 6,
+          skipped: 1,
+          overdue: 2,
+          points: 20,
+          completedPoints: 8,
+          remainingPoints: 12,
+          targetPoints: 30,
+          fourWeekTotal: 3,
+          fourWeekCompleted: 1,
+          peakDayPoints: 5,
+          peakDayDate: '2026-12-17',
+          completionRate: 40,
+        }}
+      />,
+    );
+    expect(snapHtml).toContain('Month snapshot metrics');
+    expect(snapHtml).toContain('4/10');
+    expect(snapHtml).toContain('(40%)');
+    expect(snapHtml).toContain('5 pts');
+
+    const task = tasks.find((t) => t.id === '2A')!;
+    const detailHtml = renderToStaticMarkup(
+      <TaskDetailDrawer
+        task={task}
+        classMeta={classes.find((c) => c.classCode === task.classCode)}
+        occurrences={[
+          {
+            occurrenceId: 'done-1',
+            taskId: task.id,
+            scheduledDate: '2026-12-10',
+            originalDate: '2026-12-10',
+            status: 'completed',
+            isPinned: false,
+            completedAt: '2026-12-10T09:00:00.000Z',
+          },
+          {
+            occurrenceId: 'next-1',
+            taskId: task.id,
+            scheduledDate: '2026-12-24',
+            originalDate: '2026-12-24',
+            status: 'pending',
+            isPinned: false,
+          },
+        ]}
+        todayIso="2026-12-19"
+        onClose={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onOpenMoveModal={vi.fn()}
+        onEditTask={vi.fn()}
+      />,
+    );
+    expect(detailHtml).toContain('Next Scheduled');
+    expect(detailHtml).toContain('Dec 24');
+    expect(detailHtml).toContain('Last Done');
+    expect(detailHtml).toContain('Dec 10');
+    expect(detailHtml).toContain('Completed (1)');
+  });
+
+  it('enables drag-and-drop and week drill-in on MonthCalendar and renders TasksOverviewPanel', () => {
+    const monthHtml = renderToStaticMarkup(
+      <MonthCalendar
+        monthStart="2026-12-01"
+        occurrences={sampleOccurrences}
+        allOccurrences={sampleOccurrences}
+        tasks={tasks}
+        classes={classes}
+        settings={settings}
+        onToggleComplete={vi.fn()}
+        onRequestSkip={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenMoveModal={vi.fn()}
+        onDropMove={vi.fn()}
+        onSelectWeek={vi.fn()}
+      />,
+    );
+    expect(monthHtml).toContain('draggable="true"');
+    expect(monthHtml).toContain('Open Week 1 in Week view');
+
+    const overviewHtml = renderToStaticMarkup(
+      <TasksOverviewPanel
+        tasks={tasks}
+        classes={classes}
+        occurrences={sampleOccurrences}
+        todayIso="2026-12-16"
+        taskAttentionMap={new Map()}
+        searchQuery=""
+        classFilter="ALL"
+        onSearchChange={vi.fn()}
+        onSelectTask={vi.fn()}
+        onOpenAddTask={vi.fn()}
+        onOpenCatalog={vi.fn()}
+        onToggleComplete={vi.fn()}
+      />,
+    );
+    expect(overviewHtml).toContain('All Tasks (15)');
+    expect(overviewHtml).toContain('Next scheduled');
+    expect(overviewHtml).toContain('Last done');
+    expect(overviewHtml).toContain('History');
   });
 });

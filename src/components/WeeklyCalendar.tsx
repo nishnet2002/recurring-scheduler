@@ -36,6 +36,7 @@ interface WeeklyCalendarProps {
   onTogglePin: (occurrence: TaskOccurrence) => void;
   onOpenMoveModal: (occurrence: TaskOccurrence) => void;
   onDropMove: (occurrenceId: string, targetDate: string) => void;
+  onSelectTask?: (taskId: string) => void;
 }
 
 export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
@@ -52,6 +53,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   onTogglePin,
   onOpenMoveModal,
   onDropMove,
+  onSelectTask,
 }) => {
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
@@ -161,9 +163,10 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
             onDragOver={(e) => {
               if (!draggingOcc || draggingOcc.scheduledDate === dateIso) return;
               e.preventDefault();
-              setDragOverDate(dateIso);
+              if (dragOverDate !== dateIso) setDragOverDate(dateIso);
             }}
-            onDragLeave={() => {
+            onDragLeave={(e) => {
+              if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
               if (dragOverDate === dateIso) setDragOverDate(null);
             }}
             onDrop={(e) => {
@@ -173,8 +176,8 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
               setDraggingId(null);
               if (occId) onDropMove(occId, dateIso);
             }}
-            className={`flex min-h-[260px] scroll-mt-28 flex-col overflow-hidden rounded-xl border transition-colors duration-150 ${dropZoneClass} ${
-              isToday ? 'ring-2 ring-indigo-600/70' : ''
+            className={`relative flex min-h-[260px] scroll-mt-28 flex-col overflow-hidden rounded-xl border transition-colors duration-150 ${dropZoneClass} ${
+              isToday ? 'ring-2 ring-inset ring-indigo-600/70' : ''
             }`}
           >
             {/* Day Header with Continuous Load Gradient */}
@@ -221,32 +224,33 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
               </div>
             </div>
 
-            {/* Live Drag Drop Validation Feedback */}
-            {isDragOver && dropInfo && (
-              <div
-                className={`border-b px-2.5 py-1.5 text-[11px] font-medium ${
-                  dropInfo.severity === 'error'
-                    ? 'border-rose-200 bg-rose-100 text-rose-900'
-                    : dropInfo.severity === 'warning'
-                      ? 'border-amber-200 bg-amber-100 text-amber-900'
-                      : 'border-emerald-200 bg-emerald-100 text-emerald-900'
-                }`}
-              >
-                <div className="flex items-start gap-1">
-                  {dropInfo.severity === 'error' ? (
-                    <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  ) : dropInfo.severity === 'warning' ? (
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  ) : (
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  )}
-                  <span>{dropInfo.reasons[0]}</span>
-                </div>
-              </div>
-            )}
-
             {/* Day Task Cards */}
-            <div className="flex flex-1 flex-col gap-2 p-2">
+            <div className="relative flex flex-1 flex-col gap-2 p-2">
+              {/* Live Drag Drop Validation Feedback (overlay to prevent layout jitter) */}
+              {isDragOver && dropInfo && (
+                <div
+                  role="status"
+                  className={`pointer-events-none absolute inset-x-1.5 top-1.5 z-20 rounded-md border px-2 py-1.5 text-[11px] font-medium shadow-sm ${
+                    dropInfo.severity === 'error'
+                      ? 'border-rose-300 bg-rose-100/95 text-rose-900'
+                      : dropInfo.severity === 'warning'
+                        ? 'border-amber-300 bg-amber-100/95 text-amber-900'
+                        : 'border-emerald-300 bg-emerald-100/95 text-emerald-900'
+                  }`}
+                >
+                  <div className="flex items-start gap-1">
+                    {dropInfo.severity === 'error' ? (
+                      <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    ) : dropInfo.severity === 'warning' ? (
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    )}
+                    <span>{dropInfo.reasons[0]}</span>
+                  </div>
+                </div>
+              )}
+
               {dayOccs.length === 0 ? (
                 <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200/80 p-3 text-center text-xs text-slate-400">
                   No tasks scheduled
@@ -291,17 +295,30 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                       <div className="flex items-start justify-between gap-1.5">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1">
-                            <span
-                              className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold tracking-tight text-white"
-                              style={{ backgroundColor: classColor }}
-                              title={
-                                cls
-                                  ? `${cls.name} (Category ${task.classCode})`
-                                  : `Category ${task.classCode}`
-                              }
-                            >
-                              {task.id}
-                            </span>
+                            {onSelectTask ? (
+                              <button
+                                type="button"
+                                onClick={() => onSelectTask(task.id)}
+                                className="inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-[11px] font-bold tracking-tight text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-indigo-600"
+                                style={{ backgroundColor: classColor }}
+                                title={`View history for ${task.id}`}
+                                aria-label={`View history for ${task.id}`}
+                              >
+                                {task.id}
+                              </button>
+                            ) : (
+                              <span
+                                className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold tracking-tight text-white"
+                                style={{ backgroundColor: classColor }}
+                                title={
+                                  cls
+                                    ? `${cls.name} (Category ${task.classCode})`
+                                    : `Category ${task.classCode}`
+                                }
+                              >
+                                {task.id}
+                              </span>
+                            )}
                             {is4W && (
                               <span className="rounded bg-violet-100 px-1 py-0.5 text-[10px] font-semibold text-violet-800">
                                 4W

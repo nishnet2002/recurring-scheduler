@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Calendar,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -19,9 +18,13 @@ import { AddTaskModal } from './components/AddTaskModal';
 import { MonthCalendar } from './components/MonthCalendar';
 import { MoveOccurrenceModal } from './components/MoveOccurrenceModal';
 import { PastDueModal } from './components/PastDueModal';
+import { PeriodNavBar } from './components/PeriodNavBar';
+import { PeriodSnapshotStrip } from './components/PeriodSnapshotStrip';
 import { SettingsBackupModal } from './components/SettingsBackupModal';
 import { SkipConfirmModal } from './components/SkipConfirmModal';
 import { TaskCatalogDrawer } from './components/TaskCatalogDrawer';
+import { TaskDetailDrawer } from './components/TaskDetailDrawer';
+import { TasksOverviewPanel } from './components/TasksOverviewPanel';
 import { WeeklyCalendar } from './components/WeeklyCalendar';
 import { YearHeatmap } from './components/YearHeatmap';
 import { extractClassCode, getDefaultClassColor } from './data/seedData';
@@ -34,7 +37,6 @@ import {
 } from './db/database';
 import {
   computeScheduleMetrics,
-  isFourWeekOrMonthly,
   rebalanceSchedule,
   validateMove,
 } from './engine/scheduler';
@@ -62,6 +64,7 @@ import {
 } from './utils/dates';
 import { getLoadVisual } from './utils/loadGradient';
 import { computeTaskAttentionMap, getOverdueOccurrences } from './utils/taskAttention';
+import { computePeriodSnapshot } from './utils/taskHistory';
 
 interface ToastMessage {
   id: number;
@@ -80,7 +83,7 @@ export function App() {
   const [selectedMonthStart, setSelectedMonthStart] = React.useState<string>(
     getMonthStart(getTodayISO()),
   );
-  const [calendarView, setCalendarView] = React.useState<'week' | 'month'>('week');
+  const [calendarView, setCalendarView] = React.useState<'week' | 'month' | 'tasks' | 'overview'>('week');
   const [scrollToTodaySignal, setScrollToTodaySignal] = React.useState(0);
   const [undoStack, setUndoStack] = React.useState<ScheduleSnapshot[]>([]);
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
@@ -102,6 +105,8 @@ export function App() {
     targetDate?: string;
   } | null>(null);
   const [skipTarget, setSkipTarget] = React.useState<TaskOccurrence | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
+  const calendarSectionRef = React.useRef<HTMLElement | null>(null);
 
   const showToast = React.useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info') => {
@@ -545,50 +550,33 @@ export function App() {
     [occurrences],
   );
 
-  const currentWeekStats = React.useMemo(() => {
-    if (!selectedWeekStart || !settings) {
-      return { count: 0, points: 0, fourWeekCount: 0, completedCount: 0 };
-    }
-    const dates = new Set(getWeekDates(selectedWeekStart));
-    let count = 0;
-    let points = 0;
-    let fourWeekCount = 0;
-    let weekCompleted = 0;
-    for (const occ of occurrences) {
-      if (!dates.has(occ.scheduledDate) || occ.status === 'skipped') continue;
-      const t = taskMap.get(occ.taskId);
-      count++;
-      points += t ? t.effortWeight : 1;
-      if (t && isFourWeekOrMonthly(t)) fourWeekCount++;
-      if (occ.status === 'completed') weekCompleted++;
-    }
-    return { count, points, fourWeekCount, completedCount: weekCompleted };
-  }, [selectedWeekStart, settings, occurrences, taskMap]);
+  const todayIso = getTodayISO();
 
-  const currentMonthStats = React.useMemo(() => {
+  const currentWeekSnapshot = React.useMemo(() => {
+    if (!selectedWeekStart || !settings) {
+      return computePeriodSnapshot([], [], taskMap, 1, todayIso);
+    }
+    return computePeriodSnapshot(
+      getWeekDates(selectedWeekStart),
+      occurrences,
+      taskMap,
+      settings.weeklyCapacityPoints,
+      todayIso,
+    );
+  }, [selectedWeekStart, settings, occurrences, taskMap, todayIso]);
+
+  const currentMonthSnapshot = React.useMemo(() => {
     if (!selectedMonthStart || !settings) {
-      return { count: 0, points: 0, fourWeekCount: 0, targetPoints: 1 };
+      return computePeriodSnapshot([], [], taskMap, 1, todayIso);
     }
     const monthDates = getMonthDates(selectedMonthStart);
-    const dates = new Set(monthDates);
-    let count = 0;
-    let points = 0;
-    let fourWeekCount = 0;
-    for (const occ of occurrences) {
-      if (!dates.has(occ.scheduledDate) || occ.status === 'skipped') continue;
-      const t = taskMap.get(occ.taskId);
-      count++;
-      points += t ? t.effortWeight : 1;
-      if (t && isFourWeekOrMonthly(t)) fourWeekCount++;
-    }
     const targetPoints = Math.max(
       1,
       Math.round((settings.weeklyCapacityPoints * monthDates.length) / 7),
     );
-    return { count, points, fourWeekCount, targetPoints };
-  }, [selectedMonthStart, settings, occurrences, taskMap]);
+    return computePeriodSnapshot(monthDates, occurrences, taskMap, targetPoints, todayIso);
+  }, [selectedMonthStart, settings, occurrences, taskMap, todayIso]);
 
-  const todayIso = getTodayISO();
   const overdueOccurrences = React.useMemo(
     () => getOverdueOccurrences(occurrences, todayIso),
     [occurrences, todayIso],
@@ -620,21 +608,23 @@ export function App() {
   }
 
   const weekEnd = addDays(selectedWeekStart, 6);
+  const activeSnapshot =
+    calendarView === 'week' ? currentWeekSnapshot : currentMonthSnapshot;
   const activeWorkload =
     calendarView === 'week'
       ? {
           title: "This week's workload",
-          count: currentWeekStats.count,
-          points: currentWeekStats.points,
-          targetPoints: settings.weeklyCapacityPoints,
-          fourWeekCount: currentWeekStats.fourWeekCount,
+          count: currentWeekSnapshot.total,
+          points: currentWeekSnapshot.points,
+          targetPoints: currentWeekSnapshot.targetPoints,
+          fourWeekCount: currentWeekSnapshot.fourWeekTotal,
         }
       : {
           title: "This month's workload",
-          count: currentMonthStats.count,
-          points: currentMonthStats.points,
-          targetPoints: currentMonthStats.targetPoints,
-          fourWeekCount: currentMonthStats.fourWeekCount,
+          count: currentMonthSnapshot.total,
+          points: currentMonthSnapshot.points,
+          targetPoints: currentMonthSnapshot.targetPoints,
+          fourWeekCount: currentMonthSnapshot.fourWeekTotal,
         };
   const weekVisual = getLoadVisual(
     activeWorkload.points,
@@ -651,15 +641,50 @@ export function App() {
   const lastWeek = getWeekStart(horizonEnd, settings.weekStartsOn);
   const firstMonth = getMonthStart(settings.horizonStartDate);
   const lastMonth = getMonthStart(horizonEnd);
+  const periodLabel =
+    calendarView === 'week'
+      ? `${formatShortDate(selectedWeekStart)} – ${formatShortDate(weekEnd)}`
+      : formatMonthYear(selectedMonthStart);
+  const periodSubtitle =
+    calendarView === 'week'
+      ? 'Drag tasks between days, click a code for history, or use Move.'
+      : 'Tasks grouped week by week. Click any code for history & next date.';
+  const disablePrevPeriod =
+    calendarView === 'week'
+      ? selectedWeekStart <= firstWeek
+      : selectedMonthStart <= firstMonth;
+  const disableNextPeriod =
+    calendarView === 'week'
+      ? selectedWeekStart >= lastWeek
+      : selectedMonthStart >= lastMonth;
   const selectWeek = (weekStart: string) => {
     setSelectedWeekStart(weekStart);
     setSelectedMonthStart(getMonthStart(addDays(weekStart, 3)));
   };
-  const jumpToToday = () => {
+  const selectMonth = (monthStart: string) => {
+    const normalizedMonth = getMonthStart(monthStart);
+    setSelectedMonthStart(normalizedMonth);
+    setSelectedWeekStart(getWeekStart(normalizedMonth, settings.weekStartsOn));
+  };
+  const scrollToCalendarTop = () => {
+    calendarSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const handlePrevPeriod = (fromBottom = false) => {
+    if (calendarView === 'week') selectWeek(addDays(selectedWeekStart, -7));
+    else selectMonth(addMonths(selectedMonthStart, -1));
+    if (fromBottom) scrollToCalendarTop();
+  };
+  const handleNextPeriod = (fromBottom = false) => {
+    if (calendarView === 'week') selectWeek(addDays(selectedWeekStart, 7));
+    else selectMonth(addMonths(selectedMonthStart, 1));
+    if (fromBottom) scrollToCalendarTop();
+  };
+  const jumpToToday = (fromBottom = false) => {
     const today = maxISO(getTodayISO(), settings.horizonStartDate);
     selectWeek(getWeekStart(today, settings.weekStartsOn));
     setSelectedMonthStart(getMonthStart(today));
     setScrollToTodaySignal((n) => n + 1);
+    if (fromBottom) scrollToCalendarTop();
   };
   const activeFilterCount =
     (classFilter !== 'ALL' ? 1 : 0) +
@@ -760,7 +785,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
+      <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 pb-20 sm:space-y-4 sm:px-6 sm:py-5 sm:pb-6">
         {/* Toast Notification */}
         {toast && (
           <div
@@ -813,75 +838,45 @@ export function App() {
           </div>
         )}
 
-        <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4">
+        <section
+          ref={calendarSectionRef}
+          className="scroll-mt-20 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
+        >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
-                <button
-                  type="button"
-                  disabled={
-                    calendarView === 'week'
-                      ? selectedWeekStart <= firstWeek
-                      : selectedMonthStart <= firstMonth
-                  }
-                  onClick={() =>
-                    calendarView === 'week'
-                      ? selectWeek(addDays(selectedWeekStart, -7))
-                      : selectWeek(
-                          getWeekStart(addMonths(selectedMonthStart, -1), settings.weekStartsOn),
-                        )
-                  }
-                  className="min-h-11 min-w-11 cursor-pointer rounded-l-lg p-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label={calendarView === 'week' ? 'Previous week' : 'Previous month'}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={jumpToToday}
-                  className="min-h-11 cursor-pointer border-x border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    calendarView === 'week'
-                      ? selectedWeekStart >= lastWeek
-                      : selectedMonthStart >= lastMonth
-                  }
-                  onClick={() =>
-                    calendarView === 'week'
-                      ? selectWeek(addDays(selectedWeekStart, 7))
-                      : selectWeek(
-                          getWeekStart(addMonths(selectedMonthStart, 1), settings.weekStartsOn),
-                        )
-                  }
-                  className="min-h-11 min-w-11 cursor-pointer rounded-r-lg p-2 text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                  aria-label={calendarView === 'week' ? 'Next week' : 'Next month'}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="min-w-[160px] sm:min-w-[230px]">
+            {calendarView === 'week' || calendarView === 'month' ? (
+              <PeriodNavBar
+                mode={calendarView}
+                label={periodLabel}
+                subtitle={periodSubtitle}
+                disablePrev={disablePrevPeriod}
+                disableNext={disableNextPeriod}
+                onPrev={() => handlePrevPeriod(false)}
+                onToday={() => jumpToToday(false)}
+                onNext={() => handleNextPeriod(false)}
+              />
+            ) : (
+              <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  {calendarView === 'week'
-                    ? `${formatShortDate(selectedWeekStart)} – ${formatShortDate(weekEnd)}`
-                    : formatMonthYear(selectedMonthStart)}
+                  {calendarView === 'tasks' ? 'Tasks & History' : 'Year Overview'}
                 </h2>
                 <p className="hidden text-xs text-slate-600 sm:block">
-                  {calendarView === 'week'
-                    ? 'Move tasks between days, or use Move for another date.'
-                    : 'See your tasks grouped week by week.'}
+                  {calendarView === 'tasks'
+                    ? 'Inspect next scheduled dates, last completed dates, and totals.'
+                    : 'Conflict metrics, peak daily load, and year-at-a-glance activity.'}
                 </p>
               </div>
-            </div>
+            )}
 
-            <div className="flex items-center gap-3">
-              <div className="inline-flex shrink-0 rounded-lg border border-slate-300 bg-white p-0.5">
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                role="tablist"
+                aria-label="Schedule view"
+                className="inline-flex shrink-0 rounded-lg border border-slate-300 bg-white p-0.5"
+              >
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={calendarView === 'week'}
                   onClick={() => {
                     const selectedWeekEnd = addDays(selectedWeekStart, 6);
                     const selectedMonthEnd = addDays(addMonths(selectedMonthStart, 1), -1);
@@ -894,7 +889,7 @@ export function App() {
                     setCalendarView('week');
                   }}
                   aria-pressed={calendarView === 'week'}
-                  className={`min-h-11 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold ${
+                  className={`min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${
                     calendarView === 'week' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -902,49 +897,77 @@ export function App() {
                 </button>
                 <button
                   type="button"
+                  role="tab"
+                  aria-selected={calendarView === 'month'}
                   onClick={() => {
                     setSelectedMonthStart(getMonthStart(addDays(selectedWeekStart, 3)));
                     setCalendarView('month');
                   }}
                   aria-pressed={calendarView === 'month'}
-                  className={`min-h-11 cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold ${
+                  className={`min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${
                     calendarView === 'month' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
                   Month
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={calendarView === 'tasks'}
+                  onClick={() => setCalendarView('tasks')}
+                  aria-pressed={calendarView === 'tasks'}
+                  className={`min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${
+                    calendarView === 'tasks' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Tasks
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={calendarView === 'overview'}
+                  onClick={() => setCalendarView('overview')}
+                  aria-pressed={calendarView === 'overview'}
+                  className={`min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${
+                    calendarView === 'overview' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  Overview
+                </button>
               </div>
 
               {/* Workload Gradient Summary (kept mounted across Week/Month to prevent layout jump) */}
-              <div
-                className="hidden w-[240px] shrink-0 flex-col gap-1 rounded-xl border border-slate-200 px-3.5 py-2 sm:flex"
-                style={{ background: weekVisual.headerGradient }}
-              >
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-semibold text-slate-800">{activeWorkload.title}</span>
-                  <span
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
-                  >
-                    {weekVisual.label}
-                  </span>
+              {(calendarView === 'week' || calendarView === 'month') && (
+                <div
+                  className="hidden w-[240px] shrink-0 flex-col gap-1 rounded-xl border border-slate-200 px-3.5 py-2 sm:flex"
+                  style={{ background: weekVisual.headerGradient }}
+                >
+                  <div className="flex items-center justify-between gap-3 text-xs">
+                    <span className="font-semibold text-slate-800">{activeWorkload.title}</span>
+                    <span
+                      className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
+                    >
+                      {weekVisual.label}
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
+                    <div
+                      className="h-full rounded-full transition-all duration-200"
+                      style={{
+                        width: `${activeWorkload.points > 0 ? Math.max(8, weekFillPct) : 0}%`,
+                        background: weekVisual.barGradient,
+                      }}
+                    />
+                  </div>
+                  <div className="tabular-nums flex justify-between text-[11px] font-medium text-slate-700">
+                    <span>
+                      {activeWorkload.count} tasks • {activeWorkload.points}/
+                      {activeWorkload.targetPoints} points
+                    </span>
+                    <span>{activeWorkload.fourWeekCount} 4-week</span>
+                  </div>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
-                  <div
-                    className="h-full rounded-full transition-all duration-200"
-                    style={{
-                      width: `${activeWorkload.points > 0 ? Math.max(8, weekFillPct) : 0}%`,
-                      background: weekVisual.barGradient,
-                    }}
-                  />
-                </div>
-                <div className="tabular-nums flex justify-between text-[11px] font-medium text-slate-700">
-                  <span>
-                    {activeWorkload.count} tasks • {activeWorkload.points}/
-                    {activeWorkload.targetPoints} points
-                  </span>
-                  <span>{activeWorkload.fourWeekCount} 4-week</span>
-                </div>
-              </div>
+              )}
             </div>
           </div>
 
@@ -1058,50 +1081,103 @@ export function App() {
               </select>
             </div>
           </div>
+
+          {(calendarView === 'week' || calendarView === 'month') && (
+            <PeriodSnapshotStrip mode={calendarView} metrics={activeSnapshot} />
+          )}
         </section>
 
-        {/* 7-Day Interactive Weekly Calendar */}
-        {calendarView === 'week' ? (
-          <WeeklyCalendar
-            weekStart={selectedWeekStart}
-            occurrences={filteredOccurrences}
-            allOccurrences={occurrences}
+        {/* Main View Content */}
+        {calendarView === 'week' && (
+          <>
+            <WeeklyCalendar
+              weekStart={selectedWeekStart}
+              occurrences={filteredOccurrences}
+              allOccurrences={occurrences}
+              tasks={tasks}
+              classes={classes}
+              settings={settings}
+              taskAttentionMap={taskAttentionMap}
+              scrollToTodaySignal={scrollToTodaySignal}
+              onToggleComplete={handleToggleComplete}
+              onRequestSkip={(occ) => setSkipTarget(occ)}
+              onTogglePin={handleTogglePin}
+              onOpenMoveModal={(occ) => setMoveTarget({ occ })}
+              onDropMove={handleDropMove}
+              onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+            />
+
+            <nav aria-label="Bottom schedule navigation">
+              <PeriodNavBar
+                mode="week"
+                label={periodLabel}
+                disablePrev={disablePrevPeriod}
+                disableNext={disableNextPeriod}
+                onPrev={() => handlePrevPeriod(true)}
+                onToday={() => jumpToToday(true)}
+                onNext={() => handleNextPeriod(true)}
+                compact
+              />
+            </nav>
+          </>
+        )}
+
+        {calendarView === 'month' && (
+          <>
+            <MonthCalendar
+              monthStart={selectedMonthStart}
+              occurrences={filteredOccurrences}
+              allOccurrences={occurrences}
+              tasks={tasks}
+              classes={classes}
+              settings={settings}
+              taskAttentionMap={taskAttentionMap}
+              onToggleComplete={handleToggleComplete}
+              onRequestSkip={(occ) => setSkipTarget(occ)}
+              onTogglePin={handleTogglePin}
+              onOpenMoveModal={(occ) => setMoveTarget({ occ })}
+              onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+              onDropMove={handleDropMove}
+              onSelectWeek={(weekStart) => {
+                selectWeek(weekStart);
+                setCalendarView('week');
+              }}
+            />
+
+            <nav aria-label="Bottom schedule navigation">
+              <PeriodNavBar
+                mode="month"
+                label={periodLabel}
+                disablePrev={disablePrevPeriod}
+                disableNext={disableNextPeriod}
+                onPrev={() => handlePrevPeriod(true)}
+                onToday={() => jumpToToday(true)}
+                onNext={() => handleNextPeriod(true)}
+                compact
+              />
+            </nav>
+          </>
+        )}
+
+        {calendarView === 'tasks' && (
+          <TasksOverviewPanel
             tasks={tasks}
             classes={classes}
-            settings={settings}
+            occurrences={occurrences}
+            todayIso={todayIso}
             taskAttentionMap={taskAttentionMap}
-            scrollToTodaySignal={scrollToTodaySignal}
+            searchQuery={searchQuery}
+            classFilter={classFilter}
+            onSearchChange={setSearchQuery}
+            onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+            onOpenAddTask={() => setIsAddOpen(true)}
+            onOpenCatalog={() => setIsCatalogOpen(true)}
             onToggleComplete={handleToggleComplete}
-            onRequestSkip={(occ) => setSkipTarget(occ)}
-            onTogglePin={handleTogglePin}
-            onOpenMoveModal={(occ) => setMoveTarget({ occ })}
-            onDropMove={handleDropMove}
-          />
-        ) : (
-          <MonthCalendar
-            monthStart={selectedMonthStart}
-            occurrences={filteredOccurrences}
-            allOccurrences={occurrences}
-            tasks={tasks}
-            classes={classes}
-            settings={settings}
-            taskAttentionMap={taskAttentionMap}
-            onToggleComplete={handleToggleComplete}
-            onRequestSkip={(occ) => setSkipTarget(occ)}
-            onTogglePin={handleTogglePin}
-            onOpenMoveModal={(occ) => setMoveTarget({ occ })}
           />
         )}
 
-        {/* Planning Overview (metrics & year-at-a-glance moved below the calendar) */}
-        <details className="group rounded-xl border border-slate-200 bg-white shadow-xs">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-slate-800 marker:hidden hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-600">
-            <span>
-              Planning overview <span className="text-xs font-normal text-slate-500">· metrics and year-at-a-glance</span>
-            </span>
-            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="space-y-3 border-t border-slate-100 p-3 sm:space-y-4 sm:p-4">
+        {calendarView === 'overview' && (
+          <div className="space-y-3 sm:space-y-4">
             <section
               aria-label="Schedule overview"
               className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"
@@ -1162,22 +1238,64 @@ export function App() {
               tasks={tasks}
               settings={settings}
               selectedWeekStart={selectedWeekStart}
-              onSelectWeek={selectWeek}
+              onSelectWeek={(weekStart) => {
+                selectWeek(weekStart);
+                setCalendarView('week');
+              }}
             />
           </div>
-        </details>
+        )}
       </main>
 
-      {/* Mobile Floating Jump to Today */}
-      <button
-        type="button"
-        onClick={jumpToToday}
-        aria-label="Jump to Today"
-        className="fixed right-4 bottom-4 z-30 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 md:hidden"
-      >
-        <Calendar className="h-3.5 w-3.5" />
-        Today
-      </button>
+      {/* Mobile Compact Bottom Navigation Bar */}
+      {calendarView === 'week' || calendarView === 'month' ? (
+        <div
+          aria-label="Mobile quick navigation"
+          className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-2 rounded-full border border-slate-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur-xs md:hidden"
+        >
+          <button
+            type="button"
+            disabled={disablePrevPeriod}
+            onClick={() => handlePrevPeriod(true)}
+            aria-label={calendarView === 'week' ? 'Previous week' : 'Previous month'}
+            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => jumpToToday(false)}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+          >
+            <Calendar className="h-3.5 w-3.5" />
+            <span>Today</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={disableNextPeriod}
+            onClick={() => handleNextPeriod(true)}
+            aria-label={calendarView === 'week' ? 'Next week' : 'Next month'}
+            className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setCalendarView('week');
+            jumpToToday(false);
+          }}
+          aria-label="Jump to Today"
+          className="fixed right-4 bottom-4 z-30 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-indigo-700 md:hidden"
+        >
+          <Calendar className="h-3.5 w-3.5" />
+          Today
+        </button>
+      )}
 
       {/* Modals & Drawers */}
       <TaskCatalogDrawer
@@ -1189,6 +1307,23 @@ export function App() {
         onDeleteTask={handleDeleteTask}
         onSaveClasses={handleSaveClasses}
         onOpenAddTask={() => setIsAddOpen(true)}
+        onViewTaskHistory={(taskId) => setSelectedTaskId(taskId)}
+      />
+
+      <TaskDetailDrawer
+        task={selectedTaskId ? taskMap.get(selectedTaskId) ?? null : null}
+        classMeta={
+          selectedTaskId
+            ? classes.find((c) => c.classCode === taskMap.get(selectedTaskId)?.classCode)
+            : undefined
+        }
+        occurrences={occurrences}
+        todayIso={todayIso}
+        attention={selectedTaskId ? taskAttentionMap.get(selectedTaskId) : undefined}
+        onClose={() => setSelectedTaskId(null)}
+        onToggleComplete={handleToggleComplete}
+        onOpenMoveModal={(occ) => setMoveTarget({ occ })}
+        onEditTask={() => setIsCatalogOpen(true)}
       />
 
       <AddTaskModal
