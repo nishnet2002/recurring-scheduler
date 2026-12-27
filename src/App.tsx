@@ -63,8 +63,14 @@ import {
   maxISO,
 } from './utils/dates';
 import { getLoadVisual } from './utils/loadGradient';
+import {
+  type AppRoute,
+  parseRouteHash,
+  serializeRouteHash,
+} from './utils/mobileRoute';
 import { computeTaskAttentionMap, getOverdueOccurrences } from './utils/taskAttention';
 import { computePeriodSnapshot } from './utils/taskHistory';
+import { useIsMobile } from './hooks/useIsMobile';
 
 interface ToastMessage {
   id: number;
@@ -95,7 +101,12 @@ export function App() {
   const [statusFilter, setStatusFilter] = React.useState<'ALL' | OccurrenceStatus>('ALL');
   const [showMobileFilters, setShowMobileFilters] = React.useState(false);
 
-  // Modals & Drawers
+  // Modals & Drawers (desktop) / Hash-routed pages (mobile)
+  const isMobile = useIsMobile();
+  const [mobileRoute, setMobileRoute] = React.useState<AppRoute>(() =>
+    typeof window !== 'undefined' ? parseRouteHash(window.location.hash) : { kind: 'home' },
+  );
+  const savedHomeScrollYRef = React.useRef(0);
   const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
   const [isAddOpen, setIsAddOpen] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
@@ -107,6 +118,118 @@ export function App() {
   const [skipTarget, setSkipTarget] = React.useState<TaskOccurrence | null>(null);
   const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
   const calendarSectionRef = React.useRef<HTMLElement | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.history.state?.rsApp) {
+      window.history.replaceState(
+        { rsApp: true, rsDepth: parseRouteHash(window.location.hash).kind === 'home' ? 0 : 1 },
+        '',
+        window.location.href,
+      );
+    }
+    const handlePopState = () => {
+      const next = parseRouteHash(window.location.hash);
+      setMobileRoute(next);
+      if (next.kind === 'home') {
+        const y = savedHomeScrollYRef.current;
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: y, behavior: 'auto' });
+        });
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const pushMobileRoute = React.useCallback((next: AppRoute) => {
+    if (typeof window === 'undefined') return;
+    const current = parseRouteHash(window.location.hash);
+    if (current.kind === 'home') {
+      savedHomeScrollYRef.current = window.scrollY;
+    }
+    const currentDepth =
+      typeof window.history.state?.rsDepth === 'number'
+        ? window.history.state.rsDepth
+        : 0;
+    const hash = serializeRouteHash(next);
+    window.history.pushState(
+      { rsApp: true, rsDepth: currentDepth + 1 },
+      '',
+      hash,
+    );
+    setMobileRoute(next);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const goMobileBack = React.useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const state = window.history.state;
+    if (state?.rsApp && typeof state.rsDepth === 'number' && state.rsDepth > 0) {
+      window.history.back();
+      return;
+    }
+    window.history.replaceState({ rsApp: true, rsDepth: 0 }, '', '#/');
+    setMobileRoute({ kind: 'home' });
+    const y = savedHomeScrollYRef.current;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: y, behavior: 'auto' });
+    });
+  }, []);
+
+  const openCatalog = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'catalog' });
+    else setIsCatalogOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
+  const openAddTask = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'add' });
+    else setIsAddOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
+  const openSettings = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'settings' });
+    else setIsSettingsOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
+  const openPastDue = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'catch-up' });
+    else setIsPastDueOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
+  const openTaskDetail = React.useCallback(
+    (taskId: string) => {
+      if (isMobile) pushMobileRoute({ kind: 'task', taskId });
+      else setSelectedTaskId(taskId);
+    },
+    [isMobile, pushMobileRoute],
+  );
+
+  const openMoveModal = React.useCallback(
+    (occ: TaskOccurrence, targetDate?: string) => {
+      if (isMobile) {
+        pushMobileRoute({
+          kind: 'move',
+          occurrenceId: occ.occurrenceId,
+          targetDate,
+        });
+      } else {
+        setMoveTarget({ occ, targetDate });
+      }
+    },
+    [isMobile, pushMobileRoute],
+  );
+
+  const openSkipModal = React.useCallback(
+    (occ: TaskOccurrence) => {
+      if (isMobile) {
+        pushMobileRoute({ kind: 'skip', occurrenceId: occ.occurrenceId });
+      } else {
+        setSkipTarget(occ);
+      }
+    },
+    [isMobile, pushMobileRoute],
+  );
 
   const showToast = React.useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info') => {
@@ -277,7 +400,7 @@ export function App() {
 
     const validation = validateMove(occ, targetDate, tasks, occurrences, settings);
     if (validation.hardViolation) {
-      setMoveTarget({ occ, targetDate });
+      openMoveModal(occ, targetDate);
       showToast(
         `Blocked direct drop onto ${formatShortDate(targetDate)}: ${validation.reasons[0]}`,
         'warning',
@@ -692,19 +815,87 @@ export function App() {
     (statusFilter !== 'ALL' ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0);
 
-  const skipTaskDef = skipTarget ? taskMap.get(skipTarget.taskId) ?? null : null;
+  const isMobilePageOpen = isMobile && mobileRoute.kind !== 'home';
+  const activeTaskId = isMobile
+    ? mobileRoute.kind === 'task'
+      ? mobileRoute.taskId
+      : null
+    : selectedTaskId;
+  const activeTask = activeTaskId ? taskMap.get(activeTaskId) ?? null : null;
+
+  const activeMoveTarget = isMobile
+    ? mobileRoute.kind === 'move'
+      ? (() => {
+          const occ = occurrences.find((o) => o.occurrenceId === mobileRoute.occurrenceId);
+          return occ ? { occ, targetDate: mobileRoute.targetDate } : null;
+        })()
+      : null
+    : moveTarget;
+
+  const activeSkipTarget = isMobile
+    ? mobileRoute.kind === 'skip'
+      ? occurrences.find((o) => o.occurrenceId === mobileRoute.occurrenceId) ?? null
+      : null
+    : skipTarget;
+
+  const skipTaskDef = activeSkipTarget ? taskMap.get(activeSkipTarget.taskId) ?? null : null;
+
+  const catalogOpen = isMobile ? mobileRoute.kind === 'catalog' : isCatalogOpen;
+  const addOpen = isMobile ? mobileRoute.kind === 'add' : isAddOpen;
+  const settingsOpen = isMobile ? mobileRoute.kind === 'settings' : isSettingsOpen;
+  const pastDueOpen = isMobile ? mobileRoute.kind === 'catch-up' : isPastDueOpen;
+
+  // If a deep-linked mobile hash points to a missing task/occurrence, fall back to home
+  const hasResolvedMobilePage =
+    !isMobile ||
+    mobileRoute.kind === 'home' ||
+    mobileRoute.kind === 'catalog' ||
+    mobileRoute.kind === 'add' ||
+    mobileRoute.kind === 'settings' ||
+    mobileRoute.kind === 'catch-up' ||
+    (mobileRoute.kind === 'task' && Boolean(activeTask)) ||
+    (mobileRoute.kind === 'move' && Boolean(activeMoveTarget)) ||
+    (mobileRoute.kind === 'skip' && Boolean(activeSkipTarget && skipTaskDef));
+
+  const showHomeShell = !isMobilePageOpen || !hasResolvedMobilePage;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
+      {/* Global Toast Notification (visible on both home and mobile pages) */}
+      {toast && (
+        <div
+          role="status"
+          className={`fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg sm:inset-x-auto sm:top-20 sm:right-6 sm:bottom-auto ${
+            toast.tone === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              : toast.tone === 'warning'
+                ? 'border-amber-200 bg-amber-50 text-amber-900'
+                : 'border-indigo-200 bg-indigo-50 text-indigo-900'
+          }`}
+        >
+          <span>{toast.text}</span>
+          {undoStack.length > 0 && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="shrink-0 cursor-pointer rounded bg-white/80 px-2 py-1 font-semibold underline hover:bg-white"
+            >
+              Undo
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className={showHomeShell ? '' : 'hidden'}>
       {/* Top Application Bar */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-6 sm:py-3">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs sm:h-9 sm:w-9">
-              <Calendar className="h-5 w-5" />
+              <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
                 <span className="sm:hidden">Schedule</span>
                 <span className="hidden sm:inline">Recurring Schedule</span>
               </h1>
@@ -722,12 +913,12 @@ export function App() {
             </div>
           </div>
 
-          <div className="grid w-full grid-cols-5 gap-1 sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:flex-wrap sm:gap-2">
             <button
               type="button"
-              onClick={() => setIsAddOpen(true)}
+              onClick={openAddTask}
               aria-label="Add task"
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-9 sm:gap-1.5 sm:px-3.5 sm:py-2"
+              className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-9 sm:gap-1.5 sm:px-3.5 sm:py-2"
             >
               <Plus className="h-4 w-4" />
               <span className="sm:hidden">Add</span>
@@ -736,10 +927,10 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setIsCatalogOpen(true)}
+              onClick={openCatalog}
               aria-label={`Task categories (${tasks.length})`}
               title="Task categories"
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:gap-1.5 sm:px-3 sm:py-2"
+              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0 sm:gap-1.5 sm:px-3 sm:py-2"
             >
               <Tag className="h-4 w-4 text-slate-600" />
               <span className="sr-only sm:not-sr-only">Task categories ({tasks.length})</span>
@@ -750,7 +941,7 @@ export function App() {
               onClick={handleRebalanceFromToday}
               aria-label="Adjust upcoming tasks"
               title="Adjust upcoming tasks"
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:gap-1.5 sm:px-3 sm:py-2"
+              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0 sm:gap-1.5 sm:px-3 sm:py-2"
             >
               <Sparkles className="h-4 w-4 text-indigo-600" />
               <span className="sr-only sm:not-sr-only">Adjust upcoming tasks</span>
@@ -766,7 +957,7 @@ export function App() {
                   : 'Nothing to undo'
               }
               aria-label="Undo last change"
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-9 sm:px-2.5 sm:py-2"
+              className="hidden min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:inline-flex sm:min-h-9 sm:min-w-0 sm:px-2.5 sm:py-2"
             >
               <Undo2 className="h-4 w-4" />
               <span className="sr-only sm:not-sr-only">Undo</span>
@@ -774,8 +965,8 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9"
+              onClick={openSettings}
+              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0"
               title="Settings and backup"
               aria-label="Settings and backup"
             >
@@ -785,32 +976,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 pb-20 sm:space-y-4 sm:px-6 sm:py-5 sm:pb-6">
-        {/* Toast Notification */}
-        {toast && (
-          <div
-            role="status"
-            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-xs ${
-              toast.tone === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                : toast.tone === 'warning'
-                  ? 'border-amber-200 bg-amber-50 text-amber-900'
-                  : 'border-indigo-200 bg-indigo-50 text-indigo-900'
-            }`}
-          >
-            <span>{toast.text}</span>
-            {undoStack.length > 0 && (
-              <button
-                type="button"
-                onClick={handleUndo}
-                className="cursor-pointer rounded bg-white/80 px-2 py-1 font-semibold underline hover:bg-white"
-              >
-                Undo
-              </button>
-            )}
-          </div>
-        )}
-
+      <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:space-y-4 sm:px-6 sm:py-5 sm:pb-6">
         {(overdueOccurrences.length > 0 || atRiskTasks.length > 0) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
             <div className="flex flex-wrap items-center gap-2">
@@ -830,7 +996,7 @@ export function App() {
             </div>
             <button
               type="button"
-              onClick={() => setIsPastDueOpen(true)}
+              onClick={openPastDue}
               className="cursor-pointer rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/60"
             >
               Review & Catch Up
@@ -842,7 +1008,7 @@ export function App() {
           ref={calendarSectionRef}
           className="scroll-mt-20 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             {calendarView === 'week' || calendarView === 'month' ? (
               <PeriodNavBar
                 mode={calendarView}
@@ -867,11 +1033,11 @@ export function App() {
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
               <div
                 role="tablist"
                 aria-label="Schedule view"
-                className="inline-flex shrink-0 rounded-lg border border-slate-300 bg-white p-0.5"
+                className="grid w-full grid-cols-4 rounded-lg border border-slate-300 bg-white p-0.5 sm:inline-flex sm:w-auto sm:shrink-0"
               >
                 <button
                   type="button"
@@ -889,7 +1055,7 @@ export function App() {
                     setCalendarView('week');
                   }}
                   aria-pressed={calendarView === 'week'}
-                  className={`min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${
+                  className={`min-h-10 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold sm:min-h-11 sm:px-3 ${
                     calendarView === 'week' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -904,7 +1070,7 @@ export function App() {
                     setCalendarView('month');
                   }}
                   aria-pressed={calendarView === 'month'}
-                  className={`min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${
+                  className={`min-h-10 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold sm:min-h-11 sm:px-3 ${
                     calendarView === 'month' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -916,7 +1082,7 @@ export function App() {
                   aria-selected={calendarView === 'tasks'}
                   onClick={() => setCalendarView('tasks')}
                   aria-pressed={calendarView === 'tasks'}
-                  className={`min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${
+                  className={`min-h-10 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold sm:min-h-11 sm:px-3 ${
                     calendarView === 'tasks' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -928,7 +1094,7 @@ export function App() {
                   aria-selected={calendarView === 'overview'}
                   onClick={() => setCalendarView('overview')}
                   aria-pressed={calendarView === 'overview'}
-                  className={`min-h-11 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold sm:px-3 ${
+                  className={`min-h-10 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold sm:min-h-11 sm:px-3 ${
                     calendarView === 'overview' ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-50'
                   }`}
                 >
@@ -1037,16 +1203,16 @@ export function App() {
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+              <div className="relative col-span-2 sm:col-span-1">
+                <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400 sm:top-2" />
                 <input
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search code or label..."
                   aria-label="Search tasks"
-                  className="w-44 rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-8 text-xs focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-2.5 pl-8 text-base focus:border-indigo-500 focus:outline-none sm:w-44 sm:py-1.5 sm:text-xs"
                 />
               </div>
 
@@ -1056,7 +1222,7 @@ export function App() {
                 onChange={(e) =>
                   setCadenceFilter(e.target.value as 'ALL' | CadenceType)
                 }
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs"
               >
                 <option value="ALL">All frequencies</option>
                 <option value="every_4_weeks">Every 4 Weeks</option>
@@ -1072,7 +1238,7 @@ export function App() {
                 onChange={(e) =>
                   setStatusFilter(e.target.value as 'ALL' | OccurrenceStatus)
                 }
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="pending">To do</option>
@@ -1100,14 +1266,14 @@ export function App() {
               taskAttentionMap={taskAttentionMap}
               scrollToTodaySignal={scrollToTodaySignal}
               onToggleComplete={handleToggleComplete}
-              onRequestSkip={(occ) => setSkipTarget(occ)}
+              onRequestSkip={openSkipModal}
               onTogglePin={handleTogglePin}
-              onOpenMoveModal={(occ) => setMoveTarget({ occ })}
+              onOpenMoveModal={(occ) => openMoveModal(occ)}
               onDropMove={handleDropMove}
-              onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+              onSelectTask={openTaskDetail}
             />
 
-            <nav aria-label="Bottom schedule navigation">
+            <nav aria-label="Bottom schedule navigation" className="hidden md:block">
               <PeriodNavBar
                 mode="week"
                 label={periodLabel}
@@ -1133,10 +1299,10 @@ export function App() {
               settings={settings}
               taskAttentionMap={taskAttentionMap}
               onToggleComplete={handleToggleComplete}
-              onRequestSkip={(occ) => setSkipTarget(occ)}
+              onRequestSkip={openSkipModal}
               onTogglePin={handleTogglePin}
-              onOpenMoveModal={(occ) => setMoveTarget({ occ })}
-              onSelectTask={(taskId) => setSelectedTaskId(taskId)}
+              onOpenMoveModal={(occ) => openMoveModal(occ)}
+              onSelectTask={openTaskDetail}
               onDropMove={handleDropMove}
               onSelectWeek={(weekStart) => {
                 selectWeek(weekStart);
@@ -1144,7 +1310,7 @@ export function App() {
               }}
             />
 
-            <nav aria-label="Bottom schedule navigation">
+            <nav aria-label="Bottom schedule navigation" className="hidden md:block">
               <PeriodNavBar
                 mode="month"
                 label={periodLabel}
@@ -1169,9 +1335,9 @@ export function App() {
             searchQuery={searchQuery}
             classFilter={classFilter}
             onSearchChange={setSearchQuery}
-            onSelectTask={(taskId) => setSelectedTaskId(taskId)}
-            onOpenAddTask={() => setIsAddOpen(true)}
-            onOpenCatalog={() => setIsCatalogOpen(true)}
+            onSelectTask={openTaskDetail}
+            onOpenAddTask={openAddTask}
+            onOpenCatalog={openCatalog}
             onToggleComplete={handleToggleComplete}
           />
         )}
@@ -1247,11 +1413,11 @@ export function App() {
         )}
       </main>
 
-      {/* Mobile Compact Bottom Navigation Bar */}
+      {/* Mobile Compact Bottom Navigation Bar (only single Today nav on mobile) */}
       {calendarView === 'week' || calendarView === 'month' ? (
         <div
           aria-label="Mobile quick navigation"
-          className="fixed inset-x-3 bottom-3 z-30 flex items-center justify-between gap-2 rounded-full border border-slate-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur-xs md:hidden"
+          className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-full border border-slate-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur-xs md:hidden"
         >
           <button
             type="button"
@@ -1266,7 +1432,7 @@ export function App() {
           <button
             type="button"
             onClick={() => jumpToToday(false)}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
           >
             <Calendar className="h-3.5 w-3.5" />
             <span>Today</span>
@@ -1290,91 +1456,97 @@ export function App() {
             jumpToToday(false);
           }}
           aria-label="Jump to Today"
-          className="fixed right-4 bottom-4 z-30 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-indigo-700 md:hidden"
+          className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-indigo-700 md:hidden"
         >
           <Calendar className="h-3.5 w-3.5" />
           Today
         </button>
       )}
+      </div>
 
-      {/* Modals & Drawers */}
+      {/* Desktop Overlays / Mobile Full-Page Views */}
       <TaskCatalogDrawer
-        isOpen={isCatalogOpen}
-        onClose={() => setIsCatalogOpen(false)}
+        isOpen={catalogOpen}
+        onClose={() => (isMobile ? goMobileBack() : setIsCatalogOpen(false))}
         tasks={tasks}
         classes={classes}
         onSaveTask={handleSaveTask}
         onDeleteTask={handleDeleteTask}
         onSaveClasses={handleSaveClasses}
-        onOpenAddTask={() => setIsAddOpen(true)}
-        onViewTaskHistory={(taskId) => setSelectedTaskId(taskId)}
+        onOpenAddTask={openAddTask}
+        onViewTaskHistory={openTaskDetail}
+        asPage={isMobile}
       />
 
       <TaskDetailDrawer
-        task={selectedTaskId ? taskMap.get(selectedTaskId) ?? null : null}
+        task={activeTask}
         classMeta={
-          selectedTaskId
-            ? classes.find((c) => c.classCode === taskMap.get(selectedTaskId)?.classCode)
+          activeTask
+            ? classes.find((c) => c.classCode === activeTask.classCode)
             : undefined
         }
         occurrences={occurrences}
         todayIso={todayIso}
-        attention={selectedTaskId ? taskAttentionMap.get(selectedTaskId) : undefined}
-        onClose={() => setSelectedTaskId(null)}
+        attention={activeTask ? taskAttentionMap.get(activeTask.id) : undefined}
+        onClose={() => (isMobile ? goMobileBack() : setSelectedTaskId(null))}
         onToggleComplete={handleToggleComplete}
-        onOpenMoveModal={(occ) => setMoveTarget({ occ })}
-        onEditTask={() => setIsCatalogOpen(true)}
+        onOpenMoveModal={(occ) => openMoveModal(occ)}
+        onEditTask={() => openCatalog()}
+        asPage={isMobile}
       />
 
       <AddTaskModal
-        isOpen={isAddOpen}
-        onClose={() => setIsAddOpen(false)}
+        isOpen={addOpen}
+        onClose={() => (isMobile ? goMobileBack() : setIsAddOpen(false))}
         existingTasks={tasks}
         classes={classes}
         horizonStartDate={settings.horizonStartDate}
         onAddTask={handleAddTask}
+        asPage={isMobile}
       />
 
       <MoveOccurrenceModal
-        occurrence={moveTarget?.occ ?? null}
-        initialTargetDate={moveTarget?.targetDate ?? null}
-        onClose={() => setMoveTarget(null)}
+        occurrence={activeMoveTarget?.occ ?? null}
+        initialTargetDate={activeMoveTarget?.targetDate ?? null}
+        onClose={() => (isMobile ? goMobileBack() : setMoveTarget(null))}
         tasks={tasks}
         allOccurrences={occurrences}
         settings={settings}
         onConfirmMove={handleConfirmMove}
+        asPage={isMobile}
       />
 
       <SkipConfirmModal
-        occurrence={skipTarget}
+        occurrence={activeSkipTarget}
         task={skipTaskDef}
-        onClose={() => setSkipTarget(null)}
+        onClose={() => (isMobile ? goMobileBack() : setSkipTarget(null))}
         onConfirmSkip={handleConfirmSkip}
+        asPage={isMobile}
       />
 
       <SettingsBackupModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
+        isOpen={settingsOpen}
+        onClose={() => (isMobile ? goMobileBack() : setIsSettingsOpen(false))}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onResetSeed={handleResetSeed}
+        asPage={isMobile}
       />
 
       <PastDueModal
-        isOpen={isPastDueOpen}
-        onClose={() => setIsPastDueOpen(false)}
+        isOpen={pastDueOpen}
+        onClose={() => (isMobile ? goMobileBack() : setIsPastDueOpen(false))}
         overdueOccurrences={overdueOccurrences}
         atRiskTasks={atRiskTasks}
         tasks={tasks}
         classes={classes}
         todayIso={todayIso}
         onMarkDone={handleToggleComplete}
-        onMoveToDate={(occ, suggestedDate) =>
-          setMoveTarget({ occ, targetDate: suggestedDate })
-        }
-        onRequestSkip={(occ) => setSkipTarget(occ)}
+        onMoveToDate={(occ, suggestedDate) => openMoveModal(occ, suggestedDate)}
+        onRequestSkip={openSkipModal}
+        asPage={isMobile}
       />
     </div>
   );

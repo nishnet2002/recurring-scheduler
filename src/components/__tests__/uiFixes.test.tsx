@@ -329,4 +329,143 @@ describe('UI fixes regression checks', () => {
     expect(overviewHtml).toContain('Last done');
     expect(overviewHtml).toContain('History');
   });
+
+  it('renders 1-5 point options in AddTaskModal and renames Edit Label to Edit', () => {
+    const addHtml = renderToStaticMarkup(
+      <AddTaskModal
+        isOpen
+        onClose={vi.fn()}
+        existingTasks={tasks}
+        classes={classes}
+        horizonStartDate={START_DATE}
+        onAddTask={vi.fn()}
+      />,
+    );
+    expect(addHtml).toContain('role="radiogroup"');
+    for (const pt of [1, 2, 3, 4, 5]) {
+      expect(addHtml).toContain(`aria-label="${pt} ${pt === 1 ? 'point' : 'points'}`);
+    }
+
+    const catalogHtml = renderToStaticMarkup(
+      <TaskCatalogDrawer
+        isOpen
+        onClose={vi.fn()}
+        tasks={tasks}
+        classes={classes}
+        onSaveTask={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onSaveClasses={vi.fn()}
+        onOpenAddTask={vi.fn()}
+      />,
+    );
+    expect(catalogHtml).toContain('>Edit</button>');
+    expect(catalogHtml).not.toContain('>Edit Label</button>');
+  });
+
+  it('renders mobile full-page views without fixed overlay backdrops and hardens desktop drawer scroll', () => {
+    const task = tasks.find((t) => t.id === '2A')!;
+    const desktopDetailHtml = renderToStaticMarkup(
+      <TaskDetailDrawer
+        task={task}
+        occurrences={sampleOccurrences}
+        todayIso="2026-12-19"
+        onClose={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onOpenMoveModal={vi.fn()}
+      />,
+    );
+    expect(desktopDetailHtml).toContain('min-h-0 flex-1 overflow-y-auto overscroll-contain');
+
+    const mobilePages = [
+      renderToStaticMarkup(
+        <TaskDetailDrawer
+          task={task}
+          occurrences={sampleOccurrences}
+          todayIso="2026-12-19"
+          onClose={vi.fn()}
+          onToggleComplete={vi.fn()}
+          onOpenMoveModal={vi.fn()}
+          onEditTask={vi.fn()}
+          asPage
+        />,
+      ),
+      renderToStaticMarkup(
+        <TaskCatalogDrawer
+          isOpen
+          onClose={vi.fn()}
+          tasks={tasks}
+          classes={classes}
+          onSaveTask={vi.fn()}
+          onDeleteTask={vi.fn()}
+          onSaveClasses={vi.fn()}
+          onOpenAddTask={vi.fn()}
+          asPage
+        />,
+      ),
+      renderToStaticMarkup(
+        <AddTaskModal
+          isOpen
+          onClose={vi.fn()}
+          existingTasks={tasks}
+          classes={classes}
+          horizonStartDate={START_DATE}
+          onAddTask={vi.fn()}
+          asPage
+        />,
+      ),
+      renderToStaticMarkup(
+        <MoveOccurrenceModal
+          occurrence={sampleOccurrences[0]}
+          onClose={vi.fn()}
+          tasks={tasks}
+          allOccurrences={sampleOccurrences}
+          settings={settings}
+          onConfirmMove={vi.fn()}
+          asPage
+        />,
+      ),
+      renderToStaticMarkup(
+        <SkipConfirmModal
+          occurrence={sampleOccurrences[0]}
+          task={task}
+          onClose={vi.fn()}
+          onConfirmSkip={vi.fn()}
+          asPage
+        />,
+      ),
+      renderToStaticMarkup(
+        <SettingsBackupModal
+          isOpen
+          onClose={vi.fn()}
+          settings={settings}
+          onUpdateSettings={vi.fn()}
+          onExportJson={vi.fn()}
+          onImportJson={vi.fn()}
+          onResetSeed={vi.fn()}
+          asPage
+        />,
+      ),
+      renderToStaticMarkup(
+        <PastDueModal
+          isOpen
+          onClose={vi.fn()}
+          overdueOccurrences={[sampleOccurrences[0]]}
+          atRiskTasks={[]}
+          tasks={tasks}
+          classes={classes}
+          todayIso="2026-12-18"
+          onMarkDone={vi.fn()}
+          onMoveToDate={vi.fn()}
+          onRequestSkip={vi.fn()}
+          asPage
+        />,
+      ),
+    ];
+
+    for (const pageHtml of mobilePages) {
+      expect(pageHtml).toContain('aria-label="Go back"');
+      expect(pageHtml).toContain('mobile-page-enter');
+      expect(pageHtml).not.toContain('fixed inset-0 z-');
+    }
+  });
 });

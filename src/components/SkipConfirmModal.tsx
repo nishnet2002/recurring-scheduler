@@ -1,13 +1,17 @@
 import React from 'react';
 import { FastForward, X } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useIsMobile } from '../hooks/useIsMobile';
 import type { SkipPolicy, TaskDefinition, TaskOccurrence } from '../types/schedule';
 import { formatFullDate } from '../utils/dates';
+import { MobilePageShell } from './MobilePageShell';
 
 interface SkipConfirmModalProps {
   occurrence: TaskOccurrence | null;
   task: TaskDefinition | null;
   onClose: () => void;
   onConfirmSkip: (occurrence: TaskOccurrence, policy: SkipPolicy) => void;
+  asPage?: boolean;
 }
 
 export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
@@ -15,7 +19,12 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
   task,
   onClose,
   onConfirmSkip,
+  asPage,
 }) => {
+  const detectedMobile = useIsMobile();
+  const isPageMode = asPage ?? detectedMobile;
+  useBodyScrollLock(Boolean(occurrence && task) && !isPageMode);
+
   const [policy, setPolicy] = React.useState<SkipPolicy>('skip_cycle');
 
   React.useEffect(() => {
@@ -25,6 +34,90 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
   }, [task]);
 
   if (!occurrence || !task) return null;
+
+  const confirmAndClose = () => {
+    onConfirmSkip(occurrence, policy);
+    onClose();
+  };
+
+  const body = (
+    <div className="space-y-4">
+      <p className="text-sm text-slate-700">
+        Mark <strong>{task.id}</strong> ({task.label}) on{' '}
+        <strong>{formatFullDate(occurrence.scheduledDate)}</strong> as skipped and
+        adjust upcoming tasks to keep the schedule balanced.
+      </p>
+
+      <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs">
+        <label className="flex cursor-pointer items-start gap-2.5 py-1">
+          <input
+            type="radio"
+            name="skipPolicyChoice"
+            checked={policy === 'skip_cycle'}
+            onChange={() => setPolicy('skip_cycle')}
+            className="mt-0.5 text-indigo-600"
+          />
+          <span>
+            <strong className="block text-slate-900">Skip this time</strong>
+            <span className="text-slate-600">
+              Keep the next planned date and adjust nearby tasks to avoid busy days.
+            </span>
+          </span>
+        </label>
+
+        <label className="flex cursor-pointer items-start gap-2.5 py-1">
+          <input
+            type="radio"
+            name="skipPolicyChoice"
+            checked={policy === 'reschedule_soonest'}
+            onChange={() => setPolicy('reschedule_soonest')}
+            className="mt-0.5 text-indigo-600"
+          />
+          <span>
+            <strong className="block text-slate-900">
+              Replace it on the next available day
+            </strong>
+            <span className="text-slate-600">
+              Add a make-up task on the next available day and shift later dates.
+            </span>
+          </span>
+        </label>
+      </div>
+    </div>
+  );
+
+  if (isPageMode) {
+    return (
+      <MobilePageShell
+        title={`Skip ${task.id}`}
+        subtitle={formatFullDate(occurrence.scheduledDate)}
+        ariaLabel={`Skip ${task.id}`}
+        onBack={onClose}
+        footer={
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 active:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmAndClose}
+              className="flex-1 cursor-pointer rounded-xl bg-amber-600 px-4 py-3 text-sm font-semibold text-white active:bg-amber-700"
+            >
+              Skip and adjust
+            </button>
+          </div>
+        }
+      >
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+          {body}
+        </div>
+      </MobilePageShell>
+    );
+  }
 
   return (
     <div
@@ -52,49 +145,7 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
-          <p className="text-sm text-slate-700">
-            Mark <strong>{task.id}</strong> ({task.label}) on{' '}
-            <strong>{formatFullDate(occurrence.scheduledDate)}</strong> as skipped and
-            adjust upcoming tasks to keep the schedule balanced.
-          </p>
-
-          <div className="space-y-2 rounded-xl border border-slate-200 p-3 text-xs">
-            <label className="flex cursor-pointer items-start gap-2">
-              <input
-                type="radio"
-                name="skipPolicyChoice"
-                checked={policy === 'skip_cycle'}
-                onChange={() => setPolicy('skip_cycle')}
-                className="mt-0.5 text-indigo-600"
-              />
-              <span>
-                <strong className="block text-slate-900">
-                  Skip this time
-                </strong>
-                <span className="text-slate-600">
-                  Keep the next planned date and adjust nearby tasks to avoid busy days.
-                </span>
-              </span>
-            </label>
-
-            <label className="flex cursor-pointer items-start gap-2">
-              <input
-                type="radio"
-                name="skipPolicyChoice"
-                checked={policy === 'reschedule_soonest'}
-                onChange={() => setPolicy('reschedule_soonest')}
-                className="mt-0.5 text-indigo-600"
-              />
-              <span>
-                <strong className="block text-slate-900">
-                  Replace it on the next available day
-                </strong>
-                <span className="text-slate-600">
-                  Add a make-up task on the next available day and shift later dates.
-                </span>
-              </span>
-            </label>
-          </div>
+          {body}
 
           <div className="flex justify-end gap-2">
             <button
@@ -106,10 +157,7 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                onConfirmSkip(occurrence, policy);
-                onClose();
-              }}
+              onClick={confirmAndClose}
               className="cursor-pointer rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
             >
               Skip and adjust
