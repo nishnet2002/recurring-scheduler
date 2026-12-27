@@ -5,6 +5,7 @@ export type AppRoute =
   | { kind: 'catalog' }
   | { kind: 'add' }
   | { kind: 'settings' }
+  | { kind: 'about' }
   | { kind: 'catch-up' }
   | { kind: 'task'; taskId: string }
   | { kind: 'move'; occurrenceId: string; targetDate?: string }
@@ -20,6 +21,8 @@ export function serializeRouteHash(route: AppRoute): string {
       return '#/add';
     case 'settings':
       return '#/settings';
+    case 'about':
+      return '#/about';
     case 'catch-up':
       return '#/catch-up';
     case 'task':
@@ -45,6 +48,7 @@ export function parseRouteHash(hash: string): AppRoute {
   if (head === 'catalog') return { kind: 'catalog' };
   if (head === 'add') return { kind: 'add' };
   if (head === 'settings') return { kind: 'settings' };
+  if (head === 'about') return { kind: 'about' };
   if (head === 'catch-up') return { kind: 'catch-up' };
   if (head === 'task' && rawId) {
     return { kind: 'task', taskId: safeDecode(rawId) };

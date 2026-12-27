@@ -33,6 +33,21 @@
     will-change: transform;
   }
 
+  dialog.rs-modal[open] {
+    display: flex;
+  }
+
+  dialog.rs-modal:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.rs-modal::backdrop {
+    background-color: rgb(15 23 42 / 0.48);
+    backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

@@ -7,8 +7,10 @@ import {
 } from '../../data/seedData';
 import {
   RecurringSchedulerDB,
+  getOnboardingCompleted,
   initializeOrLoadState,
   saveFullState,
+  setOnboardingCompleted,
 } from '../../db/database';
 import type { TaskDefinition } from '../../types/schedule';
 import { addDays, diffDays } from '../../utils/dates';
@@ -217,5 +219,27 @@ describe('Recurring Scheduler Engine', () => {
     );
     expect(reloaded.occurrences[0].status).toBe('completed');
     expect(reloaded.occurrences[0].completedAt).toBe('2026-12-10T12:00:00.000Z');
+  });
+
+  it('persists onboarding completion state and preserves an intentionally empty clean-slate workspace', async () => {
+    const testDb = new RecurringSchedulerDB('test_onboarding_db_' + Date.now());
+    expect(await getOnboardingCompleted(testDb)).toBe(false);
+
+    const initial = await initializeOrLoadState(testDb);
+    expect(initial.tasks).toHaveLength(15);
+
+    await setOnboardingCompleted(true, testDb);
+    expect(await getOnboardingCompleted(testDb)).toBe(true);
+
+    // User chooses "Start with a clean slate"
+    await saveFullState(
+      { classes: initial.classes, tasks: [], occurrences: [], settings: initial.settings },
+      testDb,
+    );
+
+    const reloaded = await initializeOrLoadState(testDb);
+    expect(reloaded.tasks).toHaveLength(0);
+    expect(reloaded.occurrences).toHaveLength(0);
+    expect(await getOnboardingCompleted(testDb)).toBe(true);
   });
 });

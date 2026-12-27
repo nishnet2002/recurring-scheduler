@@ -1,10 +1,15 @@
 import React from 'react';
 import {
+  Bug,
   Calendar,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Compass,
   Database,
+  ExternalLink,
+  Info,
+  Lightbulb,
   Plus,
   Search,
   Settings,
@@ -14,9 +19,14 @@ import {
   Tag,
   Undo2,
 } from 'lucide-react';
+import { AboutModal } from './components/AboutModal';
 import { AddTaskModal } from './components/AddTaskModal';
 import { MonthCalendar } from './components/MonthCalendar';
 import { MoveOccurrenceModal } from './components/MoveOccurrenceModal';
+import {
+  OnboardingModal,
+  type OnboardingCompletionResult,
+} from './components/OnboardingModal';
 import { PastDueModal } from './components/PastDueModal';
 import { PeriodNavBar } from './components/PeriodNavBar';
 import { PeriodSnapshotStrip } from './components/PeriodSnapshotStrip';
@@ -27,12 +37,18 @@ import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksOverviewPanel } from './components/TasksOverviewPanel';
 import { WeeklyCalendar } from './components/WeeklyCalendar';
 import { YearHeatmap } from './components/YearHeatmap';
+import {
+  GITHUB_BUG_REPORT_URL,
+  GITHUB_FEATURE_REQUEST_URL,
+} from './constants/links';
 import { extractClassCode, getDefaultClassColor } from './data/seedData';
 import {
   createExportBundle,
+  getOnboardingCompleted,
   initializeOrLoadState,
   resetToSeedState,
   saveFullState,
+  setOnboardingCompleted,
   validateImportBundle,
 } from './db/database';
 import {
@@ -110,6 +126,8 @@ export function App() {
   const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
   const [isAddOpen, setIsAddOpen] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
+  const [isAboutOpen, setIsAboutOpen] = React.useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = React.useState(false);
   const [isPastDueOpen, setIsPastDueOpen] = React.useState(false);
   const [moveTarget, setMoveTarget] = React.useState<{
     occ: TaskOccurrence;
@@ -192,6 +210,11 @@ export function App() {
     else setIsSettingsOpen(true);
   }, [isMobile, pushMobileRoute]);
 
+  const openAbout = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'about' });
+    else setIsAboutOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
   const openPastDue = React.useCallback(() => {
     if (isMobile) pushMobileRoute({ kind: 'catch-up' });
     else setIsPastDueOpen(true);
@@ -244,8 +267,8 @@ export function App() {
 
   React.useEffect(() => {
     let mounted = true;
-    initializeOrLoadState()
-      .then((loaded) => {
+    Promise.all([initializeOrLoadState(), getOnboardingCompleted()])
+      .then(([loaded, onboardingDone]) => {
         if (!mounted) return;
         setClasses(loaded.classes);
         setTasks(loaded.tasks);
@@ -254,6 +277,9 @@ export function App() {
         const today = maxISO(getTodayISO(), loaded.settings.horizonStartDate);
         setSelectedWeekStart(getWeekStart(today, loaded.settings.weekStartsOn));
         setSelectedMonthStart(getMonthStart(today));
+        if (!onboardingDone) {
+          setIsOnboardingOpen(true);
+        }
         setLoading(false);
       })
       .catch((err) => {
@@ -634,6 +660,54 @@ export function App() {
     showToast('Schedule reset to default 15 seed tasks.', 'info');
   };
 
+  const hasExistingUserActivity = React.useMemo(
+    () =>
+      occurrences.some((o) => o.status === 'completed' || o.status === 'skipped') ||
+      tasks.some((t) => t.label !== `Task ${t.id}`),
+    [occurrences, tasks],
+  );
+
+  const handleSkipOnboarding = () => {
+    setIsOnboardingOpen(false);
+    void setOnboardingCompleted(true);
+  };
+
+  const handleCompleteOnboarding = async (result: OnboardingCompletionResult) => {
+    setIsOnboardingOpen(false);
+    await setOnboardingCompleted(true);
+
+    if (!settings) return;
+    const nextSettings: ScheduleSettings = {
+      ...settings,
+      weekStartsOn: result.weekStartsOn,
+      dailyCapacityPoints: result.dailyCapacityPoints,
+      weeklyCapacityPoints: result.weeklyCapacityPoints,
+    };
+
+    const settingsChanged =
+      nextSettings.weekStartsOn !== settings.weekStartsOn ||
+      nextSettings.dailyCapacityPoints !== settings.dailyCapacityPoints ||
+      nextSettings.weeklyCapacityPoints !== settings.weeklyCapacityPoints;
+
+    if (result.workspaceMode === 'blank' && !hasExistingUserActivity) {
+      const today = maxISO(getTodayISO(), nextSettings.horizonStartDate);
+      setSelectedWeekStart(getWeekStart(today, nextSettings.weekStartsOn));
+      setSelectedMonthStart(getMonthStart(today));
+      await persistState(
+        { classes, tasks: [], occurrences: [], settings: nextSettings },
+        'Start with a clean slate',
+      );
+      showToast('Clean workspace ready! Add your first recurring task.', 'success');
+      openAddTask();
+      return;
+    }
+
+    if (settingsChanged) {
+      await handleUpdateSettings(nextSettings);
+    }
+    showToast("You're all set! Your 1-year schedule is ready.", 'success');
+  };
+
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
   const distinctClasses = React.useMemo(
@@ -843,6 +917,7 @@ export function App() {
   const catalogOpen = isMobile ? mobileRoute.kind === 'catalog' : isCatalogOpen;
   const addOpen = isMobile ? mobileRoute.kind === 'add' : isAddOpen;
   const settingsOpen = isMobile ? mobileRoute.kind === 'settings' : isSettingsOpen;
+  const aboutOpen = isMobile ? mobileRoute.kind === 'about' : isAboutOpen;
   const pastDueOpen = isMobile ? mobileRoute.kind === 'catch-up' : isPastDueOpen;
 
   // If a deep-linked mobile hash points to a missing task/occurrence, fall back to home
@@ -852,6 +927,7 @@ export function App() {
     mobileRoute.kind === 'catalog' ||
     mobileRoute.kind === 'add' ||
     mobileRoute.kind === 'settings' ||
+    mobileRoute.kind === 'about' ||
     mobileRoute.kind === 'catch-up' ||
     (mobileRoute.kind === 'task' && Boolean(activeTask)) ||
     (mobileRoute.kind === 'move' && Boolean(activeMoveTarget)) ||
@@ -965,6 +1041,17 @@ export function App() {
 
             <button
               type="button"
+              onClick={openAbout}
+              className="hidden min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:inline-flex sm:min-h-9 sm:min-w-0"
+              title="About Us & GitHub feedback"
+              aria-label="About Us"
+            >
+              <Info className="h-4 w-4 text-slate-600" />
+              <span className="hidden lg:inline">About Us</span>
+            </button>
+
+            <button
+              type="button"
               onClick={openSettings}
               className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0"
               title="Settings and backup"
@@ -976,7 +1063,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:space-y-4 sm:px-6 sm:py-5 sm:pb-6">
+      <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
         {(overdueOccurrences.length > 0 || atRiskTasks.length > 0) && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
             <div className="flex flex-wrap items-center gap-2">
@@ -1413,6 +1500,68 @@ export function App() {
         )}
       </main>
 
+      {/* About Us & Feedback Footer */}
+      <footer className="mx-auto max-w-[1440px] px-3 pt-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-2 sm:pb-6">
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                About Us
+              </h2>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                Open Source · Local-First
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-600">
+              Recurring Schedule runs privately in your browser&apos;s IndexedDB—no
+              accounts or tracking. Found an issue or have an idea? Let us know on GitHub.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <button
+              type="button"
+              onClick={openAbout}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              <Info className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              About Us
+            </button>
+
+            <a
+              href={GITHUB_BUG_REPORT_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-xs font-semibold text-rose-800 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              <Bug className="h-3.5 w-3.5" aria-hidden="true" />
+              Report a Bug
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+
+            <a
+              href={GITHUB_FEATURE_REQUEST_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-800 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
+              Request a Feature
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+
+            <button
+              type="button"
+              onClick={() => setIsOnboardingOpen(true)}
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              <Compass className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+              Quick Tour
+            </button>
+          </div>
+        </div>
+      </footer>
+
       {/* Mobile Compact Bottom Navigation Bar (only single Today nav on mobile) */}
       {calendarView === 'week' || calendarView === 'month' ? (
         <div
@@ -1532,7 +1681,25 @@ export function App() {
         onExportJson={handleExportJson}
         onImportJson={handleImportJson}
         onResetSeed={handleResetSeed}
+        onOpenAbout={openAbout}
+        onReplayTour={() => setIsOnboardingOpen(true)}
         asPage={isMobile}
+      />
+
+      <AboutModal
+        isOpen={aboutOpen}
+        onClose={() => (isMobile ? goMobileBack() : setIsAboutOpen(false))}
+        onReplayTour={() => setIsOnboardingOpen(true)}
+        onOpenSettings={openSettings}
+        asPage={isMobile}
+      />
+
+      <OnboardingModal
+        isOpen={isOnboardingOpen}
+        settings={settings}
+        hasExistingUserActivity={hasExistingUserActivity}
+        onSkip={handleSkipOnboarding}
+        onComplete={handleCompleteOnboarding}
       />
 
       <PastDueModal

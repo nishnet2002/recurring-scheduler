@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, RefreshCw, Settings, Upload, X } from 'lucide-react';
+import { Compass, Download, Info, RefreshCw, Settings, Upload, X } from 'lucide-react';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type { ScheduleSettings } from '../types/schedule';
@@ -13,6 +13,8 @@ interface SettingsBackupModalProps {
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onResetSeed: () => void;
+  onOpenAbout?: () => void;
+  onReplayTour?: () => void;
   asPage?: boolean;
 }
 
@@ -24,6 +26,8 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   onExportJson,
   onImportJson,
   onResetSeed,
+  onOpenAbout,
+  onReplayTour,
   asPage,
 }) => {
   const detectedMobile = useIsMobile();
@@ -133,9 +137,12 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
           Saved in this browser
         </h3>
-        <p className="text-xs text-slate-600">
-          Your tasks and schedule are saved automatically in this browser. You can
-          export a JSON backup at any time.
+        <p className="text-xs leading-relaxed text-slate-600">
+          Your tasks and schedule are stored automatically in this browser&apos;s{' '}
+          <strong>IndexedDB</strong>. Clearing <strong>browsing history alone</strong>{' '}
+          keeps your data intact, but clearing <strong>cookies &amp; site data</strong>{' '}
+          (or closing Private/Incognito windows) erases it. Export a JSON backup at any
+          time.
         </p>
 
         <div className="flex flex-wrap gap-2 pt-1">
@@ -193,6 +200,45 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           )}
         </div>
       </div>
+
+      {(onOpenAbout || onReplayTour) && (
+        <>
+          <hr className="border-slate-200" />
+          <div className="space-y-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              Help &amp; About
+            </h3>
+            <div className="flex flex-wrap gap-2">
+              {onOpenAbout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAbout();
+                  }}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Info className="h-4 w-4 text-indigo-600" />
+                  About Us &amp; GitHub Feedback
+                </button>
+              )}
+              {onReplayTour && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onReplayTour();
+                  }}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                >
+                  <Compass className="h-4 w-4" />
+                  Replay Quick Tour
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 
