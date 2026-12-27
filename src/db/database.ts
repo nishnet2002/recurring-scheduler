@@ -52,10 +52,16 @@ export interface LoadedAppState {
 export async function initializeOrLoadState(
   targetDb: RecurringSchedulerDB = db,
 ): Promise<LoadedAppState> {
-  const existingTasks = await targetDb.tasks.toArray();
-  const settingsMeta = await targetDb.meta.get('settings');
+  const [existingTasks, settingsMeta, initializedMeta] = await Promise.all([
+    targetDb.tasks.toArray(),
+    targetDb.meta.get('settings'),
+    targetDb.meta.get('initialized'),
+  ]);
 
-  if (existingTasks.length > 0 && settingsMeta?.value) {
+  if (
+    settingsMeta?.value &&
+    (existingTasks.length > 0 || initializedMeta?.value === true)
+  ) {
     const [classes, occurrences] = await Promise.all([
       targetDb.classes.toArray(),
       targetDb.occurrences.toArray(),
@@ -74,6 +80,20 @@ export async function initializeOrLoadState(
   }
 
   return resetToSeedState(getTodayISO(), targetDb);
+}
+
+export async function getOnboardingCompleted(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<boolean> {
+  const record = await targetDb.meta.get('onboardingCompleted');
+  return record?.value === true;
+}
+
+export async function setOnboardingCompleted(
+  completed: boolean,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  await targetDb.meta.put({ key: 'onboardingCompleted', value: completed });
 }
 
 export async function saveFullState(
@@ -97,6 +117,7 @@ export async function saveFullState(
         await targetDb.occurrences.bulkPut(state.occurrences);
       }
 
+      await targetDb.meta.put({ key: 'initialized', value: true });
       await targetDb.meta.put({ key: 'settings', value: state.settings });
       await targetDb.meta.put({ key: 'schemaVersion', value: CURRENT_SCHEMA_VERSION });
       await targetDb.meta.put({ key: 'lastSavedAt', value: new Date().toISOString() });

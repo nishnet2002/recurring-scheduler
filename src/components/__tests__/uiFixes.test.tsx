@@ -2,9 +2,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createSeedClasses, createSeedSettings, createSeedTasks } from '../../data/seedData';
 import type { TaskOccurrence } from '../../types/schedule';
+import {
+  GITHUB_BUG_REPORT_URL,
+  GITHUB_FEATURE_REQUEST_URL,
+  GITHUB_ISSUES_URL,
+  GITHUB_REPO_URL,
+} from '../../constants/links';
+import { AboutModal } from '../AboutModal';
 import { AddTaskModal } from '../AddTaskModal';
 import { MonthCalendar } from '../MonthCalendar';
 import { MoveOccurrenceModal } from '../MoveOccurrenceModal';
+import { OnboardingModal } from '../OnboardingModal';
 import { PastDueModal } from '../PastDueModal';
 import { PeriodNavBar } from '../PeriodNavBar';
 import { PeriodSnapshotStrip } from '../PeriodSnapshotStrip';
@@ -467,5 +475,140 @@ describe('UI fixes regression checks', () => {
       expect(pageHtml).toContain('mobile-page-enter');
       expect(pageHtml).not.toContain('fixed inset-0 z-');
     }
+  });
+
+  it('renders AboutModal with GitHub bug/feature links, storage guidance, and native dialog / mobile page modes', () => {
+    const desktopHtml = renderToStaticMarkup(
+      <AboutModal
+        isOpen
+        onClose={vi.fn()}
+        onReplayTour={vi.fn()}
+        onOpenSettings={vi.fn()}
+        asPage={false}
+      />,
+    );
+
+    expect(desktopHtml).toContain('<dialog');
+    expect(desktopHtml).toContain('closedby="any"');
+    expect(desktopHtml).not.toContain('role="dialog"');
+    expect(desktopHtml).toContain('About Us');
+    expect(desktopHtml).toContain('Report a Bug');
+    expect(desktopHtml).toContain('Request a Feature');
+    expect(desktopHtml).toContain(GITHUB_BUG_REPORT_URL.replace(/&/g, '&amp;'));
+    expect(desktopHtml).toContain(GITHUB_FEATURE_REQUEST_URL.replace(/&/g, '&amp;'));
+    expect(desktopHtml).toContain(GITHUB_ISSUES_URL);
+    expect(desktopHtml).toContain(GITHUB_REPO_URL);
+    expect(desktopHtml).toContain('rel="noopener noreferrer"');
+    expect(desktopHtml).toContain('IndexedDB');
+    expect(desktopHtml).toContain('Replay Quick Tour');
+
+    const mobileHtml = renderToStaticMarkup(
+      <AboutModal
+        isOpen
+        onClose={vi.fn()}
+        onReplayTour={vi.fn()}
+        onOpenSettings={vi.fn()}
+        asPage
+      />,
+    );
+    expect(mobileHtml).toContain('aria-label="Go back"');
+    expect(mobileHtml).toContain('mobile-page-enter');
+    expect(mobileHtml).toContain('Report a Bug');
+    expect(mobileHtml).toContain('Request a Feature');
+  });
+
+  it('renders all 4 steps of OnboardingModal and protects existing user activity on replay', () => {
+    const step0Html = renderToStaticMarkup(
+      <OnboardingModal
+        isOpen
+        settings={settings}
+        hasExistingUserActivity={false}
+        initialStep={0}
+        onSkip={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(step0Html).toContain('<dialog');
+    expect(step0Html).toContain('Welcome to Recurring Schedule');
+    expect(step0Html).toContain('Step 1 of 4');
+    expect(step0Html).toContain('Skip tour');
+
+    const step1Html = renderToStaticMarkup(
+      <OnboardingModal
+        isOpen
+        settings={settings}
+        hasExistingUserActivity={false}
+        initialStep={1}
+        onSkip={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(step1Html).toContain('How tasks, categories &amp; views work');
+    expect(step1Html).toContain('Category 1');
+
+    const step2NewUserHtml = renderToStaticMarkup(
+      <OnboardingModal
+        isOpen
+        settings={settings}
+        hasExistingUserActivity={false}
+        initialStep={2}
+        onSkip={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(step2NewUserHtml).toContain('Set up your schedule');
+    expect(step2NewUserHtml).toContain('Explore with 15 sample tasks');
+    expect(step2NewUserHtml).toContain('Start with a clean slate');
+
+    const step2ExistingUserHtml = renderToStaticMarkup(
+      <OnboardingModal
+        isOpen
+        settings={settings}
+        hasExistingUserActivity
+        initialStep={2}
+        onSkip={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(step2ExistingUserHtml).toContain('Your existing tasks and completion history will stay untouched');
+    expect(step2ExistingUserHtml).not.toContain('Start with a clean slate');
+
+    const step3Html = renderToStaticMarkup(
+      <OnboardingModal
+        isOpen
+        settings={settings}
+        hasExistingUserActivity={false}
+        initialStep={3}
+        onSkip={vi.fn()}
+        onComplete={vi.fn()}
+      />,
+    );
+    expect(step3Html).toContain('Private browser storage &amp; backups');
+    expect(step3Html).toContain('browsing history alone');
+    expect(step3Html).toContain('cookies &amp; site data');
+    expect(step3Html).toContain('Report a Bug');
+    expect(step3Html).toContain('Request a Feature');
+    expect(step3Html).toContain('Start Scheduling');
+  });
+
+  it('surfaces IndexedDB vs browsing history note and Help & About actions in SettingsBackupModal', () => {
+    const html = renderToStaticMarkup(
+      <SettingsBackupModal
+        isOpen
+        onClose={vi.fn()}
+        settings={settings}
+        onUpdateSettings={vi.fn()}
+        onExportJson={vi.fn()}
+        onImportJson={vi.fn()}
+        onResetSeed={vi.fn()}
+        onOpenAbout={vi.fn()}
+        onReplayTour={vi.fn()}
+      />,
+    );
+    expect(html).toContain('IndexedDB');
+    expect(html).toContain('browsing history alone');
+    expect(html).toContain('cookies &amp; site data');
+    expect(html).toContain('About Us &amp; GitHub Feedback');
+    expect(html).toContain('Replay Quick Tour');
   });
 });

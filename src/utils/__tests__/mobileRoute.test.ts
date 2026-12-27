@@ -8,6 +8,7 @@ describe('mobileRoute hash serialization', () => {
       { kind: 'catalog' as const },
       { kind: 'add' as const },
       { kind: 'settings' as const },
+      { kind: 'about' as const },
       { kind: 'catch-up' as const },
       { kind: 'task' as const, taskId: '1A1' },
       { kind: 'task' as const, taskId: 'TASK/WITH SPACE' },
