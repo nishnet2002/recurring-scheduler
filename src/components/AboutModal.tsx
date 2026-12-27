@@ -245,7 +245,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+      <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
         {content}
       </div>
     </NativeDialog>
