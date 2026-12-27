@@ -1,6 +1,9 @@
 import React from 'react';
 import { Download, RefreshCw, Settings, Upload, X } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import { useIsMobile } from '../hooks/useIsMobile';
 import type { ScheduleSettings } from '../types/schedule';
+import { MobilePageShell } from './MobilePageShell';
 
 interface SettingsBackupModalProps {
   isOpen: boolean;
@@ -10,6 +13,7 @@ interface SettingsBackupModalProps {
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onResetSeed: () => void;
+  asPage?: boolean;
 }
 
 export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
@@ -20,17 +24,201 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   onExportJson,
   onImportJson,
   onResetSeed,
+  asPage,
 }) => {
+  const detectedMobile = useIsMobile();
+  const isPageMode = asPage ?? detectedMobile;
+  useBodyScrollLock(isOpen && !isPageMode);
+
   const [draft, setDraft] = React.useState<ScheduleSettings>(settings);
+  const [dailyInput, setDailyInput] = React.useState(String(settings.dailyCapacityPoints));
+  const [weeklyInput, setWeeklyInput] = React.useState(String(settings.weeklyCapacityPoints));
   const [confirmReset, setConfirmReset] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
     setDraft(settings);
+    setDailyInput(String(settings.dailyCapacityPoints));
+    setWeeklyInput(String(settings.weeklyCapacityPoints));
     setConfirmReset(false);
   }, [settings, isOpen]);
 
   if (!isOpen) return null;
+
+  const saveAndClose = () => {
+    onUpdateSettings({
+      ...draft,
+      dailyCapacityPoints: Math.min(20, Math.max(1, Number(dailyInput) || 3)),
+      weeklyCapacityPoints: Math.min(80, Math.max(3, Number(weeklyInput) || 12)),
+    });
+    onClose();
+  };
+
+  const body = (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div>
+          <label className="block text-xs font-semibold text-slate-700">
+            Week Starts On
+          </label>
+          <select
+            value={draft.weekStartsOn}
+            onChange={(e) =>
+              setDraft({
+                ...draft,
+                weekStartsOn: Number(e.target.value) as 0 | 1,
+              })
+            }
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:text-sm"
+          >
+            <option value={1}>Monday</option>
+            <option value={0}>Sunday</option>
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700">
+            Daily Load Target (pts)
+          </label>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={20}
+            value={dailyInput}
+            onChange={(e) => setDailyInput(e.target.value)}
+            onBlur={() => {
+              const val = Math.min(20, Math.max(1, Number(dailyInput) || 3));
+              setDailyInput(String(val));
+            }}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700">
+            Weekly Load Target (pts)
+          </label>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={3}
+            max={80}
+            value={weeklyInput}
+            onChange={(e) => setWeeklyInput(e.target.value)}
+            onBlur={() => {
+              const val = Math.min(80, Math.max(3, Number(weeklyInput) || 12));
+              setWeeklyInput(String(val));
+            }}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:text-sm"
+          />
+        </div>
+      </div>
+
+      {!isPageMode && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={saveAndClose}
+            className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
+            Save Settings
+          </button>
+        </div>
+      )}
+
+      <hr className="border-slate-200" />
+
+      <div className="space-y-2.5">
+        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          Saved in this browser
+        </h3>
+        <p className="text-xs text-slate-600">
+          Your tasks and schedule are saved automatically in this browser. You can
+          export a JSON backup at any time.
+        </p>
+
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onExportJson}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Download className="h-4 w-4" />
+            Export JSON Backup
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <Upload className="h-4 w-4" />
+            Import JSON Backup
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) {
+                onImportJson(file);
+                onClose();
+              }
+            }}
+          />
+
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Reset to Default Seed
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                onResetSeed();
+                onClose();
+              }}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+            >
+              Confirm Reset All Data
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  if (isPageMode) {
+    return (
+      <MobilePageShell
+        title="Settings & Backup"
+        subtitle="Targets and browser storage"
+        ariaLabel="Settings and Local Datastore Backup"
+        onBack={onClose}
+        footer={
+          <button
+            type="button"
+            onClick={saveAndClose}
+            className="w-full cursor-pointer rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-xs active:bg-indigo-700"
+          >
+            Save Settings
+          </button>
+        }
+      >
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+          {body}
+        </div>
+      </MobilePageShell>
+    );
+  }
 
   return (
     <div
@@ -44,7 +232,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           <div className="flex items-center gap-2">
             <Settings className="h-5 w-5 text-slate-700" />
             <h2 className="text-base font-bold text-slate-900">
-              Calendar Settings & Chrome Backup
+              Settings & Browser Backup
             </h2>
           </div>
           <button
@@ -57,145 +245,8 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-5">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                Week Starts On
-              </label>
-              <select
-                value={draft.weekStartsOn}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    weekStartsOn: Number(e.target.value) as 0 | 1,
-                  })
-                }
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm"
-              >
-                <option value={1}>Monday</option>
-                <option value={0}>Sunday</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                Daily Load Target (pts)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={draft.dailyCapacityPoints}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    dailyCapacityPoints: Math.max(1, Number(e.target.value) || 3),
-                  })
-                }
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700">
-                Weekly Load Target (pts)
-              </label>
-              <input
-                type="number"
-                min={3}
-                max={80}
-                value={draft.weeklyCapacityPoints}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    weeklyCapacityPoints: Math.max(3, Number(e.target.value) || 12),
-                  })
-                }
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => {
-                onUpdateSettings(draft);
-                onClose();
-              }}
-              className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-            >
-              Save Settings
-            </button>
-          </div>
-
-          <hr className="border-slate-200" />
-
-          <div className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Saved in this browser
-            </h3>
-            <p className="text-xs text-slate-600">
-              Your tasks and schedule are saved automatically in this browser. You can
-              export a JSON backup at any time.
-            </p>
-
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="button"
-                onClick={onExportJson}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <Download className="h-4 w-4" />
-                Export JSON Backup
-              </button>
-
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <Upload className="h-4 w-4" />
-                Import JSON Backup
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) {
-                    onImportJson(file);
-                    onClose();
-                  }
-                }}
-              />
-
-              {!confirmReset ? (
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  Reset to Default Seed
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onResetSeed();
-                    onClose();
-                  }}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700"
-                >
-                  Confirm Reset All Data
-                </button>
-              )}
-            </div>
-          </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+          {body}
         </div>
       </div>
     </div>
