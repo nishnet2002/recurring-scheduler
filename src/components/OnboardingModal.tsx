@@ -202,7 +202,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       </div>
 
       {/* Scrollable Step Body */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
+      <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
         {step === 0 && (
           <div className="space-y-3">
             <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
