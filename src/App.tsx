@@ -45,6 +45,7 @@ import {
 import { extractClassCode, getDefaultClassColor } from './data/seedData';
 import { computeScheduleMetrics } from './engine/scheduler';
 import { useAppNavigation } from './hooks/useAppNavigation';
+import { useDailyDigestReminder } from './hooks/useDailyDigestReminder';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useScheduleStore } from './hooks/useScheduleStore';
 import { useTodayIso } from './hooks/useTodayIso';
@@ -67,6 +68,10 @@ import {
   maxISO,
 } from './utils/dates';
 import { getLoadVisual } from './utils/loadGradient';
+import {
+  decodeSharePackFromString,
+  type SanitizedRoutinePack,
+} from './utils/sharePack';
 import { computeTaskAttentionMap, getOverdueOccurrences } from './utils/taskAttention';
 import { computePeriodSnapshot } from './utils/taskHistory';
 import { useThemePreference } from './utils/theme';
@@ -82,6 +87,11 @@ const KeyboardShortcutsModal = React.lazy(() =>
 const OnboardingModal = React.lazy(() =>
   import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
 );
+const OverviewInsightsPanel = React.lazy(() =>
+  import('./components/OverviewInsightsPanel').then((m) => ({
+    default: m.OverviewInsightsPanel,
+  })),
+);
 const RebalanceDiffModal = React.lazy(() =>
   import('./components/RebalanceDiffModal').then((m) => ({
     default: m.RebalanceDiffModal,
@@ -90,6 +100,11 @@ const RebalanceDiffModal = React.lazy(() =>
 const SettingsBackupModal = React.lazy(() =>
   import('./components/SettingsBackupModal').then((m) => ({
     default: m.SettingsBackupModal,
+  })),
+);
+const SharePackImportModal = React.lazy(() =>
+  import('./components/SharePackImportModal').then((m) => ({
+    default: m.SharePackImportModal,
   })),
 );
 const TaskCatalogDrawer = React.lazy(() =>
@@ -120,6 +135,7 @@ export function App() {
   const [scrollToTodaySignal, setScrollToTodaySignal] = React.useState(0);
   const [isShortcutsOpen, setIsShortcutsOpen] = React.useState(false);
   const [isRebalanceDiffOpen, setIsRebalanceDiffOpen] = React.useState(false);
+  const [incomingPack, setIncomingPack] = React.useState<SanitizedRoutinePack | null>(null);
 
   // Filters
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -166,7 +182,29 @@ export function App() {
     };
   }, [nav.openMoveModal, nav.openAddTask]);
 
-  const { classes, tasks, occurrences, settings, undoStack, toast } = store;
+  const { classes, tasks, occurrences, settings, undoStack, toast, showToast } = store;
+
+  React.useEffect(() => {
+    const readPackFromHash = () => {
+      const hash = window.location.hash;
+      if (!hash.startsWith('#/import-pack')) return;
+      const queryIdx = hash.indexOf('?');
+      if (queryIdx === -1) return;
+      const params = new URLSearchParams(hash.slice(queryIdx + 1));
+      const encoded = params.get('pack');
+      if (!encoded) return;
+      try {
+        const decoded = decodeSharePackFromString(encoded);
+        setIncomingPack(decoded);
+      } catch {
+        showToast('Could not read the shared routine pack link.', 'warning');
+        window.history.replaceState(null, '', '#/');
+      }
+    };
+    readPackFromHash();
+    window.addEventListener('hashchange', readPackFromHash);
+    return () => window.removeEventListener('hashchange', readPackFromHash);
+  }, [showToast]);
 
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
@@ -235,13 +273,20 @@ export function App() {
   }, [selectedMonthStart, settings, occurrences, taskMap, todayIso]);
 
   const overdueOccurrences = React.useMemo(
-    () => getOverdueOccurrences(occurrences, todayIso),
-    [occurrences, todayIso],
+    () => getOverdueOccurrences(occurrences, todayIso, settings?.blackoutWindows),
+    [occurrences, todayIso, settings?.blackoutWindows],
   );
   const taskAttentionMap = React.useMemo(
-    () => computeTaskAttentionMap(tasks, occurrences, todayIso),
-    [tasks, occurrences, todayIso],
+    () => computeTaskAttentionMap(tasks, occurrences, todayIso, settings?.blackoutWindows),
+    [tasks, occurrences, todayIso, settings?.blackoutWindows],
   );
+  useDailyDigestReminder({
+    reminders: settings?.reminders,
+    todayIso,
+    tasks,
+    occurrences,
+    overdueCount: overdueOccurrences.length,
+  });
   const atRiskTasks = React.useMemo(
     () =>
       tasks
@@ -262,6 +307,7 @@ export function App() {
     store.isOnboardingOpen ||
     isShortcutsOpen ||
     isRebalanceDiffOpen ||
+    Boolean(incomingPack) ||
     nav.catalogOpen ||
     nav.addOpen ||
     nav.settingsOpen ||
@@ -490,7 +536,7 @@ export function App() {
         </div>
       )}
 
-      <div className={nav.showHomeShell ? '' : 'hidden'}>
+      <div className={nav.showHomeShell && !(nav.isMobile && Boolean(incomingPack)) ? '' : 'hidden'}>
         {/* Top Application Bar */}
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-3">
@@ -583,11 +629,25 @@ export function App() {
               <button
                 type="button"
                 onClick={nav.openSettings}
-                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0"
-                title="Settings and backup"
-                aria-label="Settings and backup"
+                className="relative inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0"
+                title={
+                  store.changesSinceBackup >= 20
+                    ? `Settings and backup (${store.changesSinceBackup} changes since last backup)`
+                    : 'Settings and backup'
+                }
+                aria-label={
+                  store.changesSinceBackup >= 20
+                    ? `Settings and backup — ${store.changesSinceBackup} changes since backup`
+                    : 'Settings and backup'
+                }
               >
                 <Settings className="h-4 w-4" />
+                {store.changesSinceBackup >= 20 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-600"
+                  />
+                )}
               </button>
             </div>
           </div>
@@ -837,6 +897,9 @@ export function App() {
                   <option value="biweekly">Biweekly</option>
                   <option value="every_n_days">Every N Days</option>
                   <option value="monthly">Monthly</option>
+                  <option value="quarterly">Quarterly</option>
+                  <option value="semi_annual">Semi-Annual</option>
+                  <option value="annual">Annual</option>
                 </select>
 
                 <select
@@ -881,6 +944,7 @@ export function App() {
                   settings={settings}
                   taskAttentionMap={taskAttentionMap}
                   onToggleComplete={store.handleToggleComplete}
+                  onToggleChecklistItem={store.handleToggleChecklistItem}
                   onRequestSkip={nav.openSkipModal}
                   onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
                   onSelectTask={nav.openTaskDetail}
@@ -1055,6 +1119,25 @@ export function App() {
                   }}
                 />
               </React.Suspense>
+
+              <React.Suspense
+                fallback={
+                  <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+                    Loading insights &amp; advisor...
+                  </div>
+                }
+              >
+                <OverviewInsightsPanel
+                  tasks={tasks}
+                  classes={classes}
+                  occurrences={occurrences}
+                  settings={settings}
+                  todayIso={todayIso}
+                  onApplyAdvisorPatch={(patch) => void store.handleApplyAdvisorPatch(patch)}
+                  onSelectTask={nav.openTaskDetail}
+                  onOpenPackPreview={(pack) => setIncomingPack(pack)}
+                />
+              </React.Suspense>
             </div>
           )}
             </>
@@ -1222,6 +1305,7 @@ export function App() {
         attention={nav.activeTask ? taskAttentionMap.get(nav.activeTask.id) : undefined}
         onClose={nav.closeTaskDetail}
         onToggleComplete={store.handleToggleComplete}
+        onToggleChecklistItem={store.handleToggleChecklistItem}
         onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
         onUpdateOccurrenceNote={store.handleUpdateOccurrenceNote}
         onEditTask={(taskId) => nav.openCatalog(taskId)}
@@ -1277,6 +1361,43 @@ export function App() {
             onReplayTour={() => store.setIsOnboardingOpen(true)}
             lastBackupAt={store.lastBackupAt}
             storageDurability={store.storageDurability}
+            classes={classes}
+            tasks={tasks}
+            occurrences={occurrences}
+            todayIso={todayIso}
+            overdueCount={overdueOccurrences.length}
+            changesSinceBackup={store.changesSinceBackup}
+            autoBackupFileName={store.autoBackupFileName}
+            autoBackupStatus={store.autoBackupStatus}
+            onImportState={(incoming, mode, sourceLabel) =>
+              void store.handleImportState(incoming, mode, sourceLabel)
+            }
+            onMarkBackupCompleted={(iso) => void store.markBackupCompleted(iso)}
+            onLinkAutoBackupFile={() => void store.handleLinkAutoBackupFile()}
+            onReconnectAutoBackupFile={() => void store.handleReconnectAutoBackupFile()}
+            onUnlinkAutoBackupFile={() => void store.handleUnlinkAutoBackupFile()}
+            asPage={nav.isMobile}
+          />
+        </React.Suspense>
+      )}
+
+      {incomingPack && (
+        <React.Suspense fallback={null}>
+          <SharePackImportModal
+            pack={incomingPack}
+            onClose={() => {
+              setIncomingPack(null);
+              if (window.location.hash.startsWith('#/import-pack')) {
+                window.history.replaceState(null, '', '#/');
+              }
+            }}
+            onApply={(pack, mode) => {
+              void store.handleApplyRoutinePack(pack, mode);
+              setIncomingPack(null);
+              if (window.location.hash.startsWith('#/import-pack')) {
+                window.history.replaceState(null, '', '#/');
+              }
+            }}
             asPage={nav.isMobile}
           />
         </React.Suspense>

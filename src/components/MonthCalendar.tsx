@@ -30,6 +30,7 @@ import {
 } from '../utils/dates';
 import { getLoadVisual } from '../utils/loadGradient';
 import type { TaskAttention } from '../utils/taskAttention';
+import { isDateInBlackout } from '../utils/weekdayRules';
 
 interface MonthCalendarProps {
   monthStart: string;
@@ -313,6 +314,16 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         )}
                       </div>
 
+                      {(() => {
+                        const blackout = isDateInBlackout(date, settings.blackoutWindows);
+                        if (!blackout) return null;
+                        return (
+                          <div className="mx-2 mt-1.5 truncate rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
+                            Away · {blackout.label}
+                          </div>
+                        );
+                      })()}
+
                       {/* Day Tasks */}
                       <div className="relative flex flex-1 flex-col gap-1.5 p-2">
                         {isDragOver && dropInfo && (
@@ -408,6 +419,25 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                     {is4W && (
                                       <span className="shrink-0 rounded bg-violet-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-violet-800">
                                         4W
+                                      </span>
+                                    )}
+                                    {task.recurrenceMode === 'floating' && (
+                                      <span
+                                        className="shrink-0 rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-sky-800"
+                                        title="Floating recurrence"
+                                      >
+                                        Float
+                                      </span>
+                                    )}
+                                    {task.checklist && task.checklist.length > 0 && (
+                                      <span
+                                        className="shrink-0 tabular-nums rounded bg-slate-100 px-1 py-0.5 text-[9px] font-medium leading-none text-slate-700"
+                                        title="Checklist progress"
+                                      >
+                                        {(occurrence.completedChecklistIds ?? []).filter((id) =>
+                                          task.checklist!.some((s) => s.id === id),
+                                        ).length}
+                                        /{task.checklist.length}
                                       </span>
                                     )}
                                     {occurrence.isPinned && (

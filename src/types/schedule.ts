@@ -3,7 +3,34 @@ export type CadenceType =
   | 'weekly'
   | 'biweekly'
   | 'every_4_weeks'
-  | 'monthly';
+  | 'monthly'
+  | 'quarterly'
+  | 'semi_annual'
+  | 'annual';
+
+export type RecurrenceMode = 'fixed' | 'floating';
+
+export interface NthWeekdayRule {
+  nth: 1 | 2 | 3 | 4 | -1; // -1 = Last weekday of month
+  weekday: number; // 0=Sun..6=Sat
+}
+
+export interface ChecklistItem {
+  id: string;
+  text: string;
+}
+
+export interface BlackoutWindow {
+  id: string;
+  startDate: string; // YYYY-MM-DD (inclusive)
+  endDate: string; // YYYY-MM-DD (inclusive)
+  label: string;
+}
+
+export interface ReminderSettings {
+  enabled: boolean;
+  time: string; // HH:MM (24h local time)
+}
 
 export type SkipPolicy = 'skip_cycle' | 'reschedule_soonest';
 
@@ -22,13 +49,17 @@ export interface TaskDefinition {
   label: string;
   notes: string;
   cadenceType: CadenceType;
-  intervalDays: number; // 2 for every 2 days, 7 weekly, 14 biweekly, 28 every_4_weeks, 30 approx monthly
+  intervalDays: number; // 2 for every 2 days, 7 weekly, 14 biweekly, 28 every_4_weeks, 30 monthly, 90 quarterly, 180 semi_annual, 365 annual
   effortWeight: number; // 1..5 scale used in load balancing & gradient
   skipPolicy: SkipPolicy;
   allowedWeekdays?: number[]; // 0=Sun..6=Sat; undefined or all 7 = any day
+  recurrenceMode?: RecurrenceMode; // 'fixed' (default) or 'floating' (completion-anchored)
+  nthWeekdayRule?: NthWeekdayRule; // Optional rule like "1st Saturday of the month"
+  checklist?: ChecklistItem[]; // Optional 1..8 mini-checklist steps
   startDate: string; // YYYY-MM-DD
   isActive: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface TaskOccurrence {
@@ -41,6 +72,8 @@ export interface TaskOccurrence {
   completedAt?: string;
   skippedAt?: string;
   note?: string;
+  completedChecklistIds?: string[];
+  updatedAt?: string;
 }
 
 export interface ScheduleSettings {
@@ -49,6 +82,8 @@ export interface ScheduleSettings {
   weekStartsOn: 0 | 1; // 0 = Sunday, 1 = Monday
   dailyCapacityPoints: number; // Target max comfortable points/day (default 3)
   weeklyCapacityPoints: number; // Target comfortable points/week (default 12)
+  blackoutWindows?: BlackoutWindow[];
+  reminders?: ReminderSettings;
 }
 
 export type MoveSeverity = 'optimal' | 'warning' | 'error';

@@ -9,13 +9,19 @@ import {
 } from '../data/starterPacks';
 import {
   archiveOccurrencesBefore,
+  clearAutoBackupFileHandle,
   createFullExportBundle,
   deleteTaskAndDelta,
+  getAutoBackupFileHandle,
+  getChangesSinceBackup,
   getLastBackupAt,
   getOnboardingCompleted,
+  incrementChangesSinceBackup,
   initializeOrLoadState,
   parseAndMigrateImportBundle,
+  resetChangesSinceBackup,
   resetToSeedState,
+  saveAutoBackupFileHandle,
   saveClassesMetadata,
   saveFullState,
   saveOccurrenceDelta,
@@ -23,6 +29,7 @@ import {
   setLastBackupAt,
   setOnboardingCompleted,
   updateOccurrenceRecord,
+  type LoadedAppState,
 } from '../db/database';
 import { rebalanceScheduleAsync } from '../engine/rebalanceAsync';
 import {
@@ -48,15 +55,29 @@ import {
   maxISO,
 } from '../utils/dates';
 import {
+  checkFileHandlePermission,
+  isFileAutoBackupSupported,
+  pickAutoBackupFile,
+  writeBundleToFileHandle,
+} from '../utils/fileAutoBackup';
+import {
   computeRebalanceDiff,
   type RebalanceDiffReport,
 } from '../utils/rebalanceDiff';
+import {
+  buildStateFromRoutinePack,
+  mergeSanitizedRoutinePack,
+  type SanitizedRoutinePack,
+} from '../utils/sharePack';
+import { mergeScheduleStates } from '../utils/stateMerge';
 import {
   getStorageDurability,
   requestPersistentStorage,
   type StorageDurabilityStatus,
 } from '../utils/storagePersistence';
 import { notifyOtherTabs, subscribeToTabSync } from '../utils/tabSync';
+
+export type AutoBackupStatus = 'unlinked' | 'ready' | 'needs-permission' | 'unsupported';
 
 export interface ToastMessage {
   id: number;
@@ -73,6 +94,9 @@ interface ScheduleStoreState {
   settings: ScheduleSettings | null;
   undoStack: ScheduleSnapshot[];
   lastBackupAt: string | null;
+  changesSinceBackup: number;
+  autoBackupFileName: string | null;
+  autoBackupStatus: AutoBackupStatus;
   storageDurability: StorageDurabilityStatus;
   isOnboardingOpen: boolean;
 }
@@ -86,6 +110,9 @@ type StoreAction =
         occurrences: TaskOccurrence[];
         settings: ScheduleSettings;
         lastBackupAt: string | null;
+        changesSinceBackup?: number;
+        autoBackupFileName?: string | null;
+        autoBackupStatus?: AutoBackupStatus;
         storageDurability: StorageDurabilityStatus;
         openOnboarding?: boolean;
       };
@@ -113,6 +140,12 @@ type StoreAction =
     }
   | { type: 'SET_ONBOARDING_OPEN'; open: boolean }
   | { type: 'SET_LAST_BACKUP_AT'; iso: string | null }
+  | { type: 'SET_CHANGES_SINCE_BACKUP'; count: number }
+  | {
+      type: 'SET_AUTO_BACKUP';
+      fileName: string | null;
+      status: AutoBackupStatus;
+    }
   | { type: 'SET_STORAGE_DURABILITY'; status: StorageDurabilityStatus };
 
 function storeReducer(state: ScheduleStoreState, action: StoreAction): ScheduleStoreState {
@@ -126,6 +159,18 @@ function storeReducer(state: ScheduleStoreState, action: StoreAction): ScheduleS
         occurrences: action.payload.occurrences,
         settings: action.payload.settings,
         lastBackupAt: action.payload.lastBackupAt,
+        changesSinceBackup:
+          action.payload.changesSinceBackup !== undefined
+            ? action.payload.changesSinceBackup
+            : state.changesSinceBackup,
+        autoBackupFileName:
+          action.payload.autoBackupFileName !== undefined
+            ? action.payload.autoBackupFileName
+            : state.autoBackupFileName,
+        autoBackupStatus:
+          action.payload.autoBackupStatus !== undefined
+            ? action.payload.autoBackupStatus
+            : state.autoBackupStatus,
         storageDurability: action.payload.storageDurability,
         isOnboardingOpen:
           action.payload.openOnboarding !== undefined
@@ -181,6 +226,14 @@ function storeReducer(state: ScheduleStoreState, action: StoreAction): ScheduleS
       return { ...state, isOnboardingOpen: action.open };
     case 'SET_LAST_BACKUP_AT':
       return { ...state, lastBackupAt: action.iso };
+    case 'SET_CHANGES_SINCE_BACKUP':
+      return { ...state, changesSinceBackup: action.count };
+    case 'SET_AUTO_BACKUP':
+      return {
+        ...state,
+        autoBackupFileName: action.fileName,
+        autoBackupStatus: action.status,
+      };
     case 'SET_STORAGE_DURABILITY':
       return { ...state, storageDurability: action.status };
   }
@@ -194,6 +247,9 @@ const INITIAL_STORE: ScheduleStoreState = {
   settings: null,
   undoStack: [],
   lastBackupAt: null,
+  changesSinceBackup: 0,
+  autoBackupFileName: null,
+  autoBackupStatus: 'unlinked',
   storageDurability: 'unsupported',
   isOnboardingOpen: false,
 };
@@ -211,7 +267,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   const [lastRebalanceDiff, setLastRebalanceDiff] =
     React.useState<RebalanceDiffReport | null>(null);
   const persistRequestedRef = React.useRef(false);
+  const autoBackupHandleRef = React.useRef<FileSystemFileHandle | null>(null);
+  const autoBackupTimerRef = React.useRef<number | null>(null);
+  const latestStateRef = React.useRef(state);
   const callbacksRef = React.useRef(callbacks);
+
+  React.useEffect(() => {
+    latestStateRef.current = state;
+  }, [state]);
 
   React.useEffect(() => {
     callbacksRef.current = callbacks;
@@ -253,6 +316,64 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     });
   }, []);
 
+  const markBackupCompleted = React.useCallback(async (iso = new Date().toISOString()) => {
+    await Promise.all([setLastBackupAt(iso), resetChangesSinceBackup()]);
+    dispatch({ type: 'SET_LAST_BACKUP_AT', iso });
+    dispatch({ type: 'SET_CHANGES_SINCE_BACKUP', count: 0 });
+  }, []);
+
+  const scheduleAutoBackup = React.useCallback(() => {
+    const handle = autoBackupHandleRef.current;
+    if (!handle) return;
+    if (autoBackupTimerRef.current !== null) {
+      window.clearTimeout(autoBackupTimerRef.current);
+    }
+    autoBackupTimerRef.current = window.setTimeout(() => {
+      autoBackupTimerRef.current = null;
+      const cur = latestStateRef.current;
+      if (!cur.settings || !autoBackupHandleRef.current) return;
+      const targetHandle = autoBackupHandleRef.current;
+      void checkFileHandlePermission(targetHandle, false)
+        .then(async (perm) => {
+          if (perm !== 'granted') {
+            dispatch({
+              type: 'SET_AUTO_BACKUP',
+              fileName: targetHandle.name,
+              status: 'needs-permission',
+            });
+            return;
+          }
+          const bundle = await createFullExportBundle({
+            classes: cur.classes,
+            tasks: cur.tasks,
+            occurrences: cur.occurrences,
+            settings: cur.settings!,
+          });
+          await writeBundleToFileHandle(targetHandle, bundle);
+          await markBackupCompleted(bundle.exportedAt);
+          dispatch({
+            type: 'SET_AUTO_BACKUP',
+            fileName: targetHandle.name,
+            status: 'ready',
+          });
+        })
+        .catch(() => {
+          dispatch({
+            type: 'SET_AUTO_BACKUP',
+            fileName: targetHandle.name,
+            status: 'needs-permission',
+          });
+        });
+    }, 1500);
+  }, [markBackupCompleted]);
+
+  const bumpChangeCounter = React.useCallback(() => {
+    void incrementChangesSinceBackup(1).then((count) => {
+      dispatch({ type: 'SET_CHANGES_SINCE_BACKUP', count });
+    });
+    scheduleAutoBackup();
+  }, [scheduleAutoBackup]);
+
   // Initial load + rolling 365-day horizon auto-extension + historical archiving
   React.useEffect(() => {
     let mounted = true;
@@ -261,64 +382,91 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       getOnboardingCompleted(),
       getLastBackupAt(),
       getStorageDurability(),
+      getChangesSinceBackup(),
+      isFileAutoBackupSupported() ? getAutoBackupFileHandle().catch(() => null) : Promise.resolve(null),
     ])
-      .then(async ([loaded, onboardingDone, lastBackupAt, storageDurability]) => {
-        if (!mounted) return;
-        const today = getTodayISO();
+      .then(
+        async ([
+          loaded,
+          onboardingDone,
+          lastBackupAt,
+          storageDurability,
+          changesSinceBackup,
+          fileHandle,
+        ]) => {
+          if (!mounted) return;
+          const today = getTodayISO();
 
-        // Automatically extend the horizon out to today + 365d when < 300d remain
-        let finalOccurrences = loaded.occurrences;
-        let finalSettings = loaded.settings;
-        const extended = extendRollingHorizonIfNeeded(
-          loaded.tasks,
-          loaded.occurrences,
-          loaded.settings,
-          today,
-        );
-        if (extended.extended) {
-          finalOccurrences = extended.occurrences;
-          finalSettings = extended.settings;
-          await saveOccurrenceDelta(
+          let autoBackupStatus: AutoBackupStatus = isFileAutoBackupSupported()
+            ? 'unlinked'
+            : 'unsupported';
+          let autoBackupFileName: string | null = null;
+          if (fileHandle && isFileAutoBackupSupported()) {
+            autoBackupHandleRef.current = fileHandle;
+            autoBackupFileName = fileHandle.name;
+            const perm = await checkFileHandlePermission(fileHandle, false).catch(
+              () => 'prompt' as PermissionState,
+            );
+            autoBackupStatus = perm === 'granted' ? 'ready' : 'needs-permission';
+          }
+
+          // Automatically extend the horizon out to today + 365d when < 300d remain
+          let finalOccurrences = loaded.occurrences;
+          let finalSettings = loaded.settings;
+          const extended = extendRollingHorizonIfNeeded(
+            loaded.tasks,
             loaded.occurrences,
-            finalOccurrences,
-            finalSettings,
+            loaded.settings,
+            today,
           );
-          notifyOtherTabs('rolling-horizon-extend');
-        }
+          if (extended.extended) {
+            finalOccurrences = extended.occurrences;
+            finalSettings = extended.settings;
+            await saveOccurrenceDelta(
+              loaded.occurrences,
+              finalOccurrences,
+              finalSettings,
+            );
+            notifyOtherTabs('rolling-horizon-extend');
+          }
 
-        // Archive completed/skipped items older than 365 days into Dexie v2 archive table
-        const archiveCutoff = addDays(today, -365);
-        const archivedCount = await archiveOccurrencesBefore(archiveCutoff);
-        if (archivedCount > 0) {
-          finalOccurrences = finalOccurrences.filter(
-            (o) =>
-              !(
-                o.scheduledDate < archiveCutoff &&
-                (o.status === 'completed' || o.status === 'skipped')
-              ),
+          // Archive completed/skipped items older than 365 days into Dexie v2 archive table
+          const archiveCutoff = addDays(today, -365);
+          const archivedCount = await archiveOccurrencesBefore(archiveCutoff);
+          if (archivedCount > 0) {
+            finalOccurrences = finalOccurrences.filter(
+              (o) =>
+                !(
+                  o.scheduledDate < archiveCutoff &&
+                  (o.status === 'completed' || o.status === 'skipped')
+                ),
+            );
+          }
+
+          if (!mounted) return;
+          dispatch({
+            type: 'HYDRATE',
+            payload: {
+              classes: loaded.classes,
+              tasks: loaded.tasks,
+              occurrences: finalOccurrences,
+              settings: finalSettings,
+              lastBackupAt,
+              changesSinceBackup,
+              autoBackupFileName,
+              autoBackupStatus,
+              storageDurability,
+              openOnboarding: !onboardingDone,
+            },
+          });
+
+          const anchor = maxISO(today, finalSettings.horizonStartDate);
+          callbacksRef.current.onInitialPeriod(
+            getWeekStart(anchor, finalSettings.weekStartsOn),
+            getMonthStart(anchor),
           );
-        }
-
-        if (!mounted) return;
-        dispatch({
-          type: 'HYDRATE',
-          payload: {
-            classes: loaded.classes,
-            tasks: loaded.tasks,
-            occurrences: finalOccurrences,
-            settings: finalSettings,
-            lastBackupAt,
-            storageDurability,
-            openOnboarding: !onboardingDone,
-          },
-        });
-
-        const anchor = maxISO(today, finalSettings.horizonStartDate);
-        callbacksRef.current.onInitialPeriod(
-          getWeekStart(anchor, finalSettings.weekStartsOn),
-          getMonthStart(anchor),
-        );
-      })
+        },
+      )
       .catch((err) => {
         console.error('Failed to load schedule from IndexedDB:', err);
         if (mounted) dispatch({ type: 'LOAD_FAILED' });
@@ -326,6 +474,9 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
 
     return () => {
       mounted = false;
+      if (autoBackupTimerRef.current !== null) {
+        window.clearTimeout(autoBackupTimerRef.current);
+      }
     };
   }, []);
 
@@ -374,21 +525,59 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     async (occ: TaskOccurrence) => {
       if (!state.settings) return;
       ensurePersistentStorage();
+      const nowIso = new Date().toISOString();
       const nextStatus: OccurrenceStatus =
         occ.status === 'completed' ? 'pending' : 'completed';
       const updatedOcc: TaskOccurrence = {
         ...occ,
         status: nextStatus,
-        completedAt:
-          nextStatus === 'completed' ? new Date().toISOString() : undefined,
+        completedAt: nextStatus === 'completed' ? nowIso : undefined,
+        updatedAt: nowIso,
       };
-      const nextOccs = state.occurrences.map((o) =>
+      const prevOccs = state.occurrences;
+      const baseOccs = prevOccs.map((o) =>
         o.occurrenceId === occ.occurrenceId ? updatedOcc : o,
       );
+      const task = state.tasks.find((t) => t.id === occ.taskId);
+      const isFloating = task?.recurrenceMode === 'floating';
+
+      if (isFloating) {
+        const anchorIso =
+          nextStatus === 'completed'
+            ? addDays(nowIso.slice(0, 10), 1)
+            : maxISO(getTodayISO(), state.settings.horizonStartDate);
+        const res = await rebalanceScheduleAsync({
+          tasks: state.tasks,
+          existingOccurrences: baseOccs,
+          settings: state.settings,
+          effectiveFrom: anchorIso,
+        });
+        dispatch({
+          type: 'APPLY_MUTATION',
+          payload: {
+            occurrences: res.occurrences,
+            undoLabel:
+              nextStatus === 'completed'
+                ? `Complete ${occ.taskId}`
+                : `Reopen ${occ.taskId}`,
+          },
+        });
+        await saveOccurrenceDelta(prevOccs, res.occurrences);
+        bumpChangeCounter();
+        notifyOtherTabs(`toggle-complete:${occ.occurrenceId}`);
+        showToast(
+          nextStatus === 'completed'
+            ? `${occ.taskId} done — next floating date shifted from today.`
+            : `${occ.taskId} reopened and floating dates updated.`,
+          nextStatus === 'completed' ? 'success' : 'info',
+        );
+        return;
+      }
+
       dispatch({
         type: 'APPLY_MUTATION',
         payload: {
-          occurrences: nextOccs,
+          occurrences: baseOccs,
           undoLabel:
             nextStatus === 'completed'
               ? `Complete ${occ.taskId}`
@@ -396,6 +585,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await updateOccurrenceRecord(updatedOcc);
+      bumpChangeCounter();
       notifyOtherTabs(`toggle-complete:${occ.occurrenceId}`);
       showToast(
         nextStatus === 'completed'
@@ -404,14 +594,53 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         nextStatus === 'completed' ? 'success' : 'info',
       );
     },
-    [state.settings, state.occurrences, ensurePersistentStorage, showToast],
+    [
+      state.settings,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      bumpChangeCounter,
+      showToast,
+    ],
+  );
+
+  const handleToggleChecklistItem = React.useCallback(
+    async (occ: TaskOccurrence, itemId: string) => {
+      if (!state.settings) return;
+      ensurePersistentStorage();
+      const currentIds = occ.completedChecklistIds ?? [];
+      const exists = currentIds.includes(itemId);
+      const nextIds = exists
+        ? currentIds.filter((id) => id !== itemId)
+        : [...currentIds, itemId];
+      const updatedOcc: TaskOccurrence = {
+        ...occ,
+        completedChecklistIds: nextIds.length > 0 ? nextIds : undefined,
+        updatedAt: new Date().toISOString(),
+      };
+      const nextOccs = state.occurrences.map((o) =>
+        o.occurrenceId === occ.occurrenceId ? updatedOcc : o,
+      );
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: { occurrences: nextOccs },
+      });
+      await updateOccurrenceRecord(updatedOcc);
+      bumpChangeCounter();
+      notifyOtherTabs(`checklist:${occ.occurrenceId}`);
+    },
+    [state.settings, state.occurrences, ensurePersistentStorage, bumpChangeCounter],
   );
 
   const handleTogglePin = React.useCallback(
     async (occ: TaskOccurrence) => {
       if (!state.settings) return;
       ensurePersistentStorage();
-      const updatedOcc: TaskOccurrence = { ...occ, isPinned: !occ.isPinned };
+      const updatedOcc: TaskOccurrence = {
+        ...occ,
+        isPinned: !occ.isPinned,
+        updatedAt: new Date().toISOString(),
+      };
       const nextOccs = state.occurrences.map((o) =>
         o.occurrenceId === occ.occurrenceId ? updatedOcc : o,
       );
@@ -423,9 +652,10 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await updateOccurrenceRecord(updatedOcc);
+      bumpChangeCounter();
       notifyOtherTabs(`toggle-pin:${occ.occurrenceId}`);
     },
-    [state.settings, state.occurrences, ensurePersistentStorage],
+    [state.settings, state.occurrences, ensurePersistentStorage, bumpChangeCounter],
   );
 
   const handleUpdateOccurrenceNote = React.useCallback(
@@ -436,6 +666,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       const updatedOcc: TaskOccurrence = {
         ...occ,
         note: cleaned || undefined,
+        updatedAt: new Date().toISOString(),
       };
       const nextOccs = state.occurrences.map((o) =>
         o.occurrenceId === occ.occurrenceId ? updatedOcc : o,
@@ -448,10 +679,17 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await updateOccurrenceRecord(updatedOcc);
+      bumpChangeCounter();
       notifyOtherTabs(`note:${occ.occurrenceId}`);
       showToast(cleaned ? 'Saved occurrence note.' : 'Cleared occurrence note.', 'success');
     },
-    [state.settings, state.occurrences, ensurePersistentStorage, showToast],
+    [
+      state.settings,
+      state.occurrences,
+      ensurePersistentStorage,
+      bumpChangeCounter,
+      showToast,
+    ],
   );
 
   const handleBulkMarkDone = React.useCallback(
@@ -461,11 +699,23 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       const prevOccs = state.occurrences;
       const targetIds = new Set(selected.map((o) => o.occurrenceId));
       const nowIso = new Date().toISOString();
-      const nextOccs = prevOccs.map((o) =>
+      let nextOccs = prevOccs.map((o) =>
         targetIds.has(o.occurrenceId)
-          ? { ...o, status: 'completed' as const, completedAt: nowIso }
+          ? { ...o, status: 'completed' as const, completedAt: nowIso, updatedAt: nowIso }
           : o,
       );
+      const hasFloating = selected.some(
+        (occ) => state.tasks.find((t) => t.id === occ.taskId)?.recurrenceMode === 'floating',
+      );
+      if (hasFloating) {
+        const res = await rebalanceScheduleAsync({
+          tasks: state.tasks,
+          existingOccurrences: nextOccs,
+          settings: state.settings,
+          effectiveFrom: addDays(nowIso.slice(0, 10), 1),
+        });
+        nextOccs = res.occurrences;
+      }
       dispatch({
         type: 'APPLY_MUTATION',
         payload: {
@@ -474,13 +724,21 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await saveOccurrenceDelta(prevOccs, nextOccs);
+      bumpChangeCounter();
       notifyOtherTabs(`bulk-done:${selected.length}`);
       showToast(
-        `Marked ${selected.length} past-due ${selected.length === 1 ? 'task' : 'tasks'} done.`,
+        `Marked ${selected.length} past-due ${selected.length === 1 ? 'task' : 'tasks'} done${hasFloating ? ' and shifted floating dates' : ''}.`,
         'success',
       );
     },
-    [state.settings, state.occurrences, ensurePersistentStorage, showToast],
+    [
+      state.settings,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      bumpChangeCounter,
+      showToast,
+    ],
   );
 
   const handleBulkSkipAll = React.useCallback(
@@ -492,7 +750,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       const nowIso = new Date().toISOString();
       const withSkips = prevOccs.map((o) =>
         targetIds.has(o.occurrenceId)
-          ? { ...o, status: 'skipped' as const, skippedAt: nowIso }
+          ? { ...o, status: 'skipped' as const, skippedAt: nowIso, updatedAt: nowIso }
           : o,
       );
 
@@ -520,6 +778,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await saveOccurrenceDelta(prevOccs, res.occurrences);
+      bumpChangeCounter();
       notifyOtherTabs(`bulk-skip:${overdueList.length}`);
       showToast(
         `Skipped ${overdueList.length} past-due tasks and adjusted ${res.summary.movedCount} upcoming tasks.`,
@@ -533,6 +792,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       state.occurrences,
       ensurePersistentStorage,
       recordRebalanceDiff,
+      bumpChangeCounter,
       showToast,
     ],
   );
@@ -546,6 +806,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         ...occ,
         scheduledDate: targetDate,
         isPinned: true,
+        updatedAt: new Date().toISOString(),
       };
       let nextOccs = prevOccs.map((o) =>
         o.occurrenceId === occ.occurrenceId ? movedOcc : o,
@@ -575,6 +836,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           },
         });
         await saveOccurrenceDelta(prevOccs, nextOccs);
+        bumpChangeCounter();
         notifyOtherTabs(`move-rebalance:${occ.taskId}`);
         showToast(
           `Moved ${occ.taskId} to ${formatShortDate(targetDate)} and adjusted ${res.summary.movedCount} later tasks.`,
@@ -590,6 +852,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           },
         });
         await updateOccurrenceRecord(movedOcc);
+        bumpChangeCounter();
         notifyOtherTabs(`move:${occ.occurrenceId}`);
         showToast(
           `Moved ${occ.taskId} to ${formatShortDate(targetDate)} (pinned).`,
@@ -603,6 +866,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       state.occurrences,
       ensurePersistentStorage,
       recordRebalanceDiff,
+      bumpChangeCounter,
       showToast,
     ],
   );
@@ -645,12 +909,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       if (!state.settings) return;
       ensurePersistentStorage();
       const prevOccs = state.occurrences;
+      const nowIso = new Date().toISOString();
       const withSkip = prevOccs.map((o) =>
         o.occurrenceId === occ.occurrenceId
           ? {
               ...o,
               status: 'skipped' as const,
-              skippedAt: new Date().toISOString(),
+              skippedAt: nowIso,
+              updatedAt: nowIso,
               note: note !== undefined ? note || undefined : o.note,
             }
           : o,
@@ -681,6 +947,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await saveOccurrenceDelta(prevOccs, res.occurrences);
+      bumpChangeCounter();
       notifyOtherTabs(`skip:${occ.occurrenceId}`);
       showToast(
         `Skipped ${occ.taskId} on ${formatShortDate(occ.scheduledDate)} and adjusted ${res.summary.movedCount} later tasks.`,
@@ -694,6 +961,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       state.occurrences,
       ensurePersistentStorage,
       recordRebalanceDiff,
+      bumpChangeCounter,
       showToast,
     ],
   );
@@ -742,6 +1010,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await saveTaskAndDelta(newTask, nextClasses, prevOccs, res.occurrences);
+      bumpChangeCounter();
       notifyOtherTabs(`add-task:${newTask.id}`);
       showToast(
         `Added ${newTask.label} from ${formatShortDate(effectiveFrom)} and adjusted ${res.summary.movedCount} upcoming tasks.`,
@@ -756,6 +1025,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       state.occurrences,
       ensurePersistentStorage,
       recordRebalanceDiff,
+      bumpChangeCounter,
       showToast,
     ],
   );
@@ -764,9 +1034,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     async (updated: TaskDefinition, shouldRebalance: boolean) => {
       if (!state.settings) return;
       ensurePersistentStorage();
+      const stamped: TaskDefinition = {
+        ...updated,
+        updatedAt: new Date().toISOString(),
+      };
       const prevOccs = state.occurrences;
-      const nextTasks = state.tasks.map((t) => (t.id === updated.id ? updated : t));
-      const nextClasses = state.classes.some((c) => c.classCode === updated.classCode)
+      const nextTasks = state.tasks.map((t) => (t.id === stamped.id ? stamped : t));
+      const nextClasses = state.classes.some((c) => c.classCode === stamped.classCode)
         ? state.classes
         : [
             ...state.classes,
@@ -808,12 +1082,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           undoLabel: `Edit ${updated.label}`,
         },
       });
-      await saveTaskAndDelta(updated, nextClasses, prevOccs, nextOccs);
-      notifyOtherTabs(`edit-task:${updated.id}`);
+      await saveTaskAndDelta(stamped, nextClasses, prevOccs, nextOccs);
+      bumpChangeCounter();
+      notifyOtherTabs(`edit-task:${stamped.id}`);
       showToast(
         shouldRebalance
-          ? `Updated ${updated.label} and adjusted the upcoming schedule.`
-          : `Updated ${updated.label}.`,
+          ? `Updated ${stamped.label} and adjusted the upcoming schedule.`
+          : `Updated ${stamped.label}.`,
         'success',
         hasDiff,
       );
@@ -825,6 +1100,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       state.occurrences,
       ensurePersistentStorage,
       recordRebalanceDiff,
+      bumpChangeCounter,
       showToast,
     ],
   );
@@ -855,10 +1131,18 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await deleteTaskAndDelta(taskId, prevOccs, res.occurrences);
+      bumpChangeCounter();
       notifyOtherTabs(`delete-task:${taskId}`);
       showToast(`Removed ${taskId} and rebalanced remaining tasks.`, 'info');
     },
-    [state.settings, state.tasks, state.occurrences, ensurePersistentStorage, showToast],
+    [
+      state.settings,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      bumpChangeCounter,
+      showToast,
+    ],
   );
 
   const handleSaveClasses = React.useCallback(
@@ -873,10 +1157,11 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await saveClassesMetadata(updatedClasses);
+      bumpChangeCounter();
       notifyOtherTabs('save-classes');
       showToast('Category names & colors saved.', 'success');
     },
-    [state.settings, ensurePersistentStorage, showToast],
+    [state.settings, ensurePersistentStorage, bumpChangeCounter, showToast],
   );
 
   const handleRebalanceFromToday = React.useCallback(async () => {
@@ -905,6 +1190,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       },
     });
     await saveOccurrenceDelta(prevOccs, res.occurrences);
+    bumpChangeCounter();
     notifyOtherTabs('rebalance');
     showToast(
       `Rebalanced future schedule from ${formatShortDate(effectiveFrom)}: ${res.summary.movedCount} moved, ${res.summary.fourWeekOverlaps} 4-week overlaps.`,
@@ -917,6 +1203,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     state.occurrences,
     ensurePersistentStorage,
     recordRebalanceDiff,
+    bumpChangeCounter,
     showToast,
   ]);
 
@@ -926,8 +1213,12 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       ensurePersistentStorage();
       const prevOccs = state.occurrences;
       const weekStartChanged = nextSettings.weekStartsOn !== state.settings.weekStartsOn;
+      const blackoutsChanged =
+        JSON.stringify(nextSettings.blackoutWindows ?? []) !==
+        JSON.stringify(state.settings.blackoutWindows ?? []);
       let nextOccs = prevOccs;
-      if (weekStartChanged) {
+      let hasDiff = false;
+      if (weekStartChanged || blackoutsChanged) {
         const effectiveFrom = maxISO(getTodayISO(), nextSettings.horizonStartDate);
         const res = await rebalanceScheduleAsync({
           tasks: state.tasks,
@@ -936,9 +1227,21 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           effectiveFrom,
         });
         nextOccs = res.occurrences;
-        callbacksRef.current.onSyncPeriodForSettings(
-          getWeekStart(currentWeekStart || getTodayISO(), nextSettings.weekStartsOn),
-        );
+        if (blackoutsChanged) {
+          const diff = recordRebalanceDiff({
+            title: 'Updated vacation / blackout windows',
+            effectiveFrom,
+            prevOccurrences: prevOccs,
+            nextOccurrences: nextOccs,
+            tasks: state.tasks,
+          });
+          hasDiff = diff.changes.length > 0;
+        }
+        if (weekStartChanged) {
+          callbacksRef.current.onSyncPeriodForSettings(
+            getWeekStart(currentWeekStart || getTodayISO(), nextSettings.weekStartsOn),
+          );
+        }
       }
       dispatch({
         type: 'APPLY_MUTATION',
@@ -949,10 +1252,25 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await saveOccurrenceDelta(prevOccs, nextOccs, nextSettings);
+      bumpChangeCounter();
       notifyOtherTabs('update-settings');
-      showToast('Settings saved.', 'success');
+      showToast(
+        blackoutsChanged
+          ? 'Settings saved and tasks shifted around blackout windows.'
+          : 'Settings saved.',
+        'success',
+        hasDiff,
+      );
     },
-    [state.settings, state.tasks, state.occurrences, ensurePersistentStorage, showToast],
+    [
+      state.settings,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      recordRebalanceDiff,
+      bumpChangeCounter,
+      showToast,
+    ],
   );
 
   const handleExportJson = React.useCallback(async () => {
@@ -972,11 +1290,70 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     a.download = `recurring-schedule-${getTodayISO()}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    await setLastBackupAt(bundle.exportedAt);
-    dispatch({ type: 'SET_LAST_BACKUP_AT', iso: bundle.exportedAt });
+    await markBackupCompleted(bundle.exportedAt);
     notifyOtherTabs('export-backup');
     showToast('Exported schedule JSON backup.', 'success');
-  }, [state.classes, state.tasks, state.occurrences, state.settings, showToast]);
+  }, [
+    state.classes,
+    state.tasks,
+    state.occurrences,
+    state.settings,
+    markBackupCompleted,
+    showToast,
+  ]);
+
+  const handleImportState = React.useCallback(
+    async (
+      incoming: LoadedAppState,
+      mode: 'replace' | 'merge',
+      sourceLabel = 'Sync import',
+    ) => {
+      if (!state.settings) return;
+      ensurePersistentStorage();
+      const targetState =
+        mode === 'merge'
+          ? mergeScheduleStates(
+              {
+                classes: state.classes,
+                tasks: state.tasks,
+                occurrences: state.occurrences,
+                settings: state.settings,
+              },
+              incoming,
+            )
+          : incoming;
+
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: {
+          classes: targetState.classes,
+          tasks: targetState.tasks,
+          occurrences: targetState.occurrences,
+          settings: targetState.settings,
+          undoLabel: sourceLabel,
+        },
+      });
+      await saveFullState(targetState, undefined, { clearArchive: mode === 'replace' });
+      notifyOtherTabs('import-sync');
+      const start = targetState.settings.horizonStartDate;
+      callbacksRef.current.onSyncPeriodForSettings(
+        getWeekStart(start, targetState.settings.weekStartsOn),
+        getMonthStart(start),
+      );
+      showToast(
+        `${sourceLabel} complete (${targetState.tasks.length} tasks).`,
+        'success',
+      );
+    },
+    [
+      state.classes,
+      state.tasks,
+      state.occurrences,
+      state.settings,
+      ensurePersistentStorage,
+      showToast,
+    ],
+  );
 
   const handleImportJson = React.useCallback(
     async (file: File) => {
@@ -985,30 +1362,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         const text = await file.text();
         const { state: parsed, fromVersion, toVersion, migrated } =
           parseAndMigrateImportBundle(JSON.parse(text));
-        dispatch({
-          type: 'APPLY_MUTATION',
-          payload: {
-            classes: parsed.classes,
-            tasks: parsed.tasks,
-            occurrences: parsed.occurrences,
-            settings: parsed.settings,
-            undoLabel: 'Import JSON backup',
-          },
-        });
-        await saveFullState(parsed, undefined, { clearArchive: true });
-        notifyOtherTabs('import-backup');
-        const start = parsed.settings.horizonStartDate;
-        callbacksRef.current.onSyncPeriodForSettings(
-          getWeekStart(start, parsed.settings.weekStartsOn),
-          getMonthStart(start),
-        );
-        const migrationNote = migrated
-          ? ` (migrated schema v${fromVersion} → v${toVersion})`
-          : '';
-        showToast(
-          `Imported ${parsed.tasks.length} tasks and schedule backup${migrationNote}.`,
-          'success',
-        );
+        await handleImportState(parsed, 'replace', 'Import JSON backup');
+        if (migrated) {
+          showToast(
+            `Imported ${parsed.tasks.length} tasks (migrated schema v${fromVersion} → v${toVersion}).`,
+            'success',
+          );
+        }
       } catch (err) {
         showToast(
           err instanceof Error ? err.message : 'Failed to import JSON backup.',
@@ -1016,12 +1376,213 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         );
       }
     },
-    [ensurePersistentStorage, showToast],
+    [ensurePersistentStorage, handleImportState, showToast],
+  );
+
+  const handleLinkAutoBackupFile = React.useCallback(async () => {
+    if (!state.settings) return;
+    try {
+      const handle = await pickAutoBackupFile(`recurring-schedule-${getTodayISO()}.json`);
+      await saveAutoBackupFileHandle(handle);
+      autoBackupHandleRef.current = handle;
+      const bundle = await createFullExportBundle({
+        classes: state.classes,
+        tasks: state.tasks,
+        occurrences: state.occurrences,
+        settings: state.settings,
+      });
+      await writeBundleToFileHandle(handle, bundle);
+      await markBackupCompleted(bundle.exportedAt);
+      dispatch({
+        type: 'SET_AUTO_BACKUP',
+        fileName: handle.name,
+        status: 'ready',
+      });
+      showToast(`Auto-backup linked to "${handle.name}".`, 'success');
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
+      showToast(
+        err instanceof Error ? err.message : 'Could not link auto-backup file.',
+        'warning',
+      );
+    }
+  }, [
+    state.classes,
+    state.tasks,
+    state.occurrences,
+    state.settings,
+    markBackupCompleted,
+    showToast,
+  ]);
+
+  const handleReconnectAutoBackupFile = React.useCallback(async () => {
+    const handle = autoBackupHandleRef.current;
+    if (!handle || !state.settings) return;
+    try {
+      const perm = await checkFileHandlePermission(handle, true);
+      if (perm !== 'granted') {
+        showToast('Write permission was not granted for the backup file.', 'warning');
+        return;
+      }
+      const bundle = await createFullExportBundle({
+        classes: state.classes,
+        tasks: state.tasks,
+        occurrences: state.occurrences,
+        settings: state.settings,
+      });
+      await writeBundleToFileHandle(handle, bundle);
+      await markBackupCompleted(bundle.exportedAt);
+      dispatch({
+        type: 'SET_AUTO_BACKUP',
+        fileName: handle.name,
+        status: 'ready',
+      });
+      showToast(`Auto-backup resumed for "${handle.name}".`, 'success');
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : 'Failed to write backup file.',
+        'warning',
+      );
+    }
+  }, [
+    state.classes,
+    state.tasks,
+    state.occurrences,
+    state.settings,
+    markBackupCompleted,
+    showToast,
+  ]);
+
+  const handleUnlinkAutoBackupFile = React.useCallback(async () => {
+    await clearAutoBackupFileHandle();
+    autoBackupHandleRef.current = null;
+    dispatch({
+      type: 'SET_AUTO_BACKUP',
+      fileName: null,
+      status: isFileAutoBackupSupported() ? 'unlinked' : 'unsupported',
+    });
+    showToast('Unlinked local auto-backup file.', 'info');
+  }, [showToast]);
+
+  const handleApplyRoutinePack = React.useCallback(
+    async (pack: SanitizedRoutinePack, mode: 'replace' | 'merge') => {
+      if (!state.settings) return;
+      ensurePersistentStorage();
+      const today = maxISO(getTodayISO(), state.settings.horizonStartDate);
+
+      if (mode === 'merge') {
+        const merged = mergeSanitizedRoutinePack(state.classes, state.tasks, pack, today);
+        if (merged.addedTasks.length === 0) {
+          showToast(`All tasks from "${pack.name}" are already in your schedule.`, 'info');
+          return;
+        }
+        const res = await rebalanceScheduleAsync({
+          tasks: merged.tasks,
+          existingOccurrences: state.occurrences,
+          settings: state.settings,
+          effectiveFrom: today,
+        });
+        const diff = recordRebalanceDiff({
+          title: `Merged routine pack "${pack.name}"`,
+          effectiveFrom: today,
+          prevOccurrences: state.occurrences,
+          nextOccurrences: res.occurrences,
+          tasks: merged.tasks,
+        });
+        const nextState: LoadedAppState = {
+          classes: merged.classes,
+          tasks: merged.tasks,
+          occurrences: res.occurrences,
+          settings: state.settings,
+        };
+        dispatch({
+          type: 'APPLY_MUTATION',
+          payload: { ...nextState, undoLabel: `Merge ${pack.name}` },
+        });
+        await saveFullState(nextState);
+        bumpChangeCounter();
+        notifyOtherTabs('merge-routine-pack');
+        showToast(
+          `Merged ${merged.addedTasks.length} tasks from "${pack.name}".`,
+          'success',
+          diff.changes.length > 0,
+        );
+        return;
+      }
+
+      const nextSettings: ScheduleSettings = {
+        ...state.settings,
+        horizonStartDate: today,
+        horizonDays: Math.max(365, state.settings.horizonDays),
+        dailyCapacityPoints:
+          pack.recommendedDailyPoints ?? state.settings.dailyCapacityPoints,
+        weeklyCapacityPoints:
+          pack.recommendedWeeklyPoints ?? state.settings.weeklyCapacityPoints,
+      };
+      const built = buildStateFromRoutinePack(pack, today);
+      const generated =
+        built.tasks.length > 0
+          ? generateInitialSchedule(built.tasks, nextSettings).occurrences
+          : [];
+      const nextState: LoadedAppState = {
+        classes: built.classes,
+        tasks: built.tasks,
+        occurrences: generated,
+        settings: nextSettings,
+      };
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: { ...nextState, undoLabel: `Load ${pack.name}` },
+      });
+      await saveFullState(nextState, undefined, { clearArchive: true });
+      bumpChangeCounter();
+      notifyOtherTabs('load-routine-pack');
+      callbacksRef.current.onSyncPeriodForSettings(
+        getWeekStart(today, nextSettings.weekStartsOn),
+        getMonthStart(today),
+      );
+      showToast(`Loaded "${pack.name}" (${built.tasks.length} tasks).`, 'success');
+    },
+    [
+      state.settings,
+      state.classes,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      recordRebalanceDiff,
+      bumpChangeCounter,
+      showToast,
+    ],
+  );
+
+  const handleApplyAdvisorPatch = React.useCallback(
+    async (patch: {
+      taskId: string;
+      allowedWeekdays?: number[];
+      effortWeight?: number;
+    }) => {
+      const target = state.tasks.find((t) => t.id === patch.taskId);
+      if (!target || !state.settings) return;
+      const updated: TaskDefinition = {
+        ...target,
+        ...(patch.allowedWeekdays !== undefined
+          ? { allowedWeekdays: patch.allowedWeekdays }
+          : {}),
+        ...(patch.effortWeight !== undefined
+          ? { effortWeight: patch.effortWeight }
+          : {}),
+        updatedAt: new Date().toISOString(),
+      };
+      await handleSaveTask(updated, true);
+    },
+    [state.tasks, state.settings, handleSaveTask],
   );
 
   const handleResetSeed = React.useCallback(async () => {
     const fresh = await resetToSeedState(getTodayISO());
     dispatch({ type: 'RESET_ALL', payload: fresh });
+    await resetChangesSinceBackup();
+    dispatch({ type: 'SET_CHANGES_SINCE_BACKUP', count: 0 });
     notifyOtherTabs('reset-seed');
     callbacksRef.current.onSyncPeriodForSettings(
       getWeekStart(fresh.settings.horizonStartDate, fresh.settings.weekStartsOn),
@@ -1092,6 +1653,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           },
         });
         await saveFullState(nextState);
+        bumpChangeCounter();
         notifyOtherTabs(`merge-pack:${packId}`);
         showToast(
           `Merged ${merged.addedTasks.length} tasks from "${pack.name}" into your schedule.`,
@@ -1126,6 +1688,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
       });
       await saveFullState(nextState, undefined, { clearArchive: true });
+      bumpChangeCounter();
       notifyOtherTabs(`load-pack:${packId}`);
       callbacksRef.current.onSyncPeriodForSettings(
         getWeekStart(today, nextSettings.weekStartsOn),
@@ -1145,6 +1708,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       state.occurrences,
       ensurePersistentStorage,
       recordRebalanceDiff,
+      bumpChangeCounter,
       showToast,
     ],
   );
@@ -1204,8 +1768,11 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     lastRebalanceDiff,
     hasExistingUserActivity,
     setIsOnboardingOpen,
+    showToast,
+    markBackupCompleted,
     handleUndo,
     handleToggleComplete,
+    handleToggleChecklistItem,
     handleTogglePin,
     handleUpdateOccurrenceNote,
     handleBulkMarkDone,
@@ -1220,8 +1787,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     handleRebalanceFromToday,
     handleUpdateSettings,
     handleApplyStarterPack,
+    handleApplyRoutinePack,
+    handleApplyAdvisorPatch,
     handleExportJson,
     handleImportJson,
+    handleImportState,
+    handleLinkAutoBackupFile,
+    handleReconnectAutoBackupFile,
+    handleUnlinkAutoBackupFile,
     handleResetSeed,
     handleSkipOnboarding,
     handleCompleteOnboarding,

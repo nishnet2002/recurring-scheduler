@@ -9,10 +9,14 @@ import {
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   CadenceType,
+  ChecklistItem,
   ClassMetadata,
+  NthWeekdayRule,
+  RecurrenceMode,
   SkipPolicy,
   TaskDefinition,
 } from '../types/schedule';
+import { ChecklistEditor } from './ChecklistEditor';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
 import { EffortWeightPicker } from './EffortWeightPicker';
 import { MobilePageShell } from './MobilePageShell';
@@ -127,10 +131,16 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   const handleCadenceChange = (cadence: CadenceType) => {
     if (!draftTask) return;
     const nextInterval = defaultIntervalForCadence(cadence);
+    const supportsNth =
+      cadence === 'monthly' ||
+      cadence === 'quarterly' ||
+      cadence === 'semi_annual' ||
+      cadence === 'annual';
     setDraftTask({
       ...draftTask,
       cadenceType: cadence,
       intervalDays: nextInterval,
+      ...(supportsNth ? {} : { nthWeekdayRule: undefined }),
     });
     setDraftIntervalInput(String(nextInterval));
     setRebalanceOnSave(true);
@@ -144,7 +154,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
       draftTask.classCode.trim().toUpperCase()[0] || extractClassCode(normalizedId);
     const parsedInterval =
       draftTask.cadenceType === 'every_n_days'
-        ? Math.min(90, Math.max(1, Number(draftIntervalInput) || 1))
+        ? Math.min(365, Math.max(1, Number(draftIntervalInput) || 1))
         : defaultIntervalForCadence(draftTask.cadenceType);
     const normalizedTask: TaskDefinition = {
       ...draftTask,
@@ -347,6 +357,9 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                       >
                         <option value="every_4_weeks">Every 4 Weeks (28d)</option>
                         <option value="monthly">Calendar Monthly</option>
+                        <option value="quarterly">Quarterly (3 Mos)</option>
+                        <option value="semi_annual">Semi-Annual (6 Mos)</option>
+                        <option value="annual">Annual (Yearly)</option>
                         <option value="biweekly">Biweekly (14d)</option>
                         <option value="weekly">Weekly (7d)</option>
                         <option value="every_n_days">Every N Days</option>
@@ -362,20 +375,40 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                           type="number"
                           inputMode="numeric"
                           min={1}
-                          max={90}
+                          max={365}
                           value={draftIntervalInput}
                           onChange={(e) => {
                             setDraftIntervalInput(e.target.value);
                             setRebalanceOnSave(true);
                           }}
                           onBlur={() => {
-                            const parsed = Math.min(90, Math.max(1, Number(draftIntervalInput) || 1));
+                            const parsed = Math.min(365, Math.max(1, Number(draftIntervalInput) || 1));
                             setDraftIntervalInput(String(parsed));
                           }}
                           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
                         />
                       </div>
                     )}
+
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Schedule Mode
+                      </label>
+                      <select
+                        value={draftTask.recurrenceMode ?? 'fixed'}
+                        onChange={(e) => {
+                          setDraftTask({
+                            ...draftTask,
+                            recurrenceMode: e.target.value as RecurrenceMode,
+                          });
+                          setRebalanceOnSave(true);
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
+                      >
+                        <option value="fixed">Fixed schedule</option>
+                        <option value="floating">Floating (after completion)</option>
+                      </select>
+                    </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-slate-700">
@@ -401,6 +434,79 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                     </div>
                   </div>
 
+                  {(draftTask.cadenceType === 'monthly' ||
+                    draftTask.cadenceType === 'quarterly' ||
+                    draftTask.cadenceType === 'semi_annual' ||
+                    draftTask.cadenceType === 'annual') && (
+                    <div className="rounded-lg border border-slate-200 bg-white p-3">
+                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(draftTask.nthWeekdayRule)}
+                          onChange={(e) => {
+                            setDraftTask({
+                              ...draftTask,
+                              nthWeekdayRule: e.target.checked
+                                ? { nth: 1, weekday: 6 }
+                                : undefined,
+                            });
+                            setRebalanceOnSave(true);
+                          }}
+                          className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                        />
+                        Pin to Nth weekday of month (e.g., 1st Saturday)
+                      </label>
+                      {draftTask.nthWeekdayRule && (
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          <select
+                            aria-label="Which occurrence in month"
+                            value={draftTask.nthWeekdayRule.nth}
+                            onChange={(e) => {
+                              setDraftTask({
+                                ...draftTask,
+                                nthWeekdayRule: {
+                                  ...draftTask.nthWeekdayRule!,
+                                  nth: Number(e.target.value) as NthWeekdayRule['nth'],
+                                },
+                              });
+                              setRebalanceOnSave(true);
+                            }}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          >
+                            <option value={1}>1st</option>
+                            <option value={2}>2nd</option>
+                            <option value={3}>3rd</option>
+                            <option value={4}>4th</option>
+                            <option value={-1}>Last</option>
+                          </select>
+                          <select
+                            aria-label="Weekday of month"
+                            value={draftTask.nthWeekdayRule.weekday}
+                            onChange={(e) => {
+                              setDraftTask({
+                                ...draftTask,
+                                nthWeekdayRule: {
+                                  ...draftTask.nthWeekdayRule!,
+                                  weekday: Number(e.target.value),
+                                },
+                              });
+                              setRebalanceOnSave(true);
+                            }}
+                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                          >
+                            <option value={0}>Sunday</option>
+                            <option value={1}>Monday</option>
+                            <option value={2}>Tuesday</option>
+                            <option value={3}>Wednesday</option>
+                            <option value={4}>Thursday</option>
+                            <option value={5}>Friday</option>
+                            <option value={6}>Saturday</option>
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <EffortWeightPicker
                     value={draftTask.effortWeight}
                     onChange={(weight) => {
@@ -417,9 +523,19 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                     }}
                   />
 
+                  <ChecklistEditor
+                    items={draftTask.checklist ?? []}
+                    onChange={(next: ChecklistItem[]) =>
+                      setDraftTask({
+                        ...draftTask,
+                        checklist: next.length > 0 ? next : undefined,
+                      })
+                    }
+                  />
+
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">
-                      Notes / Checklist
+                      Notes
                     </label>
                     <textarea
                       rows={2}

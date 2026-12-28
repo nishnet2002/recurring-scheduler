@@ -1,4 +1,5 @@
-import type { TaskDefinition, TaskOccurrence } from '../types/schedule';
+import type { BlackoutWindow, TaskDefinition, TaskOccurrence } from '../types/schedule';
+import { isDateInBlackout } from './weekdayRules';
 
 export interface TaskAttention {
   taskId: string;
@@ -12,9 +13,15 @@ export interface TaskAttention {
 export function getOverdueOccurrences(
   occurrences: TaskOccurrence[],
   todayIso: string,
+  blackoutWindows?: BlackoutWindow[],
 ): TaskOccurrence[] {
   return occurrences
-    .filter((o) => o.status === 'pending' && o.scheduledDate < todayIso)
+    .filter(
+      (o) =>
+        o.status === 'pending' &&
+        o.scheduledDate < todayIso &&
+        !isDateInBlackout(o.scheduledDate, blackoutWindows),
+    )
     .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
 }
 
@@ -22,6 +29,7 @@ export function computeTaskAttentionMap(
   tasks: TaskDefinition[],
   occurrences: TaskOccurrence[],
   todayIso: string,
+  blackoutWindows?: BlackoutWindow[],
 ): Map<string, TaskAttention> {
   const byTask = new Map<string, TaskOccurrence[]>();
   for (const occ of occurrences) {
@@ -39,7 +47,13 @@ export function computeTaskAttentionMap(
     let overdueCount = 0;
     let lastCompletedDate: string | undefined;
     for (const o of list) {
-      if (o.status === 'pending' && o.scheduledDate < todayIso) overdueCount++;
+      if (
+        o.status === 'pending' &&
+        o.scheduledDate < todayIso &&
+        !isDateInBlackout(o.scheduledDate, blackoutWindows)
+      ) {
+        overdueCount++;
+      }
       if (o.status === 'completed') lastCompletedDate = o.scheduledDate;
     }
 
@@ -48,6 +62,7 @@ export function computeTaskAttentionMap(
     for (let i = list.length - 1; i >= 0; i--) {
       const o = list[i];
       if (o.status === 'completed') break;
+      if (isDateInBlackout(o.scheduledDate, blackoutWindows)) continue;
       if (o.status === 'pending' && o.scheduledDate === todayIso) continue;
       if (o.status === 'skipped') {
         consecutiveMisses++;

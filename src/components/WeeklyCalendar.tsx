@@ -22,6 +22,7 @@ import { isFourWeekOrMonthly, validateMove } from '../engine/scheduler';
 import { formatShortDate, formatWeekdayShort, getTodayISO, getWeekDates } from '../utils/dates';
 import { getLoadVisual } from '../utils/loadGradient';
 import type { TaskAttention } from '../utils/taskAttention';
+import { isDateInBlackout } from '../utils/weekdayRules';
 
 interface WeeklyCalendarProps {
   weekStart: string;
@@ -225,6 +226,15 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                   {loadVisual.label}
                 </span>
               </div>
+              {(() => {
+                const blackout = isDateInBlackout(dateIso, settings.blackoutWindows);
+                if (!blackout) return null;
+                return (
+                  <div className="mt-1.5 truncate rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
+                    Away · {blackout.label}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Day Task Cards */}
@@ -343,6 +353,25 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             {is4W && (
                               <span className="rounded bg-violet-100 px-1 py-0.5 text-[10px] font-semibold text-violet-800">
                                 4W
+                              </span>
+                            )}
+                            {task.recurrenceMode === 'floating' && (
+                              <span
+                                className="rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[10px] font-semibold text-sky-800"
+                                title="Floating recurrence — shifts from actual completion date"
+                              >
+                                Float
+                              </span>
+                            )}
+                            {task.checklist && task.checklist.length > 0 && (
+                              <span
+                                className="tabular-nums rounded bg-slate-100 px-1 py-0.5 text-[10px] font-medium text-slate-700"
+                                title="Checklist progress"
+                              >
+                                {(occ.completedChecklistIds ?? []).filter((id) =>
+                                  task.checklist!.some((s) => s.id === id),
+                                ).length}
+                                /{task.checklist.length}
                               </span>
                             )}
                             {occ.isPinned && (

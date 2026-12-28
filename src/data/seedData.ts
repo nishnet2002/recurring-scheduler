@@ -1,10 +1,13 @@
 import type {
   CadenceType,
   ClassMetadata,
+  NthWeekdayRule,
+  RecurrenceMode,
   ScheduleSettings,
   TaskDefinition,
 } from '../types/schedule';
 import { getTodayISO } from '../utils/dates';
+import { formatNthWeekdayRule } from '../utils/weekdayRules';
 
 const CLASS_PALETTE = [
   '#4F46E5', // Indigo 600 (6.3:1)
@@ -58,22 +61,51 @@ export function defaultIntervalForCadence(cadence: CadenceType): number {
       return 28;
     case 'monthly':
       return 30;
+    case 'quarterly':
+      return 90;
+    case 'semi_annual':
+      return 180;
+    case 'annual':
+      return 365;
   }
 }
 
-export function formatCadenceLabel(cadence: CadenceType, intervalDays: number): string {
+export function formatCadenceLabel(
+  cadence: CadenceType,
+  intervalDays: number,
+  nthWeekdayRule?: NthWeekdayRule,
+  recurrenceMode?: RecurrenceMode,
+): string {
+  let base: string;
   switch (cadence) {
     case 'every_n_days':
-      return intervalDays === 1 ? 'Daily' : `Every ${intervalDays} Days`;
+      base = intervalDays === 1 ? 'Daily' : `Every ${intervalDays} Days`;
+      break;
     case 'weekly':
-      return 'Weekly';
+      base = 'Weekly';
+      break;
     case 'biweekly':
-      return 'Biweekly (2 Wks)';
+      base = 'Biweekly (2 Wks)';
+      break;
     case 'every_4_weeks':
-      return 'Every 4 Weeks';
+      base = 'Every 4 Weeks';
+      break;
     case 'monthly':
-      return 'Monthly';
+      base = 'Monthly';
+      break;
+    case 'quarterly':
+      base = 'Quarterly (3 Mos)';
+      break;
+    case 'semi_annual':
+      base = 'Semi-Annual (6 Mos)';
+      break;
+    case 'annual':
+      base = 'Annual (Yearly)';
+      break;
   }
+  if (nthWeekdayRule) base = `${base} · ${formatNthWeekdayRule(nthWeekdayRule)}`;
+  if (recurrenceMode === 'floating') base = `${base} · Floating`;
+  return base;
 }
 
 export function createSeedClasses(): ClassMetadata[] {

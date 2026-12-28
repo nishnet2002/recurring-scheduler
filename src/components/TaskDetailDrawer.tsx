@@ -3,9 +3,12 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   CalendarClock,
+  CalendarPlus,
   CheckCircle2,
+  ExternalLink,
   FastForward,
   History,
+  ListChecks,
   Pencil,
   RotateCcw,
   StickyNote,
@@ -19,6 +22,11 @@ import type {
   TaskOccurrence,
 } from '../types/schedule';
 import { diffDays, formatFullDate, formatShortDate } from '../utils/dates';
+import {
+  buildGoogleCalendarUrl,
+  downloadIcsFile,
+  generateSingleEventIcs,
+} from '../utils/icsExport';
 import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
@@ -33,6 +41,7 @@ interface TaskDetailDrawerProps {
   attention?: TaskAttention;
   onClose: () => void;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
+  onToggleChecklistItem?: (occurrence: TaskOccurrence, itemId: string) => void;
   onOpenMoveModal: (occurrence: TaskOccurrence) => void;
   onUpdateOccurrenceNote?: (occurrence: TaskOccurrence, note: string) => void;
   onEditTask?: (taskId: string) => void;
@@ -47,6 +56,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   attention,
   onClose,
   onToggleComplete,
+  onToggleChecklistItem,
   onOpenMoveModal,
   onUpdateOccurrenceNote,
   onEditTask,
@@ -111,6 +121,11 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
           {classMeta?.name ?? `Category ${task.classCode}`}
         </span>
+        {task.recurrenceMode === 'floating' && (
+          <span className="rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+            Floating
+          </span>
+        )}
         {!task.isActive && (
           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
             Paused
@@ -127,8 +142,13 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         <h2 className="text-lg font-bold text-slate-900">{task.label}</h2>
       )}
       <p className="text-xs text-slate-600">
-        {formatCadenceLabel(task.cadenceType, task.intervalDays)} ·{' '}
-        {task.effortWeight} {task.effortWeight === 1 ? 'point' : 'points'}
+        {formatCadenceLabel(
+          task.cadenceType,
+          task.intervalDays,
+          task.nthWeekdayRule,
+          task.recurrenceMode,
+        )}{' '}
+        · {task.effortWeight} {task.effortWeight === 1 ? 'point' : 'points'}
         {task.allowedWeekdays &&
           task.allowedWeekdays.length > 0 &&
           task.allowedWeekdays.length < 7 && (
@@ -139,6 +159,43 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
           {task.notes}
         </p>
+      )}
+      {nextOcc && task.checklist && task.checklist.length > 0 && (
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+          <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold text-slate-700">
+            <span className="inline-flex items-center gap-1">
+              <ListChecks className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              Checklist for {formatShortDate(nextOcc.scheduledDate)}
+            </span>
+            <span className="tabular-nums text-slate-500">
+              {(nextOcc.completedChecklistIds ?? []).filter((id) =>
+                task.checklist!.some((c) => c.id === id),
+              ).length}
+              /{task.checklist.length} steps
+            </span>
+          </div>
+          <ul className="space-y-1">
+            {task.checklist.map((step) => {
+              const checked = (nextOcc.completedChecklistIds ?? []).includes(step.id);
+              return (
+                <li key={step.id}>
+                  <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-slate-800 hover:bg-white">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={!onToggleChecklistItem}
+                      onChange={() => onToggleChecklistItem?.(nextOcc, step.id)}
+                      className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600"
+                    />
+                    <span className={checked ? 'text-slate-500 line-through' : ''}>
+                      {step.text}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       )}
     </div>
   );
@@ -225,6 +282,28 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           >
             <ArrowRightLeft className="h-3.5 w-3.5" />
             Move
+          </button>
+          <a
+            href={buildGoogleCalendarUrl(nextOcc, task, classMeta)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <ExternalLink className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+            Google Cal
+          </a>
+          <button
+            type="button"
+            onClick={() =>
+              downloadIcsFile(
+                generateSingleEventIcs(nextOcc, task, classMeta),
+                `${task.id}-${nextOcc.scheduledDate}.ics`,
+              )
+            }
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <CalendarPlus className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+            .ics
           </button>
         </>
       )}

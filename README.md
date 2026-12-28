@@ -14,28 +14,31 @@ A **local-first, offline-ready web app** for automating, balancing, and tracking
 Most to-do apps let recurring tasks pile up on the same day or silently drift out of balance. **Recurring Schedule Automation** runs a constraint solver right in your browser to spread recurring work evenly across the year while respecting your rules:
 
 ### Smart Scheduling Engine
-- **Rolling 365-Day Horizon**: Schedules `weekly`, `biweekly`, `every_4_weeks`, `monthly`, and `every_n_days` tasks a full year ahead — and automatically extends the horizon as time passes without modifying past entries.
-- **Monthly & 4-Week Isolation**: Keeps heavy 4-week and monthly tasks from landing on the same day and enforces a minimum 28-day cooldown gap.
-- **Anti-Bunching & Workload Gradients**: Balances daily and weekly effort (`1–5` effort weights) so no single day gets overloaded, visualized with contrast-checked light & dark workload gradients.
-- **Allowed Weekday Rules**: Restrict any task to specific days (`M T W T F S S`) with quick presets like *Weekdays only*, *Weekends*, or custom combinations.
+- **Rolling 365-Day Horizon**: Schedules `weekly`, `biweekly`, `every_4_weeks`, `monthly`, `quarterly`, `semi_annual`, `annual`, and `every_n_days` tasks a full year ahead — and automatically extends the horizon as time passes without modifying past entries.
+- **Floating (Completion-Anchored) Recurrence**: Choose between **Fixed** calendar intervals or **Floating** mode, which shifts future occurrences relative to when you actually completed the task.
+- **Monthly, Quarterly, Annual & Nth-Weekday Rules**: Keeps heavy periodic tasks spaced apart, enforces cooldown gaps, and supports rules like *1st Saturday* or *Last Friday* of the month.
+- **Vacation & Blackout Windows**: Block off trips or busy stretches in **Settings** so tasks automatically redistribute around away dates without triggering false missed-streak warnings.
+- **Anti-Bunching, Weekday Rules & Checklists**: Balances daily and weekly effort (`1–5` effort weights), restricts tasks to allowed weekdays (`M T W T F S S`), and supports optional per-task mini checklists (1–8 steps).
 - **Explainable Dynamic Rebalancing**: Adding tasks, changing cadence, moving occurrences, or skipping items automatically rebalances future dates while preserving completed, skipped, and pinned history — with a **"See what changed"** diff preview and one-click **Undo**.
 
 ### Designed for Daily Use (Desktop & Mobile)
-- **Five Focused Views**: Switch with clicks or keyboard arrows (`←`/`→`/`Home`/`End`) between **Today** (daily focus + overdue catch-up + 3-day preview), **Week** (7-day drag-and-drop), **Month** (week-grouped totals), **Tasks** (history & next dates), and **Overview** (53×7 year activity heatmap).
+- **Five Focused Views**: Switch with clicks or keyboard arrows (`←`/`→`/`Home`/`End`) between **Today** (daily focus + inline checklists + overdue catch-up + 3-day preview), **Week** (7-day drag-and-drop), **Month** (week-grouped totals), **Tasks** (history & next dates), and **Overview** (53×7 year activity heatmap + **Smart Bottleneck Advisor** + 6-month consistency & day-of-week workload charts + **Shareable Routine Packs**).
 - **Human-First Naming & Explicit Categories**: Lead every card with a clear **Task Name**, pick any **Category** independently, and let short codes auto-generate (or customize them anytime).
 - **Visual Move Mini-Calendar & Quick Reschedule**: Reschedule with one-tap shortcuts (*Tomorrow*, *Next light day*, *+1 Week*) or a color-coded month mini-calendar highlighting **Optimal**, **Busy**, **Conflict**, and **Disallowed** dates.
-- **Occurrence Notes & Bulk Past-Due Catch-Up**: Log completion or skip notes (e.g., *"Changed filter MERV-13"*, *"Skipped — traveling"*), resolve overdue items individually or in bulk (**Mark selected done**, **Skip all & rebalance**), and spot `3+` missed-streak alerts.
-- **Curated Starter Packs & Clean-Slate Onboarding**: Start in seconds with **Home Maintenance**, **Personal Wellness & Admin**, **Vehicle & Yard Care**, **DevOps & Solo-Founder**, **Classic 15**, or **Blank Slate** — or **Merge** additional packs into an existing schedule without wiping your tasks.
+- **Occurrence Notes, Mini Checklists & Bulk Past-Due Catch-Up**: Check off steps inline in **Today** or the task drawer, log completion or skip notes, resolve overdue items individually or in bulk (**Mark selected done**, **Skip all & rebalance**), and spot `3+` missed-streak alerts (blackout-aware).
+- **Calendar Interoperability & Local Daily Digest**: Export upcoming tasks (30 / 90 / 365 days) as RFC 5545 `.ics` files, open single-event **Google Calendar** / `.ics` links from any task drawer, and opt into local daily digest browser notifications.
+- **Curated & Shareable Routine Packs**: Start in seconds with built-in packs, **Merge** packs without wiping existing tasks, or share sanitized routine links/JSON (`#/import-pack?pack=...`) that strip personal completion history and blackout dates.
 - **Dark Mode & Desktop Keyboard Shortcuts**: Choose **System**, **Light**, or **Dark** appearance in Settings, and fly through your schedule with `N` (Add), `T` (Today), `[`/`]` (Prev/Next), `/` (Search), `⌘Z`/`Ctrl+Z` (Undo), and `?` (Shortcuts help).
 
-### Local-First Privacy, Migrations & PWA Resilience
-- **100% Local Storage (IndexedDB / Dexie v3)**: Everything stays on your device with automatic `navigator.storage.persist()` protection, >1-year historical archiving, and live multi-tab sync (`BroadcastChannel`).
-- **Versioned JSON Backups & Schema Migrations**: Strictly validated JSON Export/Import includes archived history, stamps app & schema versions, automatically migrates older backups (`v1 → v2 → v3`), and guards against importing backups from newer app versions into stale tabs.
-- **Offline PWA & Live Build Info**: Cached for offline use via a Workbox service worker with a one-click update banner, a live build version badge (`v1.3.0 · <sha>`) across Footer / About Us / Settings, a manual **Check for updates** control, 20-step Undo, and a crash-safe **Emergency JSON Backup** boundary.
+### Local-First Privacy, Sync, Migrations & PWA Resilience
+- **100% Local Storage (IndexedDB / Dexie v4)**: Everything stays on your device with automatic `navigator.storage.persist()` protection, >1-year historical archiving, and live multi-tab sync (`BroadcastChannel`).
+- **Zero-Server Sync & Automated Backups**: Transfer between devices with compressed **QR & Sync Codes** (`RS4Q.`/`RS4F.`/`RS4E.`), link a local JSON file via the **File System Access API** for debounced auto-backups, create **AES-256-GCM passphrase-encrypted backups**, or optionally connect your own OAuth Client ID for encrypted **Google Drive AppData** sync with timestamp-based conflict merging.
+- **Versioned JSON Backups & Schema Migrations**: Strictly validated JSON Export/Import includes archived history, surfaces a backup-health badge after `20+` unsaved changes, stamps app & schema versions, automatically migrates older backups (`v1 → v2 → v3 → v4`), and guards against importing newer schemas into stale tabs.
+- **Offline PWA & Live Build Info**: Cached for offline use via a Workbox service worker with a one-click update banner, a live build version badge (`v1.4.0 · <sha>`) across Footer / About Us / Settings, a manual **Check for updates** control, 20-step Undo, and a crash-safe **Emergency JSON Backup** boundary.
 
 > [!NOTE]
 > **Where is my data stored?**
-> Your schedule is saved locally in your browser's **IndexedDB**. Clearing **browsing history** will *not* delete your tasks, though clearing **Site Data / Cookies & Site Data** for this origin will. Use **Settings → Export JSON Backup** anytime to keep a portable backup or move to another device.
+> Your schedule is saved locally in your browser's **IndexedDB**. Clearing **browsing history** will *not* delete your tasks, though clearing **Site Data / Cookies & Site Data** for this origin will. Use **Settings → Export JSON Backup**, **Sync Code / QR**, or **Auto-Backup File** anytime to keep a portable backup or move to another device.
 
 ---
 
@@ -44,8 +47,9 @@ Most to-do apps let recurring tasks pile up on the same day or silently drift ou
 ### Using the App
 1. Open the **[Live App](https://nishnet2002.github.io/recurring-scheduler/)** (works on desktop and mobile; installable as a PWA).
 2. Walk through the quick **4-step onboarding** and pick a curated **Starter Pack** (or **Blank Slate**).
-3. Use **Today** or **Week** view to check off, move, skip, or log notes on tasks — press `?` on desktop for keyboard shortcuts.
-4. Open **Settings & Backup** anytime to switch appearance (**System / Light / Dark**), merge additional starter packs, check for PWA updates, or export a JSON snapshot.
+3. Use **Today** or **Week** view to check off tasks and mini checklists, move, skip, or log notes — press `?` on desktop for keyboard shortcuts.
+4. Check **Overview** for the **Smart Bottleneck Advisor**, 6-month consistency & day-of-week workload charts, and **Shareable Routine Packs**.
+5. Open **Settings & Backup** anytime to switch appearance (**System / Light / Dark**), add **Vacation & Blackout Windows**, export `.ics` calendars, generate **QR / Sync Codes**, configure encrypted or Drive backups, or merge starter packs.
 
 ### Running Locally
 
@@ -83,34 +87,36 @@ npm run dev
 
 ## Architecture & Project Map
 
-Built with **React 19**, **TypeScript**, **Vite 6**, **Tailwind CSS v4**, **Dexie 4 (IndexedDB v3)**, and **vite-plugin-pwa (Workbox)**.
+Built with **React 19**, **TypeScript**, **Vite 6**, **Tailwind CSS v4**, **Dexie 4 (IndexedDB v4)**, **uqr**, and **vite-plugin-pwa (Workbox)**.
 
 Key architectural highlights:
-- **Granular IndexedDB v3 persistence & sequential migrations** (`src/db/database.ts`, `src/db/migrations.ts`) write only changed records, support date-range queries and historical archiving, and upgrade both IndexedDB and JSON backups cleanly (`v1 → v2 → v3`).
+- **Granular IndexedDB v4 persistence & sequential migrations** (`src/db/database.ts`, `src/db/migrations.ts`) write only changed records, support date-range queries, historical archiving, and backup change counters, and upgrade both IndexedDB and JSON backups cleanly (`v1 → v2 → v3 → v4`).
 - **Off-main-thread rebalancing** (`src/engine/schedulerWorker.ts` + `rebalanceAsync.ts`) automatically offloads solver runs to a Web Worker when active tasks exceed 30.
-- **Lazy-loaded code splitting** keeps the initial JS payload lean while deferring secondary modals, drawers, and the year heatmap.
+- **Zero-backend privacy-first sync & interoperability** (`src/utils/syncCode.ts`, `cryptoBackup.ts`, `stateMerge.ts`, `fileAutoBackup.ts`, `googleDriveSync.ts`, `icsExport.ts`, `sharePack.ts`) enable QR/text transfer, AES-256-GCM encryption, optional Drive AppData sync, RFC 5545 calendar export, and sanitized routine sharing.
+- **Lazy-loaded code splitting** keeps the initial JS payload lean while deferring secondary modals, drawers, QR transfer (`uqr`), insights charts, and the year heatmap.
 - **Unified native `<dialog>` overlays** (`src/components/NativeDialog.tsx`) power desktop modals and drawers with built-in focus trapping, Esc/backdrop dismissal, and `overscroll-behavior: contain`, while mobile uses full-page hash-routed views (`MobilePageShell`).
 - **Automated build metadata** (`vite.config.ts`, `src/constants/version.ts`) injects app version, commit SHA, build timestamp, and `<meta name="app-version">` at build time and pre-fills GitHub bug reports.
 
 ```text
 recurring-scheduler/
 ├── src/
-│   ├── engine/               # Constraint solver, rolling horizon extension, Web Worker offloading
+│   ├── engine/               # Constraint solver (floating, periodic, Nth-weekday, blackout), rolling horizon, Worker offloading
 │   │   ├── scheduler.ts
 │   │   ├── schedulerWorker.ts
 │   │   └── rebalanceAsync.ts
-│   ├── db/                   # Dexie v3 schema, sequential migrations, incremental writes, archiving, JSON backup
+│   ├── db/                   # Dexie v4 schema, sequential migrations, incremental writes, archiving, backup counter
 │   │   ├── database.ts
 │   │   └── migrations.ts
-│   ├── hooks/                # Schedule store, mobile/desktop navigation, keyboard shortcuts, responsive & midnight hooks
+│   ├── hooks/                # Schedule store, navigation, daily digest reminders, keyboard shortcuts, responsive & midnight hooks
 │   │   ├── useScheduleStore.ts
 │   │   ├── useAppNavigation.ts
+│   │   ├── useDailyDigestReminder.ts
 │   │   ├── useKeyboardShortcuts.ts
 │   │   ├── useIsMobile.ts
 │   │   └── useTodayIso.ts
-│   ├── components/           # Today/Week/Month/Tasks/Overview views, Move mini-calendar, rebalance diff, native dialogs, empty state
+│   ├── components/           # Today/Week/Month/Tasks/Overview views, Insights & Advisor, Sync/QR, Share Pack import, Checklists, native dialogs
 │   ├── data/                 # Seed tasks, WCAG-accessible palette, and 6 curated starter template packs
-│   ├── utils/                # UTC-safe dates, weekday rules, load gradients, theme sync, rebalance diffs, streaks, tab sync, PWA update check
+│   ├── utils/                # Dates, weekday/Nth-weekday/blackout rules, ICS export, reminders, crypto, merge, QR/sync codes, advisor, trends, share packs
 │   ├── constants/            # Build version metadata & pre-filled GitHub links
 │   └── types/                # Shared TypeScript schedule models
 ├── e2e/                      # Playwright desktop/mobile E2E & Light/Dark axe-core accessibility suite

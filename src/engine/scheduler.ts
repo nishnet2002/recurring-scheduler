@@ -17,6 +17,10 @@ import {
 } from '../utils/dates';
 import {
   formatAllowedWeekdaysSummary,
+  formatNthWeekdayRule,
+  getNthWeekdayOfMonth,
+  isDateInBlackout,
+  matchesNthWeekdayRule,
   normalizeAllowedWeekdays,
 } from '../utils/weekdayRules';
 
@@ -34,11 +38,55 @@ export interface RebalanceResult {
 }
 
 export function isFourWeekOrMonthly(task: TaskDefinition): boolean {
-  return task.cadenceType === 'every_4_weeks' || task.cadenceType === 'monthly';
+  return (
+    task.cadenceType === 'every_4_weeks' ||
+    task.cadenceType === 'monthly' ||
+    task.cadenceType === 'quarterly' ||
+    task.cadenceType === 'semi_annual' ||
+    task.cadenceType === 'annual'
+  );
+}
+
+function getPeriodicCycleLength(task: TaskDefinition): number {
+  switch (task.cadenceType) {
+    case 'every_4_weeks':
+      return 28;
+    case 'monthly':
+      return 30;
+    case 'quarterly':
+      return 90;
+    case 'semi_annual':
+      return 180;
+    case 'annual':
+      return 365;
+    default:
+      return 30;
+  }
+}
+
+function getPeriodicMonthStep(task: TaskDefinition): number | null {
+  switch (task.cadenceType) {
+    case 'monthly':
+      return 1;
+    case 'quarterly':
+      return 3;
+    case 'semi_annual':
+      return 6;
+    case 'annual':
+      return 12;
+    default:
+      return null;
+  }
 }
 
 function getCooldownDays(task: TaskDefinition): number {
   switch (task.cadenceType) {
+    case 'annual':
+      return 330;
+    case 'semi_annual':
+      return 150;
+    case 'quarterly':
+      return 75;
     case 'every_4_weeks':
       return 28;
     case 'monthly':
@@ -176,6 +224,19 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
   const horizonEndDay = settings.horizonDays - 1;
   const effectiveFromDay = cal.toDay(effectiveFrom);
 
+  const blackoutDays = new Set<number>();
+  if (settings.blackoutWindows && settings.blackoutWindows.length > 0) {
+    for (const w of settings.blackoutWindows) {
+      if (!w.startDate || !w.endDate || w.startDate > w.endDate) continue;
+      const startD = Math.max(0, cal.toDay(w.startDate));
+      const endD = Math.min(horizonEndDay, cal.toDay(w.endDate));
+      for (let d = startD; d <= endD; d++) {
+        blackoutDays.add(d);
+      }
+    }
+  }
+  const isBlackout = (day: number): boolean => blackoutDays.has(day);
+
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
   const taskFamMap = new Map(tasks.map((t) => [t.id, getPrefixFamily(t.id)]));
 
@@ -249,14 +310,22 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
 
   for (const occ of frozenOccurrences) {
     const day = cal.toDay(occ.scheduledDate);
-    addToBucket(day, occ, taskMap.get(occ.taskId));
+    const task = taskMap.get(occ.taskId);
+    addToBucket(day, occ, task);
     if (occ.status === 'skipped') {
       const list = skippedDaysByTask.get(occ.taskId) ?? [];
       list.push(day);
       skippedDaysByTask.set(occ.taskId, list);
     } else {
+      const anchorDay =
+        task?.recurrenceMode === 'floating' &&
+        occ.status === 'completed' &&
+        occ.completedAt &&
+        /^\d{4}-\d{2}-\d{2}/.test(occ.completedAt)
+          ? cal.toDay(occ.completedAt.slice(0, 10))
+          : day;
       const list = activeDaysByTask.get(occ.taskId) ?? [];
-      list.push(day);
+      list.push(anchorDay);
       activeDaysByTask.set(occ.taskId, list);
     }
   }
@@ -461,7 +530,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
       }
 
       if (step <= 3) {
-        if (!violatesCooldownDays(task, cur, activeAll)) {
+        if (!isBlackout(cur) && !violatesCooldownDays(task, cur, activeAll)) {
           commitOccurrence(task, cur, cur);
           cur += step;
         } else {
@@ -474,6 +543,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
         let bestScore = Infinity;
 
         for (let d = lo; d <= hi; d++) {
+          if (isBlackout(d)) continue;
           if (violatesCooldownDays(task, d, activeAll)) continue;
           const sc = scoreCandidateDay(d, cur, task);
           if (sc < bestScore) {
@@ -485,7 +555,18 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
           commitOccurrence(task, bestDay, cur);
           cur = bestDay + step;
         } else {
-          cur += step;
+          let fallback: number | null = null;
+          for (let d = cur + 2; d <= Math.min(horizonEndDay, cur + Math.max(7, step)); d++) {
+            if (isBlackout(d) || violatesCooldownDays(task, d, activeAll)) continue;
+            fallback = d;
+            break;
+          }
+          if (fallback !== null) {
+            commitOccurrence(task, fallback, cur);
+            cur = fallback + step;
+          } else {
+            cur += step;
+          }
         }
       }
     }
@@ -495,8 +576,53 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
     const windowStart = Math.max(effectiveFromDay, cal.toDay(task.startDate));
     if (windowStart > horizonEndDay) continue;
 
-    const cycleLen = task.cadenceType === 'every_4_weeks' ? 28 : 30;
+    const cycleLen = getPeriodicCycleLength(task);
+    const monthStep = getPeriodicMonthStep(task);
     const cooldown = getCooldownDays(task);
+
+    // Nth-weekday-of-month scheduling for monthly, quarterly, semi_annual, and annual tasks
+    if (task.nthWeekdayRule && monthStep !== null) {
+      const rule = task.nthWeekdayRule;
+      const startIso = cal.toIso(windowStart);
+      let [year, month] = startIso.split('-').map(Number);
+
+      for (let safety = 0; safety < 24; safety++) {
+        const targetIso = getNthWeekdayOfMonth(year, month, rule.nth, rule.weekday);
+        const targetDay = cal.toDay(targetIso);
+        if (targetDay > horizonEndDay) break;
+
+        if (targetDay >= windowStart) {
+          const currentActive = activeDaysByTask.get(task.id) ?? [];
+          const hasCovering = currentActive.some((d) => Math.abs(d - targetDay) < cooldown);
+          if (!hasCovering) {
+            if (!isBlackout(targetDay) && !violatesCooldownDays(task, targetDay, currentActive)) {
+              commitOccurrence(task, targetDay, targetDay);
+            } else {
+              const lo = Math.max(windowStart, targetDay - 7);
+              const hi = Math.min(horizonEndDay, targetDay + 14);
+              let bestDay: number | null = null;
+              let bestScore = Infinity;
+              for (let d = lo; d <= hi; d++) {
+                if (isBlackout(d) || violatesCooldownDays(task, d, currentActive)) continue;
+                const sc = scoreCandidateDay(d, targetDay, task);
+                if (sc < bestScore) {
+                  bestScore = sc;
+                  bestDay = d;
+                }
+              }
+              if (bestDay !== null) {
+                commitOccurrence(task, bestDay, targetDay);
+              }
+            }
+          }
+        }
+
+        const nextDate = new Date(Date.UTC(year, month - 1 + monthStep, 1));
+        year = nextDate.getUTCFullYear();
+        month = nextDate.getUTCMonth() + 1;
+      }
+      continue;
+    }
 
     const effectiveAnchorsBefore = getEffectiveAnchorDays(task).filter(
       (d) => d < windowStart,
@@ -556,6 +682,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
       const baseProbe = Math.max(ideal, actualSearchStart);
       const searchEndPrimary = Math.min(horizonEndDay, baseProbe + 10);
       const searchEndExpanded = Math.min(horizonEndDay, baseProbe + 22);
+      const searchEndBlackout = Math.min(horizonEndDay, baseProbe + 45);
       const startProbe = Math.max(actualSearchStart, ideal - 4);
 
       const pickBestInRange = (
@@ -567,6 +694,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
         let best: number | null = null;
         let bestScore = Infinity;
         for (let d = lo; d <= hi; d++) {
+          if (isBlackout(d)) continue;
           if (violatesCooldownDays(task, d, currentActive)) continue;
           const b = getBucket(d);
           if (requireNoFourWeekOverlap && b && b.fourWeekCount > 0) continue;
@@ -586,7 +714,8 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
         pickBestInRange(actualSearchStart, searchEndExpanded, true, true) ??
         pickBestInRange(startProbe, searchEndPrimary, false, true) ??
         pickBestInRange(actualSearchStart, searchEndExpanded, false, true) ??
-        pickBestInRange(actualSearchStart, searchEndExpanded, false, false);
+        pickBestInRange(actualSearchStart, searchEndExpanded, false, false) ??
+        pickBestInRange(actualSearchStart, searchEndBlackout, false, false);
 
       if (chosen !== null) {
         commitOccurrence(task, chosen, ideal);
@@ -635,7 +764,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
       let bestScore = Infinity;
 
       for (let d = lo; d <= hiPrimary; d++) {
-        if (violatesCooldownDays(task, d, currentActive)) continue;
+        if (isBlackout(d) || violatesCooldownDays(task, d, currentActive)) continue;
         const sc = scoreCandidateDay(d, cycleAnchor, task);
         if (sc < bestScore) {
           bestScore = sc;
@@ -645,7 +774,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
 
       if (bestDay === null) {
         for (let d = lo; d <= cycleEnd; d++) {
-          if (violatesCooldownDays(task, d, currentActive)) continue;
+          if (isBlackout(d) || violatesCooldownDays(task, d, currentActive)) continue;
           const sc = scoreCandidateDay(d, cycleAnchor, task);
           if (sc < bestScore) {
             bestScore = sc;
@@ -661,6 +790,60 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
     }
   }
 
+  // Floating weekly tasks anchor N+7 days after actual completion rather than rigid Mon-Sun buckets
+  const floatingWeeklyTasks = weeklyTasks.filter((t) => t.recurrenceMode === 'floating');
+  const fixedWeeklyTasks = weeklyTasks.filter((t) => t.recurrenceMode !== 'floating');
+
+  for (let idx = 0; idx < floatingWeeklyTasks.length; idx++) {
+    const task = floatingWeeklyTasks[idx];
+    const windowStart = Math.max(effectiveFromDay, cal.toDay(task.startDate));
+    if (windowStart > horizonEndDay) continue;
+
+    const anchorsBefore = getEffectiveAnchorDays(task).filter((d) => d < windowStart);
+    const lastBefore =
+      anchorsBefore.length > 0 ? anchorsBefore[anchorsBefore.length - 1] : null;
+    let ideal =
+      lastBefore !== null
+        ? Math.max(windowStart, lastBefore + 7)
+        : windowStart + (idx % 7);
+
+    if (task.id === forceRecoveryTaskId) ideal = windowStart;
+
+    let safety = 0;
+    while (ideal <= horizonEndDay && safety < 120) {
+      safety++;
+      const currentActive = activeDaysByTask.get(task.id) ?? [];
+      const existingNear = getEffectiveAnchorDays(task).find(
+        (d) => d >= windowStart && d >= ideal - 2 && d <= ideal + 4,
+      );
+      if (existingNear !== undefined) {
+        ideal = existingNear + 7;
+        continue;
+      }
+
+      const lo = Math.max(windowStart, ideal);
+      const hi = Math.min(horizonEndDay, ideal + 2);
+      let bestDay: number | null = null;
+      let bestScore = Infinity;
+
+      for (let d = lo; d <= hi; d++) {
+        if (isBlackout(d) || violatesCooldownDays(task, d, currentActive)) continue;
+        const sc = scoreCandidateDay(d, ideal, task);
+        if (sc < bestScore) {
+          bestScore = sc;
+          bestDay = d;
+        }
+      }
+
+      if (bestDay !== null) {
+        commitOccurrence(task, bestDay, ideal);
+        ideal = bestDay + 7;
+      } else {
+        ideal += 7;
+      }
+    }
+  }
+
   const firstWeekIdx = cal.weekIndex(effectiveFromDay);
   const lastWeekIdx = cal.weekIndex(horizonEndDay);
 
@@ -668,8 +851,8 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
     const [wStart, wEndRaw] = cal.weekBounds(wi);
     const weekEnd = Math.min(horizonEndDay, wEndRaw);
 
-    for (let tIdx = 0; tIdx < weeklyTasks.length; tIdx++) {
-      const task = weeklyTasks[tIdx];
+    for (let tIdx = 0; tIdx < fixedWeeklyTasks.length; tIdx++) {
+      const task = fixedWeeklyTasks[tIdx];
       const windowStart = Math.max(effectiveFromDay, cal.toDay(task.startDate));
       const dayLo = Math.max(wStart, windowStart);
       if (dayLo > weekEnd) continue;
@@ -687,7 +870,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
       let bestScore = Infinity;
 
       for (let d = dayLo; d <= weekEnd; d++) {
-        if (violatesCooldownDays(task, d, currentActive)) continue;
+        if (isBlackout(d) || violatesCooldownDays(task, d, currentActive)) continue;
         const sc = scoreCandidateDay(d, idealDay, task);
         if (sc < bestScore) {
           bestScore = sc;
@@ -697,6 +880,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
 
       if (bestDay === null) {
         for (let d = dayLo; d <= weekEnd; d++) {
+          if (isBlackout(d)) continue;
           if (currentActive.includes(d)) continue;
           const tooClose = currentActive.some((prev) => Math.abs(prev - d) < 2);
           if (tooClose) continue;
@@ -719,7 +903,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
     for (let i = 0; i < generatedEntries.length; i++) {
       const entry = generatedEntries[i];
       const task = taskMap.get(entry.occ.taskId);
-      if (!task || task.cadenceType === 'every_n_days') continue;
+      if (!task || task.cadenceType === 'every_n_days' || task.nthWeekdayRule) continue;
 
       const currentDay = entry.day;
       if (isFourWeekOrMonthly(task)) {
@@ -733,7 +917,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
 
       let candLo: number;
       let candHi: number;
-      if (task.cadenceType === 'weekly') {
+      if (task.cadenceType === 'weekly' && task.recurrenceMode !== 'floating') {
         const [ws, we] = cal.weekBounds(cal.weekIndex(currentDay));
         candLo = Math.max(windowStartDay, ws);
         candHi = Math.min(horizonEndDay, we);
@@ -749,7 +933,7 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
       let bestScore = currentScore;
 
       for (let d = candLo; d <= candHi; d++) {
-        if (d === currentDay) continue;
+        if (d === currentDay || isBlackout(d)) continue;
         if (violatesCooldownDays(task, d, allTaskDays, currentDay)) continue;
         const b = getBucket(d);
         if (isFourWeekOrMonthly(task) && b && b.fourWeekCount > 0) continue;
@@ -851,12 +1035,24 @@ export function validateMove(
   const reasons: string[] = [];
   let hardViolation = false;
 
+  const blackout = isDateInBlackout(targetDate, settings.blackoutWindows);
+  if (blackout) {
+    hardViolation = true;
+    reasons.push(
+      `Vacation / blackout: ${blackout.label} (${blackout.startDate} – ${blackout.endDate}).`,
+    );
+  }
+
   const allowed = normalizeAllowedWeekdays(task.allowedWeekdays);
   if (allowed && !allowed.includes(getDayOfWeekUTC(targetDate))) {
     hardViolation = true;
     reasons.push(
       `Day rule: ${task.id} is restricted to ${formatAllowedWeekdaysSummary(allowed)}.`,
     );
+  }
+
+  if (task.nthWeekdayRule && !matchesNthWeekdayRule(targetDate, task.nthWeekdayRule)) {
+    reasons.push(`Rule prefers ${formatNthWeekdayRule(task.nthWeekdayRule)}.`);
   }
 
   const sameTaskOther = allOccurrences.filter(
@@ -881,7 +1077,22 @@ export function validateMove(
   const cooldown = getCooldownDays(task);
   for (const other of sameTaskOther) {
     const gap = Math.abs(diffDays(other.scheduledDate, targetDate));
-    if (task.cadenceType === 'every_4_weeks' && gap < 28) {
+    if (task.cadenceType === 'annual' && gap < 330) {
+      hardViolation = true;
+      reasons.push(
+        `Annual cooldown breach: ${task.id} also occurs on ${other.scheduledDate} (${gap} days away; minimum 330 days).`,
+      );
+    } else if (task.cadenceType === 'semi_annual' && gap < 150) {
+      hardViolation = true;
+      reasons.push(
+        `Semi-annual cooldown breach: ${task.id} also occurs on ${other.scheduledDate} (${gap} days away; minimum 150 days).`,
+      );
+    } else if (task.cadenceType === 'quarterly' && gap < 75) {
+      hardViolation = true;
+      reasons.push(
+        `Quarterly cooldown breach: ${task.id} also occurs on ${other.scheduledDate} (${gap} days away; minimum 75 days).`,
+      );
+    } else if (task.cadenceType === 'every_4_weeks' && gap < 28) {
       hardViolation = true;
       reasons.push(
         `4-week cooldown breach: ${task.id} also occurs on ${other.scheduledDate} (${gap} days away; minimum 28 days).`,
@@ -1020,6 +1231,12 @@ export function computeScheduleMetrics(
         task.cadenceType === 'monthly' &&
         (getYearMonth(sorted[i - 1]) === getYearMonth(sorted[i]) || gap < 24)
       ) {
+        cooldownViolations++;
+      } else if (task.cadenceType === 'quarterly' && gap < 75) {
+        cooldownViolations++;
+      } else if (task.cadenceType === 'semi_annual' && gap < 150) {
+        cooldownViolations++;
+      } else if (task.cadenceType === 'annual' && gap < 330) {
         cooldownViolations++;
       }
     }

@@ -13,9 +13,14 @@ import {
 } from '../data/seedData';
 import { generateInitialSchedule } from '../engine/scheduler';
 import type {
+  BlackoutWindow,
   CadenceType,
+  ChecklistItem,
   ClassMetadata,
+  NthWeekdayRule,
   OccurrenceStatus,
+  RecurrenceMode,
+  ReminderSettings,
   ScheduleExportBundle,
   ScheduleSettings,
   SkipPolicy,
@@ -27,7 +32,9 @@ import { normalizeAllowedWeekdays } from '../utils/weekdayRules';
 import {
   migrateExportBundle,
   upgradeOccurrenceRecordV1ToV2,
+  upgradeSettingsV3ToV4,
   upgradeTaskRecordV2ToV3,
+  upgradeTaskRecordV3ToV4,
 } from './migrations';
 
 interface MetaRecord {
@@ -41,10 +48,15 @@ const VALID_CADENCES = new Set<CadenceType>([
   'biweekly',
   'every_4_weeks',
   'monthly',
+  'quarterly',
+  'semi_annual',
+  'annual',
 ]);
 const VALID_SKIP_POLICIES = new Set<SkipPolicy>(['skip_cycle', 'reschedule_soonest']);
 const VALID_STATUSES = new Set<OccurrenceStatus>(['pending', 'completed', 'skipped']);
+const VALID_NTH_VALUES = new Set([1, 2, 3, 4, -1]);
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 export function isValidISODate(value: unknown): value is string {
@@ -52,6 +64,17 @@ export function isValidISODate(value: unknown): value is string {
   const ms = parseISODateUTC(value);
   if (!Number.isFinite(ms)) return false;
   return formatUTCDateISO(ms) === value;
+}
+
+function stringArraysEqual(a?: string[], b?: string[]): boolean {
+  if (a === b) return true;
+  const aa = a ?? [];
+  const bb = b ?? [];
+  if (aa.length !== bb.length) return false;
+  for (let i = 0; i < aa.length; i++) {
+    if (aa[i] !== bb[i]) return false;
+  }
+  return true;
 }
 
 function occurrenceChanged(a: TaskOccurrence, b: TaskOccurrence): boolean {
@@ -63,7 +86,9 @@ function occurrenceChanged(a: TaskOccurrence, b: TaskOccurrence): boolean {
     a.isPinned !== b.isPinned ||
     a.completedAt !== b.completedAt ||
     a.skippedAt !== b.skippedAt ||
-    a.note !== b.note
+    a.note !== b.note ||
+    a.updatedAt !== b.updatedAt ||
+    !stringArraysEqual(a.completedChecklistIds, b.completedChecklistIds)
   );
 }
 
@@ -149,6 +174,45 @@ class RecurringSchedulerDB extends Dexie {
           });
         await tx.table('meta').put({ key: 'schemaVersion', value: 3 });
       });
+    this.version(4)
+      .stores({
+        classes: '&classCode',
+        tasks: '&id, classCode, cadenceType, isActive',
+        occurrences:
+          '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate], [status+scheduledDate]',
+        archivedOccurrences:
+          '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
+        meta: '&key',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('tasks')
+          .toCollection()
+          .modify((task: Record<string, unknown>) => {
+            const upgraded = upgradeTaskRecordV3ToV4(task);
+            task.recurrenceMode = upgraded.recurrenceMode;
+            if (upgraded.nthWeekdayRule !== undefined) {
+              task.nthWeekdayRule = upgraded.nthWeekdayRule;
+            }
+            if (upgraded.checklist !== undefined) {
+              task.checklist = upgraded.checklist;
+            }
+          });
+        const settingsRec = (await tx.table('meta').get('settings')) as
+          | { key: string; value?: unknown }
+          | undefined;
+        if (
+          settingsRec?.value &&
+          typeof settingsRec.value === 'object' &&
+          !Array.isArray(settingsRec.value)
+        ) {
+          const upgradedSettings = upgradeSettingsV3ToV4(
+            settingsRec.value as Record<string, unknown>,
+          );
+          await tx.table('meta').put({ key: 'settings', value: upgradedSettings });
+        }
+        await tx.table('meta').put({ key: 'schemaVersion', value: 4 });
+      });
   }
 }
 
@@ -222,6 +286,58 @@ export async function setLastBackupAt(
   targetDb: RecurringSchedulerDB = db,
 ): Promise<void> {
   await targetDb.meta.put({ key: 'lastBackupAt', value: isoTimestamp });
+}
+
+export async function getChangesSinceBackup(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<number> {
+  const record = await targetDb.meta.get('changesSinceBackup');
+  return typeof record?.value === 'number' && Number.isFinite(record.value)
+    ? Math.max(0, Math.floor(record.value))
+    : 0;
+}
+
+export async function incrementChangesSinceBackup(
+  delta = 1,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<number> {
+  let next = 0;
+  await targetDb.transaction('rw', targetDb.meta, async () => {
+    const cur = await targetDb.meta.get('changesSinceBackup');
+    const prev =
+      typeof cur?.value === 'number' && Number.isFinite(cur.value)
+        ? Math.max(0, Math.floor(cur.value))
+        : 0;
+    next = prev + Math.max(1, Math.floor(delta));
+    await targetDb.meta.put({ key: 'changesSinceBackup', value: next });
+  });
+  return next;
+}
+
+export async function resetChangesSinceBackup(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  await targetDb.meta.put({ key: 'changesSinceBackup', value: 0 });
+}
+
+export async function getAutoBackupFileHandle(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<FileSystemFileHandle | null> {
+  const record = await targetDb.meta.get('autoBackupFileHandle');
+  return record?.value ? (record.value as FileSystemFileHandle) : null;
+}
+
+export async function saveAutoBackupFileHandle(
+  handle: FileSystemFileHandle,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  await targetDb.meta.put({ key: 'autoBackupFileHandle', value: handle });
+}
+
+export async function clearAutoBackupFileHandle(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  await targetDb.meta.delete('autoBackupFileHandle');
 }
 
 /**
@@ -543,6 +659,47 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
   const rawDaily = Number(rawSettings.dailyCapacityPoints);
   const rawWeekly = Number(rawSettings.weeklyCapacityPoints);
 
+  let blackoutWindows: BlackoutWindow[] | undefined;
+  if (Array.isArray(rawSettings.blackoutWindows)) {
+    const cleaned = rawSettings.blackoutWindows
+      .filter((entry): entry is Record<string, unknown> =>
+        Boolean(entry && typeof entry === 'object' && !Array.isArray(entry)),
+      )
+      .map((entry, idx) => ({
+        id:
+          typeof entry.id === 'string' && entry.id.trim()
+            ? entry.id.trim()
+            : `blackout-${idx + 1}`,
+        startDate: typeof entry.startDate === 'string' ? entry.startDate.trim() : '',
+        endDate: typeof entry.endDate === 'string' ? entry.endDate.trim() : '',
+        label:
+          typeof entry.label === 'string' && entry.label.trim()
+            ? entry.label.trim()
+            : 'Away',
+      }))
+      .filter(
+        (w) =>
+          isValidISODate(w.startDate) &&
+          isValidISODate(w.endDate) &&
+          w.startDate <= w.endDate,
+      );
+    blackoutWindows = cleaned;
+  }
+
+  let reminders: ReminderSettings | undefined;
+  if (
+    rawSettings.reminders &&
+    typeof rawSettings.reminders === 'object' &&
+    !Array.isArray(rawSettings.reminders)
+  ) {
+    const rem = rawSettings.reminders as Record<string, unknown>;
+    const time =
+      typeof rem.time === 'string' && TIME_HHMM_RE.test(rem.time.trim())
+        ? rem.time.trim()
+        : '08:30';
+    reminders = { enabled: Boolean(rem.enabled), time };
+  }
+
   const settings: ScheduleSettings = {
     horizonStartDate: rawSettings.horizonStartDate,
     horizonDays: Number.isFinite(rawHorizonDays)
@@ -555,6 +712,8 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
     weeklyCapacityPoints: Number.isFinite(rawWeekly)
       ? Math.min(80, Math.max(3, Math.round(rawWeekly)))
       : 15,
+    ...(blackoutWindows !== undefined ? { blackoutWindows } : {}),
+    ...(reminders !== undefined ? { reminders } : {}),
   };
 
   const seenTaskIds = new Set<string>();
@@ -593,6 +752,46 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
         ? t.classCode.trim().toUpperCase()[0]
         : extractClassCode(id);
 
+    const recurrenceMode: RecurrenceMode =
+      t.recurrenceMode === 'floating' ? 'floating' : 'fixed';
+
+    let nthWeekdayRule: NthWeekdayRule | undefined;
+    if (
+      t.nthWeekdayRule &&
+      typeof t.nthWeekdayRule === 'object' &&
+      !Array.isArray(t.nthWeekdayRule)
+    ) {
+      const r = t.nthWeekdayRule as Record<string, unknown>;
+      const nth = Number(r.nth);
+      const weekday = Number(r.weekday);
+      if (
+        VALID_NTH_VALUES.has(nth) &&
+        Number.isInteger(weekday) &&
+        weekday >= 0 &&
+        weekday <= 6
+      ) {
+        nthWeekdayRule = { nth: nth as NthWeekdayRule['nth'], weekday };
+      }
+    }
+
+    let checklist: ChecklistItem[] | undefined;
+    if (Array.isArray(t.checklist)) {
+      const cleaned = t.checklist
+        .filter((item): item is Record<string, unknown> =>
+          Boolean(item && typeof item === 'object' && !Array.isArray(item)),
+        )
+        .map((item, i) => ({
+          id:
+            typeof item.id === 'string' && item.id.trim()
+              ? item.id.trim()
+              : `step-${i + 1}`,
+          text: typeof item.text === 'string' ? item.text.trim() : '',
+        }))
+        .filter((item) => item.text.length > 0)
+        .slice(0, 8);
+      if (cleaned.length > 0) checklist = cleaned;
+    }
+
     return {
       id,
       classCode: rawClassCode,
@@ -601,7 +800,7 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
       notes: typeof t.notes === 'string' ? t.notes : '',
       cadenceType,
       intervalDays: Number.isFinite(rawInterval)
-        ? Math.min(90, Math.max(1, Math.round(rawInterval)))
+        ? Math.min(365, Math.max(1, Math.round(rawInterval)))
         : 7,
       effortWeight: Number.isFinite(rawEffort)
         ? Math.min(5, Math.max(1, Math.round(rawEffort)))
@@ -610,12 +809,18 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
       allowedWeekdays: Array.isArray(t.allowedWeekdays)
         ? normalizeAllowedWeekdays(t.allowedWeekdays.map(Number))
         : undefined,
+      recurrenceMode,
+      ...(nthWeekdayRule ? { nthWeekdayRule } : {}),
+      ...(checklist ? { checklist } : {}),
       startDate,
       isActive: typeof t.isActive === 'boolean' ? t.isActive : true,
       createdAt:
         typeof t.createdAt === 'string' && t.createdAt
           ? t.createdAt
           : new Date().toISOString(),
+      ...(typeof t.updatedAt === 'string' && t.updatedAt
+        ? { updatedAt: t.updatedAt }
+        : {}),
     };
   });
 
@@ -657,6 +862,16 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
       ? o.originalDate
       : o.scheduledDate;
 
+    const completedChecklistIds = Array.isArray(o.completedChecklistIds)
+      ? Array.from(
+          new Set(
+            o.completedChecklistIds
+              .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+              .map((v) => v.trim()),
+          ),
+        )
+      : undefined;
+
     return {
       occurrenceId,
       taskId,
@@ -667,6 +882,12 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
       completedAt: typeof o.completedAt === 'string' ? o.completedAt : undefined,
       skippedAt: typeof o.skippedAt === 'string' ? o.skippedAt : undefined,
       note: typeof o.note === 'string' ? o.note : undefined,
+      ...(completedChecklistIds && completedChecklistIds.length > 0
+        ? { completedChecklistIds }
+        : {}),
+      ...(typeof o.updatedAt === 'string' && o.updatedAt
+        ? { updatedAt: o.updatedAt }
+        : {}),
     };
   });
 
