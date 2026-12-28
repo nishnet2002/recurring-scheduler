@@ -1,9 +1,19 @@
 import React from 'react';
-import { Compass, Download, Info, RefreshCw, Settings, Upload, X } from 'lucide-react';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
+import {
+  Compass,
+  Download,
+  Info,
+  RefreshCw,
+  Settings,
+  ShieldCheck,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type { ScheduleSettings } from '../types/schedule';
+import type { StorageDurabilityStatus } from '../utils/storagePersistence';
 import { MobilePageShell } from './MobilePageShell';
+import { NativeDialog } from './NativeDialog';
 
 interface SettingsBackupModalProps {
   isOpen: boolean;
@@ -15,7 +25,22 @@ interface SettingsBackupModalProps {
   onResetSeed: () => void;
   onOpenAbout?: () => void;
   onReplayTour?: () => void;
+  lastBackupAt?: string | null;
+  storageDurability?: StorageDurabilityStatus;
   asPage?: boolean;
+}
+
+function formatBackupTimestamp(iso: string | null | undefined): string {
+  if (!iso) return 'Never exported';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'Saved';
+  return d.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
 }
 
 export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
@@ -28,11 +53,13 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   onResetSeed,
   onOpenAbout,
   onReplayTour,
+  lastBackupAt,
+  storageDurability = 'unsupported',
   asPage,
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
-  useBodyScrollLock(isOpen && !isPageMode);
+  const titleId = React.useId();
 
   const [draft, setDraft] = React.useState<ScheduleSettings>(settings);
   const [dailyInput, setDailyInput] = React.useState(String(settings.dailyCapacityPoints));
@@ -57,6 +84,13 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
     });
     onClose();
   };
+
+  const durabilityLabel =
+    storageDurability === 'persistent'
+      ? 'Protected (Persistent)'
+      : storageDurability === 'best-effort'
+        ? 'Standard (Best-effort)'
+        : 'Browser-managed';
 
   const body = (
     <div className="space-y-5">
@@ -144,6 +178,27 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           (or closing Private/Incognito windows) erases it. Export a JSON backup at any
           time.
         </p>
+
+        <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs sm:grid-cols-2">
+          <div className="flex items-center gap-2">
+            <ShieldCheck
+              className={`h-4 w-4 shrink-0 ${
+                storageDurability === 'persistent' ? 'text-emerald-600' : 'text-slate-500'
+              }`}
+              aria-hidden="true"
+            />
+            <div>
+              <div className="text-[11px] font-medium text-slate-500">Storage durability</div>
+              <div className="font-semibold text-slate-800">{durabilityLabel}</div>
+            </div>
+          </div>
+          <div>
+            <div className="text-[11px] font-medium text-slate-500">Last JSON backup</div>
+            <div className="font-semibold text-slate-800">
+              {formatBackupTimestamp(lastBackupAt)}
+            </div>
+          </div>
+        </div>
 
         <div className="flex flex-wrap gap-2 pt-1">
           <button
@@ -267,34 +322,30 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-2 backdrop-blur-[1px] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Settings and Local Datastore Backup"
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy={titleId}
+      maxWidthClass="max-w-lg"
     >
-      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4">
-          <div className="flex items-center gap-2">
-            <Settings className="h-5 w-5 text-slate-700" />
-            <h2 className="text-base font-bold text-slate-900">
-              Settings & Browser Backup
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-            aria-label="Close settings"
-          >
-            <X className="h-5 w-5" />
-          </button>
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
+        <div className="flex items-center gap-2">
+          <Settings className="h-5 w-5 text-slate-700" aria-hidden="true" />
+          <h1 id={titleId} className="text-base font-bold text-slate-900">
+            Settings &amp; Browser Backup
+          </h1>
         </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
-          {body}
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          aria-label="Close settings"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
       </div>
-    </div>
+
+      <div className="p-4 sm:p-5">{body}</div>
+    </NativeDialog>
   );
 };

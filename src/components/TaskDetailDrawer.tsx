@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import { formatCadenceLabel, getDefaultClassColor } from '../data/seedData';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   ClassMetadata,
@@ -23,6 +22,7 @@ import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
 import { MobilePageShell } from './MobilePageShell';
+import { NativeDialog } from './NativeDialog';
 
 interface TaskDetailDrawerProps {
   task: TaskDefinition | null;
@@ -51,7 +51,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
-  useBodyScrollLock(Boolean(task) && !isPageMode);
+  const titleId = React.useId();
 
   const [historyTab, setHistoryTab] = React.useState<'completed' | 'skipped' | 'upcoming'>(
     'completed',
@@ -465,17 +465,20 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Task history for ${task.id}`}
+    <NativeDialog
+      isOpen
+      onClose={onClose}
+      ariaLabelledBy={titleId}
+      variant="drawer"
+      maxWidthClass="max-w-lg"
     >
-      <div className="flex h-dvh w-full max-w-lg flex-col bg-white shadow-2xl">
+      <div className="flex h-dvh flex-col bg-white">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
-            <h2 className="sr-only">{task.label}</h2>
+            <h1 id={titleId} className="sr-only">
+              Task history for {task.id}: {task.label}
+            </h1>
             {metaSection}
             <p className="mt-1.5 text-lg font-bold text-slate-900">{task.label}</p>
           </div>
@@ -485,22 +488,22 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             className="cursor-pointer rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             aria-label="Close task details"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Summary Cards */}
-        <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-3.5">
+        <div className="shrink-0 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5">
           {summaryCards}
         </div>
 
         {/* Quick Actions for Next / Overdue */}
-        <div className="border-b border-slate-200 px-5 py-2.5">
+        <div className="shrink-0 border-b border-slate-200 px-5 py-2.5">
           {quickActions}
         </div>
 
         {/* History Tabs */}
-        {tabsBar}
+        <div className="shrink-0">{tabsBar}</div>
 
         {/* Scrollable History Lists */}
         <div
@@ -510,6 +513,6 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           {listContent}
         </div>
       </div>
-    </div>
+    </NativeDialog>
   );
 };

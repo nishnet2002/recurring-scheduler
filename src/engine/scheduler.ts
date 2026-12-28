@@ -731,8 +731,8 @@ export function rebalanceSchedule(options: RebalanceOptions): RebalanceResult {
       const windowStartDay = Math.max(effectiveFromDay, cal.toDay(task.startDate));
       const allTaskDays = activeDaysByTask.get(task.id) ?? [];
 
-      let candLo = currentDay;
-      let candHi = currentDay;
+      let candLo: number;
+      let candHi: number;
       if (task.cadenceType === 'weekly') {
         const [ws, we] = cal.weekBounds(cal.weekIndex(currentDay));
         candLo = Math.max(windowStartDay, ws);
@@ -1032,5 +1032,85 @@ export function computeScheduleMetrics(
     peakDailyLoad,
     peakDailyTasks,
     totalActiveOccurrences,
+  };
+}
+
+export interface RollingHorizonResult {
+  extended: boolean;
+  settings: ScheduleSettings;
+  occurrences: TaskOccurrence[];
+  summary?: RebalanceSummary;
+}
+
+/**
+ * Automatically extends the planning horizon out to `todayIso + targetForwardDays`
+ * whenever fewer than `minRemainingDays` (default 300) remain, keeping all prior
+ * occurrences immutable by rebalancing strictly after the previous horizon end.
+ */
+export function extendRollingHorizonIfNeeded(
+  tasks: TaskDefinition[],
+  existingOccurrences: TaskOccurrence[],
+  settings: ScheduleSettings,
+  todayIso: string,
+  options?: {
+    minRemainingDays?: number;
+    targetForwardDays?: number;
+  },
+): RollingHorizonResult {
+  const minRemainingDays = options?.minRemainingDays ?? 300;
+  const targetForwardDays = options?.targetForwardDays ?? 365;
+
+  const baseMs = parseISODateUTC(settings.horizonStartDate);
+  const currentEndIso = formatUTCDateISO(
+    baseMs + Math.max(0, settings.horizonDays - 1) * 86_400_000,
+  );
+  const remainingDays = diffDays(todayIso, currentEndIso);
+
+  if (remainingDays >= minRemainingDays) {
+    return {
+      extended: false,
+      settings,
+      occurrences: existingOccurrences,
+    };
+  }
+
+  const targetEndIso = formatUTCDateISO(
+    parseISODateUTC(todayIso) + targetForwardDays * 86_400_000,
+  );
+  const nextHorizonDays = Math.max(
+    settings.horizonDays,
+    diffDays(settings.horizonStartDate, targetEndIso) + 1,
+  );
+
+  const nextSettings: ScheduleSettings = {
+    ...settings,
+    horizonDays: nextHorizonDays,
+  };
+
+  if (tasks.length === 0) {
+    return {
+      extended: true,
+      settings: nextSettings,
+      occurrences: existingOccurrences,
+    };
+  }
+
+  const nextDayAfterOldEnd = formatUTCDateISO(
+    parseISODateUTC(currentEndIso) + 86_400_000,
+  );
+  const effectiveFrom = maxISO(nextDayAfterOldEnd, todayIso);
+
+  const res = rebalanceSchedule({
+    tasks,
+    existingOccurrences,
+    settings: nextSettings,
+    effectiveFrom,
+  });
+
+  return {
+    extended: true,
+    settings: nextSettings,
+    occurrences: res.occurrences,
+    summary: res.summary,
   };
 }

@@ -682,4 +682,53 @@ describe('UI fixes regression checks', () => {
     expect(html).toContain('Next light day');
     expect(html).toContain('+1 Week');
   });
+
+  it('unifies desktop overlays onto native <dialog> and displays storage durability in Settings', () => {
+    const addHtml = renderToStaticMarkup(
+      <AddTaskModal
+        isOpen
+        onClose={vi.fn()}
+        existingTasks={tasks}
+        classes={classes}
+        horizonStartDate={START_DATE}
+        onAddTask={vi.fn()}
+        asPage={false}
+      />,
+    );
+    const settingsHtml = renderToStaticMarkup(
+      <SettingsBackupModal
+        isOpen
+        onClose={vi.fn()}
+        settings={settings}
+        onUpdateSettings={vi.fn()}
+        onExportJson={vi.fn()}
+        onImportJson={vi.fn()}
+        onResetSeed={vi.fn()}
+        storageDurability="persistent"
+        lastBackupAt="2026-12-28T12:00:00.000Z"
+        asPage={false}
+      />,
+    );
+    const drawerHtml = renderToStaticMarkup(
+      <TaskCatalogDrawer
+        isOpen
+        onClose={vi.fn()}
+        tasks={tasks}
+        classes={classes}
+        onSaveTask={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onSaveClasses={vi.fn()}
+        onOpenAddTask={vi.fn()}
+        asPage={false}
+      />,
+    );
+
+    for (const html of [addHtml, settingsHtml, drawerHtml]) {
+      expect(html).toContain('<dialog');
+      expect(html).toContain('closedby="any"');
+      expect(html).not.toContain('role="dialog"');
+    }
+    expect(settingsHtml).toContain('Protected (Persistent)');
+    expect(settingsHtml).toContain('Last JSON backup');
+  });
 });

@@ -7,14 +7,14 @@ import type {
 import { getTodayISO } from '../utils/dates';
 
 const CLASS_PALETTE = [
-  '#4F46E5', // Indigo
-  '#0D9488', // Teal
-  '#D97706', // Amber
-  '#DB2777', // Pink
-  '#2563EB', // Blue
-  '#7C3AED', // Violet
-  '#059669', // Emerald
-  '#DC2626', // Red
+  '#4F46E5', // Indigo 600 (6.3:1)
+  '#0F766E', // Teal 700 (5.4:1)
+  '#B45309', // Amber 700 (5.0:1)
+  '#BE185D', // Pink 700 (6.1:1)
+  '#1D4ED8', // Blue 700 (6.7:1)
+  '#6D28D9', // Violet 700 (7.6:1)
+  '#047857', // Emerald 700 (5.5:1)
+  '#B91C1C', // Red 700 (6.5:1)
 ];
 
 export function extractClassCode(taskCode: string): string {
@@ -24,7 +24,7 @@ export function extractClassCode(taskCode: string): string {
 
 export function getDefaultClassColor(classCode: string): string {
   if (classCode === '1') return '#4F46E5';
-  if (classCode === '2') return '#0D9488';
+  if (classCode === '2') return '#0F766E';
   const charCode = classCode.charCodeAt(0) || 0;
   return CLASS_PALETTE[charCode % CLASS_PALETTE.length];
 }
@@ -70,7 +70,7 @@ export function createSeedClasses(): ClassMetadata[] {
     {
       classCode: '2',
       name: 'Category 2 — Operational Cadence',
-      colorHex: '#0D9488',
+      colorHex: '#0F766E',
       description: 'Tasks prefixed with 2 (frequent 2-day, weekly, and C-series checks).',
     },
   ];

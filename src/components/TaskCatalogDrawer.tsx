@@ -6,7 +6,6 @@ import {
   formatCadenceLabel,
   getDefaultClassColor,
 } from '../data/seedData';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   CadenceType,
@@ -17,6 +16,7 @@ import type {
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
 import { EffortWeightPicker } from './EffortWeightPicker';
 import { MobilePageShell } from './MobilePageShell';
+import { NativeDialog } from './NativeDialog';
 import { WeekdayRulePicker } from './WeekdayRulePicker';
 
 interface TaskCatalogDrawerProps {
@@ -48,7 +48,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
-  useBodyScrollLock(isOpen && !isPageMode);
+  const titleId = React.useId();
 
   const initialTask =
     isOpen && initialEditTaskId
@@ -638,19 +638,20 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex justify-end bg-slate-900/40 backdrop-blur-[1px]"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Task Labels & Category Manager"
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy={titleId}
+      variant="drawer"
+      maxWidthClass="max-w-2xl"
     >
-      <div className="flex h-dvh w-full max-w-2xl flex-col bg-white shadow-2xl">
+      <div className="flex h-dvh flex-col bg-white">
         {/* Drawer Header */}
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              Task Labels & Categories
-            </h2>
+            <h1 id={titleId} className="text-lg font-bold text-slate-900">
+              Task Labels &amp; Categories
+            </h1>
             <p className="text-xs text-slate-600">
               First character of every Task Code defines its Category (e.g., 1A1 → Category 1,
               2A → Category 2).
@@ -662,17 +663,17 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
             className="cursor-pointer rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             aria-label="Close Task Manager"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
-        {tabsBar}
+        <div className="shrink-0">{tabsBar}</div>
 
         {/* Drawer Body */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
           {bodyContent}
         </div>
       </div>
-    </div>
+    </NativeDialog>
   );
 };

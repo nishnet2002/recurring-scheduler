@@ -8,7 +8,6 @@ import {
   X,
 } from 'lucide-react';
 import { validateMove } from '../engine/scheduler';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   ScheduleSettings,
@@ -18,6 +17,7 @@ import type {
 import { addDays, formatFullDate, formatShortDate, getTodayISO } from '../utils/dates';
 import { findQuickRescheduleOptions } from '../utils/quickReschedule';
 import { MobilePageShell } from './MobilePageShell';
+import { NativeDialog } from './NativeDialog';
 
 interface MoveOccurrenceModalProps {
   occurrence: TaskOccurrence | null;
@@ -48,7 +48,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
-  useBodyScrollLock(Boolean(occurrence) && !isPageMode);
+  const titleId = React.useId();
 
   const [targetDate, setTargetDate] = React.useState('');
   const [rebalanceFollowing, setRebalanceFollowing] = React.useState(false);
@@ -287,52 +287,50 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-2 backdrop-blur-[1px] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Move ${task.id}`}
+    <NativeDialog
+      isOpen
+      onClose={onClose}
+      ariaLabelledBy={titleId}
+      maxWidthClass="max-w-md"
     >
-      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4">
-          <div className="flex items-center gap-2">
-            <ArrowRightLeft className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Move {task.id} — {task.label}
-            </h2>
-          </div>
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
+        <div className="flex items-center gap-2">
+          <ArrowRightLeft className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+          <h1 id={titleId} className="text-base font-bold text-slate-900">
+            Move {task.id} — {task.label}
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          aria-label="Close move modal"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div className="space-y-4 p-4 sm:p-5">
+        {body}
+
+        <div className="flex justify-end gap-2 pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-            aria-label="Close move modal"
+            className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <X className="h-5 w-5" />
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!canSubmit}
+            onClick={confirmAndClose}
+            className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            Confirm Move
           </button>
         </div>
-
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
-          {body}
-
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={!canSubmit}
-              onClick={confirmAndClose}
-              className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              Confirm Move
-            </button>
-          </div>
-        </div>
       </div>
-    </div>
+    </NativeDialog>
   );
 };
