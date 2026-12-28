@@ -29,6 +29,7 @@ interface WeeklyCalendarProps {
   tasks: TaskDefinition[];
   classes: ClassMetadata[];
   settings: ScheduleSettings;
+  todayIso?: string;
   taskAttentionMap?: Map<string, TaskAttention>;
   scrollToTodaySignal?: number;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
@@ -46,6 +47,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   tasks,
   classes,
   settings,
+  todayIso,
   taskAttentionMap,
   scrollToTodaySignal = 0,
   onToggleComplete,
@@ -60,7 +62,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   const todayCardRef = React.useRef<HTMLDivElement | null>(null);
   const hasAutoScrolledRef = React.useRef(false);
 
-  const today = getTodayISO();
+  const today = todayIso ?? getTodayISO();
   const weekDates = React.useMemo(() => getWeekDates(weekStart), [weekStart]);
 
   React.useEffect(() => {

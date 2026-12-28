@@ -2,7 +2,7 @@ export type CalendarTab = 'week' | 'month' | 'tasks' | 'overview';
 
 export type AppRoute =
   | { kind: 'home' }
-  | { kind: 'catalog' }
+  | { kind: 'catalog'; editTaskId?: string }
   | { kind: 'add' }
   | { kind: 'settings' }
   | { kind: 'about' }
@@ -16,7 +16,9 @@ export function serializeRouteHash(route: AppRoute): string {
     case 'home':
       return '#/';
     case 'catalog':
-      return '#/catalog';
+      return route.editTaskId
+        ? `#/catalog?edit=${encodeURIComponent(route.editTaskId)}`
+        : '#/catalog';
     case 'add':
       return '#/add';
     case 'settings':
@@ -45,7 +47,11 @@ export function parseRouteHash(hash: string): AppRoute {
   if (parts.length === 0) return { kind: 'home' };
 
   const [head, rawId] = parts;
-  if (head === 'catalog') return { kind: 'catalog' };
+  if (head === 'catalog') {
+    const params = new URLSearchParams(queryPart || '');
+    const editTaskId = params.get('edit') || undefined;
+    return editTaskId ? { kind: 'catalog', editTaskId } : { kind: 'catalog' };
+  }
   if (head === 'add') return { kind: 'add' };
   if (head === 'settings') return { kind: 'settings' };
   if (head === 'about') return { kind: 'about' };

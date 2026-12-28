@@ -228,7 +228,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
       ariaLabelledBy={titleId}
       maxWidthClass="max-w-xl"
     >
-      <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4">
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
         <div className="flex items-center gap-2">
           <Info className="h-5 w-5 text-indigo-600" aria-hidden="true" />
           <h1 id={titleId} className="text-base font-bold text-slate-900">
@@ -245,7 +245,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
         </button>
       </div>
 
-      <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
+      <div className="p-4 sm:p-5">
         {content}
       </div>
     </NativeDialog>
