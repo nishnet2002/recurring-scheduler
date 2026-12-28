@@ -10,6 +10,7 @@ import {
   createSeedTasks,
   extractClassCode,
   getDefaultClassColor,
+  normalizeClassCode,
 } from '../data/seedData';
 import { generateInitialSchedule } from '../engine/scheduler';
 import type {
@@ -881,7 +882,7 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
 
     const rawClassCode =
       typeof t.classCode === 'string' && t.classCode.trim()
-        ? t.classCode.trim().toUpperCase()[0]
+        ? normalizeClassCode(t.classCode, extractClassCode(id))
         : extractClassCode(id);
 
     const recurrenceMode: RecurrenceMode =
@@ -1031,7 +1032,7 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
       const c = entry as Record<string, unknown>;
       const code =
         typeof c.classCode === 'string' && c.classCode.trim()
-          ? c.classCode.trim().toUpperCase()[0]
+          ? normalizeClassCode(c.classCode, '')
           : '';
       if (!code) continue;
       byCode.set(code, {

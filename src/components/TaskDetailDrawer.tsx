@@ -14,7 +14,11 @@ import {
   StickyNote,
   X,
 } from 'lucide-react';
-import { formatCadenceLabel, getDefaultClassColor } from '../data/seedData';
+import {
+  formatCadenceLabel,
+  formatCategoryShortName,
+  getDefaultClassColor,
+} from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   ClassMetadata,
@@ -30,6 +34,7 @@ import {
 import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
+import { CategoryBadge } from './CategoryBadge';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
 
@@ -111,18 +116,11 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
 
   const metaSection = (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span
-          className="rounded px-2 py-0.5 text-xs font-bold text-white"
-          style={{ backgroundColor: classColor }}
-        >
-          {task.id}
-        </span>
-        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-          {classMeta?.name ?? `Category ${task.classCode}`}
-        </span>
+      <h2 className="text-lg font-bold text-slate-900">{task.label}</h2>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <CategoryBadge classMeta={classMeta} classCode={task.classCode} full />
         {task.recurrenceMode === 'floating' && (
-          <span className="rounded-full bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+          <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
             Floating
           </span>
         )}
@@ -138,9 +136,6 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           </span>
         )}
       </div>
-      {isPageMode && (
-        <h2 className="text-lg font-bold text-slate-900">{task.label}</h2>
-      )}
       <p className="text-xs text-slate-600">
         {formatCadenceLabel(
           task.cadenceType,
@@ -589,7 +584,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     return (
       <MobilePageShell
         title="Task history"
-        subtitle={task.id}
+        subtitle={formatCategoryShortName(classMeta, task.classCode)}
         badge={
           <span
             className="h-2.5 w-2.5 shrink-0 rounded-full"
@@ -609,7 +604,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             </button>
           ) : undefined
         }
-        ariaLabel={`Task history for ${task.id}`}
+        ariaLabel={`Task history for ${task.label} (${task.id})`}
         onBack={onClose}
         noPadding
       >
@@ -641,10 +636,9 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
             <h1 id={titleId} className="sr-only">
-              Task history for {task.id}: {task.label}
+              Task history for {task.label} ({task.id})
             </h1>
             {metaSection}
-            <p className="mt-1.5 text-lg font-bold text-slate-900">{task.label}</p>
           </div>
           <button
             type="button"

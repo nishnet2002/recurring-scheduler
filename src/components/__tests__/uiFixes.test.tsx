@@ -1,6 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { createSeedClasses, createSeedSettings, createSeedTasks } from '../../data/seedData';
+import {
+  createSeedClasses,
+  createSeedSettings,
+  createSeedTasks,
+  formatCategoryShortName,
+  generateClassCodeFromName,
+  normalizeClassCode,
+  pickNextCategoryColor,
+} from '../../data/seedData';
 import type { TaskOccurrence } from '../../types/schedule';
 import {
   GITHUB_BUG_REPORT_URL,
@@ -10,6 +18,8 @@ import {
 } from '../../constants/links';
 import { AboutModal } from '../AboutModal';
 import { AddTaskModal } from '../AddTaskModal';
+import { CategoryBadge, TaskCodeTag } from '../CategoryBadge';
+import { CategoryQuickCreate } from '../CategoryQuickCreate';
 import { MonthCalendar } from '../MonthCalendar';
 import { MoveOccurrenceModal } from '../MoveOccurrenceModal';
 import { OnboardingModal } from '../OnboardingModal';
@@ -172,7 +182,7 @@ describe('UI fixes regression checks', () => {
     expect(addHtml).toContain('Short Code');
     expect(addHtml).toContain('Allowed days');
     expect(addHtml).toContain('Any day');
-    expect(drawerHtml).toContain('Task Labels &amp; Categories');
+    expect(drawerHtml).toContain('Tasks &amp; Categories');
     expect(drawerHtml).toContain('Categories (2)');
     expect(drawerHtml).toContain('h-dvh');
 
@@ -546,7 +556,8 @@ describe('UI fixes regression checks', () => {
       />,
     );
     expect(step1Html).toContain('How tasks, categories &amp; views work');
-    expect(step1Html).toContain('Category 1');
+    expect(step1Html).toContain('Organize routines with color-coded Categories');
+    expect(step1Html).toContain('Home Care');
 
     const step2NewUserHtml = renderToStaticMarkup(
       <OnboardingModal
@@ -733,5 +744,78 @@ describe('UI fixes regression checks', () => {
     }
     expect(settingsHtml).toContain('Protected (Persistent)');
     expect(settingsHtml).toContain('Last JSON backup');
+  });
+
+  it('supports collision-free multi-character category codes and preserves user category names', () => {
+    expect(normalizeClassCode('1')).toBe('1');
+    expect(normalizeClassCode('health-fitness')).toBe('HEALTH-FITNESS');
+    expect(normalizeClassCode('   ')).toBe('1');
+
+    const homeCode = generateClassCodeFromName('Home', []);
+    const healthCode = generateClassCodeFromName('Health', [homeCode]);
+    const healthDup = generateClassCodeFromName('Health', [homeCode, healthCode]);
+    expect(homeCode).toBe('HOME');
+    expect(healthCode).toBe('HEALTH');
+    expect(healthDup).toBe('HEALTH2');
+
+    // Legacy seed names strip subtitle after em-dash, while user names with dashes stay intact
+    expect(
+      formatCategoryShortName({ name: 'Category 1 — 4-Week Tasks' }, '1'),
+    ).toBe('Category 1');
+    expect(
+      formatCategoryShortName({ name: 'Home — Upstairs' }, 'HOME'),
+    ).toBe('Home — Upstairs');
+
+    const nextColor = pickNextCategoryColor(classes);
+    expect(classes.map((c) => c.colorHex.toUpperCase())).not.toContain(
+      nextColor.toUpperCase(),
+    );
+  });
+
+  it('renders CategoryBadge, TaskCodeTag, CategoryQuickCreate, and AddTaskModal inline category & <details> short code', () => {
+    const customCat = {
+      classCode: 'FINANCE',
+      name: 'Finance',
+      colorHex: '#B45309',
+      description: 'Bills and statements',
+    };
+    const badgeHtml = renderToStaticMarkup(
+      <CategoryBadge classMeta={customCat} classCode={customCat.classCode} />,
+    );
+    expect(badgeHtml).toContain('Finance');
+    expect(badgeHtml).toContain('#B45309');
+
+    const codeHtml = renderToStaticMarkup(
+      <TaskCodeTag code="FI1" labelPrefix="Code:" />,
+    );
+    expect(codeHtml).toContain('Code: FI1');
+
+    const quickCreateHtml = renderToStaticMarkup(
+      <CategoryQuickCreate
+        existingClasses={classes}
+        onCreate={vi.fn()}
+        showDescription
+      />,
+    );
+    expect(quickCreateHtml).toContain('Category Name');
+    expect(quickCreateHtml).toContain('role="radiogroup"');
+    expect(quickCreateHtml).not.toContain('<form');
+
+    const addModalHtml = renderToStaticMarkup(
+      <AddTaskModal
+        isOpen
+        onClose={vi.fn()}
+        existingTasks={tasks}
+        classes={[...classes, customCat]}
+        horizonStartDate={START_DATE}
+        onAddTask={vi.fn()}
+        onCreateCategory={vi.fn()}
+        asPage={false}
+      />,
+    );
+    expect(addModalHtml).toContain('New Category');
+    expect(addModalHtml).toContain('<details');
+    expect(addModalHtml).toContain('Short Code');
+    expect(addModalHtml).not.toContain('1st char = Category');
   });
 });

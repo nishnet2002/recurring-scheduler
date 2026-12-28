@@ -1,6 +1,10 @@
 import React from 'react';
 import type { OnboardingCompletionResult } from '../components/OnboardingModal';
-import { getDefaultClassColor } from '../data/seedData';
+import {
+  generateClassCodeFromName,
+  getDefaultClassColor,
+  pickNextCategoryColor,
+} from '../data/seedData';
 import {
   buildStarterPackContent,
   getStarterPack,
@@ -1190,6 +1194,8 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       if (!state.settings) return;
       ensurePersistentStorage();
       const prevOccs = state.occurrences;
+      const target = state.tasks.find((t) => t.id === taskId);
+      const taskName = target?.label ?? taskId;
       const nextTasks = state.tasks.filter((t) => t.id !== taskId);
       const effectiveFrom = maxISO(getTodayISO(), state.settings.horizonStartDate);
       const remainingOccs = prevOccs.filter(
@@ -1207,13 +1213,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         payload: {
           tasks: nextTasks,
           occurrences: res.occurrences,
-          undoLabel: `Delete ${taskId}`,
+          undoLabel: `Delete ${taskName}`,
         },
       });
       await deleteTaskAndDelta(taskId, prevOccs, res.occurrences);
       bumpChangeCounter();
       notifyOtherTabs(`delete-task:${taskId}`);
-      showToast(`Removed ${taskId} and rebalanced remaining tasks.`, 'info');
+      showToast(`Removed "${taskName}" and rebalanced remaining tasks.`, 'info');
     },
     [
       state.settings,
@@ -1233,7 +1239,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         type: 'APPLY_MUTATION',
         payload: {
           classes: updatedClasses,
-          undoLabel: 'Update class metadata',
+          undoLabel: 'Update categories',
         },
       });
       await saveClassesMetadata(updatedClasses);
@@ -1242,6 +1248,121 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       showToast('Category names & colors saved.', 'success');
     },
     [state.settings, ensurePersistentStorage, bumpChangeCounter, showToast],
+  );
+
+  const handleCreateCategory = React.useCallback(
+    async (input: {
+      name: string;
+      colorHex?: string;
+      description?: string;
+    }): Promise<ClassMetadata | null> => {
+      const cur = latestStateRef.current;
+      if (!cur.settings) return null;
+      const trimmedName = input.name.trim();
+      if (!trimmedName) return null;
+
+      ensurePersistentStorage();
+      const existingCodes = new Set<string>([
+        ...cur.classes.map((c) => c.classCode),
+        ...cur.tasks.map((t) => t.classCode),
+      ]);
+      const classCode = generateClassCodeFromName(trimmedName, existingCodes);
+      const colorHex =
+        input.colorHex && /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(input.colorHex.trim())
+          ? input.colorHex.trim()
+          : pickNextCategoryColor(cur.classes);
+
+      const created: ClassMetadata = {
+        classCode,
+        name: trimmedName,
+        colorHex,
+        description: (input.description ?? '').trim(),
+      };
+      const nextClasses = [...cur.classes, created];
+
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: {
+          classes: nextClasses,
+          undoLabel: `Add category ${created.name}`,
+        },
+      });
+      await saveClassesMetadata(nextClasses);
+      bumpChangeCounter();
+      notifyOtherTabs(`create-class:${created.classCode}`);
+      showToast(`Added category "${created.name}".`, 'success');
+      return created;
+    },
+    [ensurePersistentStorage, bumpChangeCounter, showToast],
+  );
+
+  const handleDeleteCategory = React.useCallback(
+    async (classCode: string, reassignToClassCode?: string) => {
+      const cur = latestStateRef.current;
+      if (!cur.settings) return;
+      const target = cur.classes.find((c) => c.classCode === classCode);
+      const affectedTasks = cur.tasks.filter((t) => t.classCode === classCode);
+      const remainingClasses = cur.classes.filter((c) => c.classCode !== classCode);
+
+      if (affectedTasks.length > 0) {
+        const fallbackCode =
+          reassignToClassCode &&
+          reassignToClassCode !== classCode &&
+          remainingClasses.some((c) => c.classCode === reassignToClassCode)
+            ? reassignToClassCode
+            : remainingClasses[0]?.classCode;
+        if (!fallbackCode) {
+          showToast('Create another category before removing the last one.', 'warning');
+          return;
+        }
+        ensurePersistentStorage();
+        const nowIso = new Date().toISOString();
+        const nextTasks = cur.tasks.map((t) =>
+          t.classCode === classCode
+            ? { ...t, classCode: fallbackCode, updatedAt: nowIso }
+            : t,
+        );
+        dispatch({
+          type: 'APPLY_MUTATION',
+          payload: {
+            classes: remainingClasses,
+            tasks: nextTasks,
+            undoLabel: `Delete category ${target?.name ?? classCode}`,
+          },
+        });
+        await saveFullState({
+          classes: remainingClasses,
+          tasks: nextTasks,
+          occurrences: cur.occurrences,
+          settings: cur.settings,
+        });
+        bumpChangeCounter();
+        notifyOtherTabs(`delete-class:${classCode}`);
+        const targetDest = remainingClasses.find((c) => c.classCode === fallbackCode);
+        showToast(
+          `Removed "${target?.name ?? classCode}" and moved ${affectedTasks.length} ${
+            affectedTasks.length === 1 ? 'task' : 'tasks'
+          } to ${targetDest?.name ?? fallbackCode}.`,
+          'info',
+        );
+        return;
+      }
+
+      if (remainingClasses.length === cur.classes.length) return;
+      ensurePersistentStorage();
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: {
+          classes: remainingClasses,
+          undoLabel: `Delete category ${target?.name ?? classCode}`,
+        },
+      });
+      await saveClassesMetadata(remainingClasses);
+      bumpChangeCounter();
+      notifyOtherTabs(`delete-class:${classCode}`);
+      showToast(`Removed category "${target?.name ?? classCode}".`, 'info');
+    },
+    [ensurePersistentStorage, bumpChangeCounter, showToast],
   );
 
   const handleRebalanceFromToday = React.useCallback(async () => {
@@ -1866,6 +1987,8 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     handleSaveTask,
     handleDeleteTask,
     handleSaveClasses,
+    handleCreateCategory,
+    handleDeleteCategory,
     handleRebalanceFromToday,
     handleUpdateSettings,
     handleApplyStarterPack,

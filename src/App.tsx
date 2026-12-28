@@ -44,7 +44,11 @@ import {
   DISPLAY_VERSION,
   formatBuildDate,
 } from './constants/version';
-import { extractClassCode, getDefaultClassColor } from './data/seedData';
+import {
+  extractClassCode,
+  formatCategoryShortName,
+  getDefaultClassColor,
+} from './data/seedData';
 import { computeScheduleMetrics } from './engine/scheduler';
 import { useAppNavigation } from './hooks/useAppNavigation';
 import { useDailyDigestReminder } from './hooks/useDailyDigestReminder';
@@ -212,16 +216,25 @@ export function App() {
 
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
-  const distinctClasses = React.useMemo(
-    () =>
-      Array.from(
-        new Set([
-          ...classes.map((c) => c.classCode),
-          ...tasks.map((t) => t.classCode || extractClassCode(t.id)),
-        ]),
-      ).sort(),
-    [classes, tasks],
-  );
+  const distinctClasses = React.useMemo(() => {
+    const metaByCode = new Map(classes.map((c) => [c.classCode, c]));
+    return Array.from(
+      new Set([
+        ...classes.map((c) => c.classCode),
+        ...tasks.map((t) => t.classCode || extractClassCode(t.id)),
+      ]),
+    ).sort((a, b) =>
+      formatCategoryShortName(metaByCode.get(a), a).localeCompare(
+        formatCategoryShortName(metaByCode.get(b), b),
+      ),
+    );
+  }, [classes, tasks]);
+
+  React.useEffect(() => {
+    if (classFilter !== 'ALL' && !distinctClasses.includes(classFilter)) {
+      setClassFilter('ALL');
+    }
+  }, [classFilter, distinctClasses]);
 
   const filteredOccurrences = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -741,13 +754,13 @@ export function App() {
               <button
                 type="button"
                 onClick={() => nav.openCatalog()}
-                aria-label={`Task categories (${tasks.length})`}
-                title="Task categories"
+                aria-label={`Tasks & Categories (${tasks.length})`}
+                title="Tasks & Categories"
                 className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0 sm:gap-1.5 sm:px-3 sm:py-2"
               >
                 <Tag className="h-4 w-4 text-slate-600" />
                 <span className="sr-only sm:not-sr-only">
-                  Task categories ({tasks.length})
+                  Tasks &amp; Categories ({tasks.length})
                 </span>
               </button>
 
@@ -1021,12 +1034,7 @@ export function App() {
                         className="h-2 w-2 rounded-full"
                         style={{ backgroundColor: color }}
                       />
-                      {cls
-                        ? cls.name
-                            .split('—')[0]
-                            .replace(/^Class\s+/i, 'Category ')
-                            .trim()
-                        : `Category ${code}`}
+                      {formatCategoryShortName(cls, code)}
                     </button>
                   );
                 })}
@@ -1448,6 +1456,8 @@ export function App() {
             onSaveTask={store.handleSaveTask}
             onDeleteTask={store.handleDeleteTask}
             onSaveClasses={store.handleSaveClasses}
+            onCreateCategory={store.handleCreateCategory}
+            onDeleteCategory={store.handleDeleteCategory}
             onOpenAddTask={nav.openAddTask}
             onViewTaskHistory={nav.openTaskDetail}
             initialEditTaskId={nav.activeCatalogEditTaskId}
@@ -1482,6 +1492,7 @@ export function App() {
         classes={classes}
         horizonStartDate={settings.horizonStartDate}
         onAddTask={store.handleAddTask}
+        onCreateCategory={store.handleCreateCategory}
         asPage={nav.isMobile}
       />
 

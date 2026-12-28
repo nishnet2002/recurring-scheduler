@@ -1,10 +1,11 @@
 import React from 'react';
-import { CalendarPlus, Sparkles, X } from 'lucide-react';
+import { CalendarPlus, Plus, Sparkles, X } from 'lucide-react';
 import {
   defaultIntervalForCadence,
-  extractClassCode,
+  formatCategoryDisplayName,
   generateNextTaskCode,
   getDefaultClassColor,
+  normalizeClassCode,
 } from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
@@ -17,6 +18,7 @@ import type {
   TaskDefinition,
 } from '../types/schedule';
 import { getTodayISO } from '../utils/dates';
+import { CategoryQuickCreate } from './CategoryQuickCreate';
 import { ChecklistEditor } from './ChecklistEditor';
 import { EffortWeightPicker } from './EffortWeightPicker';
 import { MobilePageShell } from './MobilePageShell';
@@ -30,6 +32,11 @@ interface AddTaskModalProps {
   classes: ClassMetadata[];
   horizonStartDate: string;
   onAddTask: (task: TaskDefinition) => void;
+  onCreateCategory?: (input: {
+    name: string;
+    colorHex?: string;
+    description?: string;
+  }) => Promise<ClassMetadata | null>;
   asPage?: boolean;
 }
 
@@ -40,15 +47,20 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   classes,
   horizonStartDate,
   onAddTask,
+  onCreateCategory,
   asPage,
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
+  const taskNameId = React.useId();
+  const categorySelectId = React.useId();
+  const shortCodeId = React.useId();
 
   const defaultClass = classes[0]?.classCode ?? '1';
   const [label, setLabel] = React.useState('');
   const [selectedClassCode, setSelectedClassCode] = React.useState(defaultClass);
+  const [showNewCategory, setShowNewCategory] = React.useState(false);
   const [code, setCode] = React.useState('');
   const [notes, setNotes] = React.useState('');
   const [cadenceType, setCadenceType] = React.useState<CadenceType>('biweekly');
@@ -66,10 +78,12 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const [startDate, setStartDate] = React.useState(getTodayISO());
   const [error, setError] = React.useState('');
 
+  const wasOpenRef = React.useRef(false);
   React.useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
       setLabel('');
       setSelectedClassCode(classes[0]?.classCode ?? '1');
+      setShowNewCategory(false);
       setCode('');
       setNotes('');
       setCadenceType('biweekly');
@@ -85,16 +99,17 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       setStartDate(getTodayISO() >= horizonStartDate ? getTodayISO() : horizonStartDate);
       setError('');
     }
+    wasOpenRef.current = isOpen;
   }, [isOpen, horizonStartDate, classes]);
 
   if (!isOpen) return null;
 
   const trimmedLabel = label.trim();
-  const autoCode = generateNextTaskCode(existingTasks, selectedClassCode);
+  const chosenClassCode = normalizeClassCode(selectedClassCode || '1', '1');
+  const autoCode = generateNextTaskCode(existingTasks, chosenClassCode);
   const normalizedCode = (code.trim() || autoCode).toUpperCase();
-  const derivedClass = extractClassCode(selectedClassCode || normalizedCode || '1');
-  const existingClass = classes.find((c) => c.classCode === derivedClass);
-  const classColor = existingClass?.colorHex ?? getDefaultClassColor(derivedClass);
+  const existingClass = classes.find((c) => c.classCode === chosenClassCode);
+  const classColor = existingClass?.colorHex ?? getDefaultClassColor(chosenClassCode);
   const formId = 'add-task-form';
 
   const supportsNthWeekday =
@@ -115,7 +130,11 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
         })),
       ].map((c) => [c.classCode, c]),
     ).values(),
-  ).sort((a, b) => a.classCode.localeCompare(b.classCode));
+  ).sort((a, b) =>
+    formatCategoryDisplayName(a, a.classCode).localeCompare(
+      formatCategoryDisplayName(b, b.classCode),
+    ),
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,7 +154,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       .slice(0, 8);
     onAddTask({
       id: normalizedCode,
-      classCode: derivedClass,
+      classCode: chosenClassCode,
       label: trimmedLabel || `Task ${normalizedCode}`,
       notes: notes.trim(),
       cadenceType,
@@ -161,16 +180,20 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const formFields = (
     <div className="space-y-4">
       {error && (
-        <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800"
+        >
           {error}
         </div>
       )}
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700">
+        <label htmlFor={taskNameId} className="block text-xs font-semibold text-slate-700">
           Task Name
         </label>
         <input
+          id={taskNameId}
           type="text"
           data-autofocus="true"
           value={label}
@@ -184,48 +207,94 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className="block text-xs font-semibold text-slate-700">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor={categorySelectId}
+            className="block text-xs font-semibold text-slate-700"
+          >
             Category
           </label>
-          <div className="mt-1 flex items-center gap-2">
-            <select
-              aria-label="Task category"
-              value={selectedClassCode}
-              onChange={(e) => setSelectedClassCode(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:text-sm"
+          {onCreateCategory && !showNewCategory && (
+            <button
+              type="button"
+              onClick={() => setShowNewCategory(true)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
             >
-              {categoryChoices.map((c) => (
-                <option key={c.classCode} value={c.classCode}>
-                  {c.name.replace(/^Class\s+/i, 'Category ')}
-                </option>
-              ))}
-            </select>
-            <span
-              className="h-6 w-6 shrink-0 rounded-md"
-              style={{ backgroundColor: classColor }}
-              aria-hidden="true"
-            />
-          </div>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              New Category
+            </button>
+          )}
         </div>
 
-        <div>
-          <label className="block text-xs font-semibold text-slate-700">
+        <div className="flex items-center gap-2">
+          <span
+            className="h-6 w-6 shrink-0 rounded-full border border-slate-200"
+            style={{ backgroundColor: classColor }}
+            aria-hidden="true"
+          />
+          <select
+            id={categorySelectId}
+            aria-label="Task category"
+            value={chosenClassCode}
+            onChange={(e) => setSelectedClassCode(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:text-sm"
+          >
+            {categoryChoices.map((c) => (
+              <option key={c.classCode} value={c.classCode}>
+                {formatCategoryDisplayName(c, c.classCode)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {onCreateCategory && showNewCategory && (
+          <CategoryQuickCreate
+            existingClasses={categoryChoices}
+            heading="Create & select a category"
+            submitLabel="Create"
+            onCancel={() => setShowNewCategory(false)}
+            onCreate={async (input) => {
+              const created = await onCreateCategory(input);
+              if (created) {
+                setSelectedClassCode(created.classCode);
+                setShowNewCategory(false);
+              }
+              return created;
+            }}
+          />
+        )}
+      </div>
+
+      <details className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+        <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-slate-900">
+          Advanced: Custom Short Code{' '}
+          <span className="font-mono font-normal text-slate-500">(auto: {autoCode})</span>
+        </summary>
+        <div className="mt-2.5 space-y-1">
+          <label htmlFor={shortCodeId} className="block text-xs font-semibold text-slate-700">
             Short Code <span className="font-normal text-slate-500">(optional)</span>
           </label>
           <input
+            id={shortCodeId}
             type="text"
             value={code}
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
             onChange={(e) => {
               setCode(e.target.value.toUpperCase());
               setError('');
             }}
             placeholder={`Auto: ${autoCode}`}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-base font-semibold uppercase focus:border-indigo-500 focus:outline-none sm:text-sm"
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-base font-semibold uppercase focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
           />
+          <p className="text-[11px] text-slate-500">
+            Optional compact ID for search or calendar exports. Leave blank to auto-assign{' '}
+            <span className="font-mono">{autoCode}</span>.
+          </p>
         </div>
-      </div>
+      </details>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>

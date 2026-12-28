@@ -48,8 +48,7 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
   const body = (
     <div className="space-y-4">
       <p className="text-sm text-slate-700">
-        Mark <strong>{task.label}</strong>{' '}
-        <span className="font-mono text-xs text-slate-500">({task.id})</span> on{' '}
+        Mark <strong>{task.label}</strong> on{' '}
         <strong>{formatFullDate(occurrence.scheduledDate)}</strong> as skipped and
         adjust upcoming tasks to keep the schedule balanced.
       </p>
@@ -112,9 +111,9 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
   if (isPageMode) {
     return (
       <MobilePageShell
-        title={`Skip ${task.id}`}
+        title={`Skip ${task.label}`}
         subtitle={formatFullDate(occurrence.scheduledDate)}
-        ariaLabel={`Skip ${task.id}`}
+        ariaLabel={`Skip ${task.label}`}
         onBack={onClose}
         footer={
           <div className="flex gap-2">
@@ -150,10 +149,10 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
       maxWidthClass="max-w-md"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
-        <div className="flex items-center gap-2">
-          <FastForward className="h-5 w-5 text-amber-600" aria-hidden="true" />
-          <h1 id={titleId} className="text-base font-bold text-slate-900">
-            Skip {task.id} and adjust the schedule
+        <div className="flex min-w-0 items-center gap-2">
+          <FastForward className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+          <h1 id={titleId} className="truncate text-base font-bold text-slate-900">
+            Skip {task.label}
           </h1>
         </div>
         <button
