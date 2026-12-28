@@ -8,6 +8,7 @@ import {
   LockOpen,
   RotateCcw,
   ShieldAlert,
+  StickyNote,
 } from 'lucide-react';
 import type {
   ClassMetadata,
@@ -296,31 +297,49 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                     >
                       <div className="flex items-start justify-between gap-1.5">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1">
-                            {onSelectTask ? (
-                              <button
-                                type="button"
-                                onClick={() => onSelectTask(task.id)}
-                                className="inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-[11px] font-bold tracking-tight text-white hover:opacity-90 focus-visible:outline-2 focus-visible:outline-indigo-600"
-                                style={{ backgroundColor: classColor }}
-                                title={`View history for ${task.id}`}
-                                aria-label={`View history for ${task.id}`}
-                              >
-                                {task.id}
-                              </button>
-                            ) : (
-                              <span
-                                className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-bold tracking-tight text-white"
-                                style={{ backgroundColor: classColor }}
-                                title={
-                                  cls
-                                    ? `${cls.name} (Category ${task.classCode})`
-                                    : `Category ${task.classCode}`
-                                }
-                              >
-                                {task.id}
-                              </span>
-                            )}
+                          {onSelectTask ? (
+                            <button
+                              type="button"
+                              onClick={() => onSelectTask(task.id)}
+                              className={`block max-w-full cursor-pointer truncate text-left text-xs font-bold hover:underline focus-visible:outline-2 focus-visible:outline-indigo-600 ${
+                                isCompleted
+                                  ? 'text-emerald-900 line-through'
+                                  : isSkipped
+                                    ? 'text-slate-500 line-through'
+                                    : 'text-slate-900'
+                              }`}
+                              title={`View history for ${task.id}`}
+                              aria-label={`View history for ${task.label} (${task.id})`}
+                            >
+                              {task.label}
+                            </button>
+                          ) : (
+                            <p
+                              className={`truncate text-xs font-bold ${
+                                isCompleted
+                                  ? 'text-emerald-900 line-through'
+                                  : isSkipped
+                                    ? 'text-slate-500 line-through'
+                                    : 'text-slate-900'
+                              }`}
+                              title={task.label}
+                            >
+                              {task.label}
+                            </p>
+                          )}
+
+                          <div className="mt-1 flex flex-wrap items-center gap-1">
+                            <span
+                              className="inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-white"
+                              style={{ backgroundColor: classColor }}
+                              title={
+                                cls
+                                  ? `${cls.name} (Category ${task.classCode})`
+                                  : `Category ${task.classCode}`
+                              }
+                            >
+                              {task.id}
+                            </span>
                             {is4W && (
                               <span className="rounded bg-violet-100 px-1 py-0.5 text-[10px] font-semibold text-violet-800">
                                 4W
@@ -353,23 +372,19 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             )}
                           </div>
 
-                          <p
-                            className={`mt-1 truncate text-xs font-semibold ${
-                              isCompleted
-                                ? 'text-emerald-900 line-through'
-                                : isSkipped
-                                  ? 'text-slate-500 line-through'
-                                  : 'text-slate-900'
-                            }`}
-                            title={task.label}
-                          >
-                            {task.label}
-                          </p>
-
-                          <p className="mt-0.5 text-[10px] text-slate-600">
+                          <p className="mt-1 text-[10px] text-slate-600">
                             {formatCadenceLabel(task.cadenceType, task.intervalDays)} •{' '}
                             <span className="tabular-nums">{task.effortWeight} pt</span>
                           </p>
+                          {occ.note && (
+                            <p
+                              title={occ.note}
+                              className="mt-1 flex items-center gap-1 truncate text-[10px] font-medium text-indigo-700"
+                            >
+                              <StickyNote className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />
+                              <span className="truncate">{occ.note}</span>
+                            </p>
+                          )}
                         </div>
                       </div>
 

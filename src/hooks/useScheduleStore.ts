@@ -2,6 +2,12 @@ import React from 'react';
 import type { OnboardingCompletionResult } from '../components/OnboardingModal';
 import { getDefaultClassColor } from '../data/seedData';
 import {
+  buildStarterPackContent,
+  getStarterPack,
+  mergeStarterPack,
+  type StarterPackId,
+} from '../data/starterPacks';
+import {
   archiveOccurrencesBefore,
   createFullExportBundle,
   deleteTaskAndDelta,
@@ -19,7 +25,11 @@ import {
   updateOccurrenceRecord,
 } from '../db/database';
 import { rebalanceScheduleAsync } from '../engine/rebalanceAsync';
-import { extendRollingHorizonIfNeeded, validateMove } from '../engine/scheduler';
+import {
+  extendRollingHorizonIfNeeded,
+  generateInitialSchedule,
+  validateMove,
+} from '../engine/scheduler';
 import type {
   ClassMetadata,
   OccurrenceStatus,
@@ -38,6 +48,10 @@ import {
   maxISO,
 } from '../utils/dates';
 import {
+  computeRebalanceDiff,
+  type RebalanceDiffReport,
+} from '../utils/rebalanceDiff';
+import {
   getStorageDurability,
   requestPersistentStorage,
   type StorageDurabilityStatus,
@@ -48,6 +62,7 @@ export interface ToastMessage {
   id: number;
   text: string;
   tone: 'info' | 'success' | 'warning';
+  hasDiff?: boolean;
 }
 
 interface ScheduleStoreState {
@@ -193,6 +208,8 @@ interface UseScheduleStoreCallbacks {
 export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   const [state, dispatch] = React.useReducer(storeReducer, INITIAL_STORE);
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
+  const [lastRebalanceDiff, setLastRebalanceDiff] =
+    React.useState<RebalanceDiffReport | null>(null);
   const persistRequestedRef = React.useRef(false);
   const callbacksRef = React.useRef(callbacks);
 
@@ -201,12 +218,29 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   }, [callbacks]);
 
   const showToast = React.useCallback(
-    (text: string, tone: ToastMessage['tone'] = 'info') => {
+    (text: string, tone: ToastMessage['tone'] = 'info', hasDiff = false) => {
       const id = Date.now();
-      setToast({ id, text, tone });
+      setToast({ id, text, tone, hasDiff });
       window.setTimeout(() => {
         setToast((cur) => (cur?.id === id ? null : cur));
-      }, 5000);
+      }, hasDiff ? 7000 : 5000);
+    },
+    [],
+  );
+
+  const recordRebalanceDiff = React.useCallback(
+    (args: {
+      title: string;
+      effectiveFrom: string;
+      prevOccurrences: TaskOccurrence[];
+      nextOccurrences: TaskOccurrence[];
+      tasks: TaskDefinition[];
+    }): RebalanceDiffReport => {
+      const report = computeRebalanceDiff(args);
+      if (report.changes.length > 0) {
+        setLastRebalanceDiff(report);
+      }
+      return report;
     },
     [],
   );
@@ -394,6 +428,115 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     [state.settings, state.occurrences, ensurePersistentStorage],
   );
 
+  const handleUpdateOccurrenceNote = React.useCallback(
+    async (occ: TaskOccurrence, note: string) => {
+      if (!state.settings) return;
+      ensurePersistentStorage();
+      const cleaned = note.trim();
+      const updatedOcc: TaskOccurrence = {
+        ...occ,
+        note: cleaned || undefined,
+      };
+      const nextOccs = state.occurrences.map((o) =>
+        o.occurrenceId === occ.occurrenceId ? updatedOcc : o,
+      );
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: {
+          occurrences: nextOccs,
+          undoLabel: cleaned ? `Add note on ${occ.taskId}` : `Clear note on ${occ.taskId}`,
+        },
+      });
+      await updateOccurrenceRecord(updatedOcc);
+      notifyOtherTabs(`note:${occ.occurrenceId}`);
+      showToast(cleaned ? 'Saved occurrence note.' : 'Cleared occurrence note.', 'success');
+    },
+    [state.settings, state.occurrences, ensurePersistentStorage, showToast],
+  );
+
+  const handleBulkMarkDone = React.useCallback(
+    async (selected: TaskOccurrence[]) => {
+      if (!state.settings || selected.length === 0) return;
+      ensurePersistentStorage();
+      const prevOccs = state.occurrences;
+      const targetIds = new Set(selected.map((o) => o.occurrenceId));
+      const nowIso = new Date().toISOString();
+      const nextOccs = prevOccs.map((o) =>
+        targetIds.has(o.occurrenceId)
+          ? { ...o, status: 'completed' as const, completedAt: nowIso }
+          : o,
+      );
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: {
+          occurrences: nextOccs,
+          undoLabel: `Complete ${selected.length} past-due tasks`,
+        },
+      });
+      await saveOccurrenceDelta(prevOccs, nextOccs);
+      notifyOtherTabs(`bulk-done:${selected.length}`);
+      showToast(
+        `Marked ${selected.length} past-due ${selected.length === 1 ? 'task' : 'tasks'} done.`,
+        'success',
+      );
+    },
+    [state.settings, state.occurrences, ensurePersistentStorage, showToast],
+  );
+
+  const handleBulkSkipAll = React.useCallback(
+    async (overdueList: TaskOccurrence[]) => {
+      if (!state.settings || overdueList.length === 0) return;
+      ensurePersistentStorage();
+      const prevOccs = state.occurrences;
+      const targetIds = new Set(overdueList.map((o) => o.occurrenceId));
+      const nowIso = new Date().toISOString();
+      const withSkips = prevOccs.map((o) =>
+        targetIds.has(o.occurrenceId)
+          ? { ...o, status: 'skipped' as const, skippedAt: nowIso }
+          : o,
+      );
+
+      const effectiveFrom = maxISO(getTodayISO(), state.settings.horizonStartDate);
+      const res = await rebalanceScheduleAsync({
+        tasks: state.tasks,
+        existingOccurrences: withSkips,
+        settings: state.settings,
+        effectiveFrom,
+      });
+
+      const diff = recordRebalanceDiff({
+        title: `Skipped ${overdueList.length} past-due tasks & rebalanced`,
+        effectiveFrom,
+        prevOccurrences: withSkips,
+        nextOccurrences: res.occurrences,
+        tasks: state.tasks,
+      });
+
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: {
+          occurrences: res.occurrences,
+          undoLabel: `Skip ${overdueList.length} past-due tasks`,
+        },
+      });
+      await saveOccurrenceDelta(prevOccs, res.occurrences);
+      notifyOtherTabs(`bulk-skip:${overdueList.length}`);
+      showToast(
+        `Skipped ${overdueList.length} past-due tasks and adjusted ${res.summary.movedCount} upcoming tasks.`,
+        'info',
+        diff.changes.length > 0,
+      );
+    },
+    [
+      state.settings,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      recordRebalanceDiff,
+      showToast,
+    ],
+  );
+
   const handleConfirmMove = React.useCallback(
     async (occ: TaskOccurrence, targetDate: string, rebalanceFollowing: boolean) => {
       if (!state.settings) return;
@@ -416,6 +559,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           settings: state.settings,
           effectiveFrom,
         });
+        const diff = recordRebalanceDiff({
+          title: `Moved ${occ.taskId} to ${formatShortDate(targetDate)} & rebalanced`,
+          effectiveFrom,
+          prevOccurrences: nextOccs,
+          nextOccurrences: res.occurrences,
+          tasks: state.tasks,
+        });
         nextOccs = res.occurrences;
         dispatch({
           type: 'APPLY_MUTATION',
@@ -429,6 +579,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         showToast(
           `Moved ${occ.taskId} to ${formatShortDate(targetDate)} and adjusted ${res.summary.movedCount} later tasks.`,
           'success',
+          diff.changes.length > 0,
         );
       } else {
         dispatch({
@@ -446,7 +597,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         );
       }
     },
-    [state.settings, state.tasks, state.occurrences, ensurePersistentStorage, showToast],
+    [
+      state.settings,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      recordRebalanceDiff,
+      showToast,
+    ],
   );
 
   const handleDropMove = React.useCallback(
@@ -483,13 +641,18 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   );
 
   const handleConfirmSkip = React.useCallback(
-    async (occ: TaskOccurrence, policy: SkipPolicy) => {
+    async (occ: TaskOccurrence, policy: SkipPolicy, note?: string) => {
       if (!state.settings) return;
       ensurePersistentStorage();
       const prevOccs = state.occurrences;
       const withSkip = prevOccs.map((o) =>
         o.occurrenceId === occ.occurrenceId
-          ? { ...o, status: 'skipped' as const, skippedAt: new Date().toISOString() }
+          ? {
+              ...o,
+              status: 'skipped' as const,
+              skippedAt: new Date().toISOString(),
+              note: note !== undefined ? note || undefined : o.note,
+            }
           : o,
       );
 
@@ -500,6 +663,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         settings: state.settings,
         effectiveFrom,
         forceRecoveryTaskId: policy === 'reschedule_soonest' ? occ.taskId : undefined,
+      });
+
+      const diff = recordRebalanceDiff({
+        title: `Skipped ${occ.taskId} on ${formatShortDate(occ.scheduledDate)}`,
+        effectiveFrom,
+        prevOccurrences: withSkip,
+        nextOccurrences: res.occurrences,
+        tasks: state.tasks,
       });
 
       dispatch({
@@ -514,9 +685,17 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       showToast(
         `Skipped ${occ.taskId} on ${formatShortDate(occ.scheduledDate)} and adjusted ${res.summary.movedCount} later tasks.`,
         'info',
+        diff.changes.length > 0,
       );
     },
-    [state.settings, state.tasks, state.occurrences, ensurePersistentStorage, showToast],
+    [
+      state.settings,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      recordRebalanceDiff,
+      showToast,
+    ],
   );
 
   const handleAddTask = React.useCallback(
@@ -545,20 +724,29 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         effectiveFrom,
       });
 
+      const diff = recordRebalanceDiff({
+        title: `Added ${newTask.label} (${newTask.id})`,
+        effectiveFrom,
+        prevOccurrences: prevOccs,
+        nextOccurrences: res.occurrences,
+        tasks: nextTasks,
+      });
+
       dispatch({
         type: 'APPLY_MUTATION',
         payload: {
           classes: nextClasses,
           tasks: nextTasks,
           occurrences: res.occurrences,
-          undoLabel: `Add ${newTask.id}`,
+          undoLabel: `Add ${newTask.label}`,
         },
       });
       await saveTaskAndDelta(newTask, nextClasses, prevOccs, res.occurrences);
       notifyOtherTabs(`add-task:${newTask.id}`);
       showToast(
-        `Added ${newTask.id} (${newTask.label}) from ${formatShortDate(effectiveFrom)} and adjusted ${res.summary.movedCount} upcoming tasks.`,
+        `Added ${newTask.label} from ${formatShortDate(effectiveFrom)} and adjusted ${res.summary.movedCount} upcoming tasks.`,
         'success',
+        diff.changes.length > 0,
       );
     },
     [
@@ -567,6 +755,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       state.tasks,
       state.occurrences,
       ensurePersistentStorage,
+      recordRebalanceDiff,
       showToast,
     ],
   );
@@ -585,11 +774,12 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
               classCode: updated.classCode,
               name: `Category ${updated.classCode}`,
               colorHex: getDefaultClassColor(updated.classCode),
-              description: `Tasks prefixed with ${updated.classCode}.`,
+              description: `Tasks in Category ${updated.classCode}.`,
             },
           ];
 
       let nextOccs = prevOccs;
+      let hasDiff = false;
       if (shouldRebalance) {
         const effectiveFrom = maxISO(getTodayISO(), state.settings.horizonStartDate);
         const res = await rebalanceScheduleAsync({
@@ -599,6 +789,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           effectiveFrom,
         });
         nextOccs = res.occurrences;
+        const diff = recordRebalanceDiff({
+          title: `Updated ${updated.label} (${updated.id})`,
+          effectiveFrom,
+          prevOccurrences: prevOccs,
+          nextOccurrences: nextOccs,
+          tasks: nextTasks,
+        });
+        hasDiff = diff.changes.length > 0;
       }
 
       dispatch({
@@ -607,16 +805,17 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           classes: nextClasses,
           tasks: nextTasks,
           occurrences: nextOccs,
-          undoLabel: `Edit ${updated.id}`,
+          undoLabel: `Edit ${updated.label}`,
         },
       });
       await saveTaskAndDelta(updated, nextClasses, prevOccs, nextOccs);
       notifyOtherTabs(`edit-task:${updated.id}`);
       showToast(
         shouldRebalance
-          ? `Updated ${updated.id} and adjusted the upcoming schedule.`
-          : `Updated label for ${updated.id}.`,
+          ? `Updated ${updated.label} and adjusted the upcoming schedule.`
+          : `Updated ${updated.label}.`,
         'success',
+        hasDiff,
       );
     },
     [
@@ -625,6 +824,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       state.tasks,
       state.occurrences,
       ensurePersistentStorage,
+      recordRebalanceDiff,
       showToast,
     ],
   );
@@ -690,6 +890,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       settings: state.settings,
       effectiveFrom,
     });
+    const diff = recordRebalanceDiff({
+      title: `Rebalanced schedule from ${formatShortDate(effectiveFrom)}`,
+      effectiveFrom,
+      prevOccurrences: prevOccs,
+      nextOccurrences: res.occurrences,
+      tasks: state.tasks,
+    });
     dispatch({
       type: 'APPLY_MUTATION',
       payload: {
@@ -702,8 +909,16 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     showToast(
       `Rebalanced future schedule from ${formatShortDate(effectiveFrom)}: ${res.summary.movedCount} moved, ${res.summary.fourWeekOverlaps} 4-week overlaps.`,
       'success',
+      diff.changes.length > 0,
     );
-  }, [state.settings, state.tasks, state.occurrences, ensurePersistentStorage, showToast]);
+  }, [
+    state.settings,
+    state.tasks,
+    state.occurrences,
+    ensurePersistentStorage,
+    recordRebalanceDiff,
+    showToast,
+  ]);
 
   const handleUpdateSettings = React.useCallback(
     async (nextSettings: ScheduleSettings, currentWeekStart?: string) => {
@@ -831,6 +1046,109 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     void setOnboardingCompleted(true);
   }, []);
 
+  const handleApplyStarterPack = React.useCallback(
+    async (
+      packId: StarterPackId,
+      mode: 'replace' | 'merge',
+      overrideSettings?: ScheduleSettings,
+    ) => {
+      const baseSettings = overrideSettings ?? state.settings;
+      if (!baseSettings) return;
+      ensurePersistentStorage();
+      const today = maxISO(getTodayISO(), baseSettings.horizonStartDate);
+      const pack = getStarterPack(packId);
+
+      if (mode === 'merge') {
+        const merged = mergeStarterPack(state.classes, state.tasks, packId, today);
+        if (merged.addedTasks.length === 0) {
+          showToast(`All tasks from "${pack.name}" are already in your schedule.`, 'info');
+          return;
+        }
+        const prevOccs = state.occurrences;
+        const res = await rebalanceScheduleAsync({
+          tasks: merged.tasks,
+          existingOccurrences: prevOccs,
+          settings: baseSettings,
+          effectiveFrom: today,
+        });
+        const diff = recordRebalanceDiff({
+          title: `Merged "${pack.name}" (${merged.addedTasks.length} new tasks)`,
+          effectiveFrom: today,
+          prevOccurrences: prevOccs,
+          nextOccurrences: res.occurrences,
+          tasks: merged.tasks,
+        });
+        const nextState = {
+          classes: merged.classes,
+          tasks: merged.tasks,
+          occurrences: res.occurrences,
+          settings: baseSettings,
+        };
+        dispatch({
+          type: 'APPLY_MUTATION',
+          payload: {
+            ...nextState,
+            undoLabel: `Merge ${pack.name}`,
+          },
+        });
+        await saveFullState(nextState);
+        notifyOtherTabs(`merge-pack:${packId}`);
+        showToast(
+          `Merged ${merged.addedTasks.length} tasks from "${pack.name}" into your schedule.`,
+          'success',
+          diff.changes.length > 0,
+        );
+        return;
+      }
+
+      // Replace mode
+      const nextSettings: ScheduleSettings = {
+        ...baseSettings,
+        horizonStartDate: today,
+        horizonDays: Math.max(365, baseSettings.horizonDays),
+      };
+      const built = buildStarterPackContent(packId, today);
+      const generated =
+        built.tasks.length > 0
+          ? generateInitialSchedule(built.tasks, nextSettings).occurrences
+          : [];
+      const nextState = {
+        classes: built.classes,
+        tasks: built.tasks,
+        occurrences: generated,
+        settings: nextSettings,
+      };
+      dispatch({
+        type: 'APPLY_MUTATION',
+        payload: {
+          ...nextState,
+          undoLabel: `Load ${pack.name}`,
+        },
+      });
+      await saveFullState(nextState, undefined, { clearArchive: true });
+      notifyOtherTabs(`load-pack:${packId}`);
+      callbacksRef.current.onSyncPeriodForSettings(
+        getWeekStart(today, nextSettings.weekStartsOn),
+        getMonthStart(today),
+      );
+      showToast(
+        packId === 'blank'
+          ? 'Clean workspace ready! Add your first recurring task.'
+          : `Loaded "${pack.name}" (${built.tasks.length} balanced recurring tasks).`,
+        'success',
+      );
+    },
+    [
+      state.settings,
+      state.classes,
+      state.tasks,
+      state.occurrences,
+      ensurePersistentStorage,
+      recordRebalanceDiff,
+      showToast,
+    ],
+  );
+
   const handleCompleteOnboarding = React.useCallback(
     async (result: OnboardingCompletionResult) => {
       dispatch({ type: 'SET_ONBOARDING_OPEN', open: false });
@@ -850,29 +1168,18 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         nextSettings.dailyCapacityPoints !== state.settings.dailyCapacityPoints ||
         nextSettings.weeklyCapacityPoints !== state.settings.weeklyCapacityPoints;
 
-      if (result.workspaceMode === 'blank' && !hasExistingUserActivity) {
-        const today = maxISO(getTodayISO(), nextSettings.horizonStartDate);
-        callbacksRef.current.onSyncPeriodForSettings(
-          getWeekStart(today, nextSettings.weekStartsOn),
-          getMonthStart(today),
-        );
-        const cleanState = {
-          classes: state.classes,
-          tasks: [] as TaskDefinition[],
-          occurrences: [] as TaskOccurrence[],
-          settings: nextSettings,
-        };
-        dispatch({
-          type: 'APPLY_MUTATION',
-          payload: {
-            ...cleanState,
-            undoLabel: 'Start with a clean slate',
-          },
-        });
-        await saveFullState(cleanState);
-        notifyOtherTabs('clean-slate');
-        showToast('Clean workspace ready! Add your first recurring task.', 'success');
+      const selectedPack: StarterPackId =
+        result.starterPackId ??
+        (result.workspaceMode === 'blank' ? 'blank' : 'classic');
+
+      if (!hasExistingUserActivity && selectedPack === 'blank') {
+        await handleApplyStarterPack('blank', 'replace', nextSettings);
         callbacksRef.current.onOpenAddTask();
+        return;
+      }
+
+      if (!hasExistingUserActivity && selectedPack !== 'classic') {
+        await handleApplyStarterPack(selectedPack, 'replace', nextSettings);
         return;
       }
 
@@ -883,9 +1190,9 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     },
     [
       state.settings,
-      state.classes,
       hasExistingUserActivity,
       ensurePersistentStorage,
+      handleApplyStarterPack,
       handleUpdateSettings,
       showToast,
     ],
@@ -894,11 +1201,15 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   return {
     ...state,
     toast,
+    lastRebalanceDiff,
     hasExistingUserActivity,
     setIsOnboardingOpen,
     handleUndo,
     handleToggleComplete,
     handleTogglePin,
+    handleUpdateOccurrenceNote,
+    handleBulkMarkDone,
+    handleBulkSkipAll,
     handleConfirmMove,
     handleDropMove,
     handleConfirmSkip,
@@ -908,6 +1219,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     handleSaveClasses,
     handleRebalanceFromToday,
     handleUpdateSettings,
+    handleApplyStarterPack,
     handleExportJson,
     handleImportJson,
     handleResetSeed,

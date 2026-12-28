@@ -107,7 +107,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   const distinctClasses = Array.from(
     new Set([
       ...classes.map((c) => c.classCode),
-      ...tasks.map((t) => extractClassCode(t.id)),
+      ...tasks.map((t) => t.classCode || extractClassCode(t.id)),
     ]),
   ).sort();
 
@@ -140,7 +140,8 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     e.preventDefault();
     if (!draftTask) return;
     const normalizedId = draftTask.id.trim().toUpperCase();
-    const derivedClass = extractClassCode(normalizedId);
+    const chosenClass =
+      draftTask.classCode.trim().toUpperCase()[0] || extractClassCode(normalizedId);
     const parsedInterval =
       draftTask.cadenceType === 'every_n_days'
         ? Math.min(90, Math.max(1, Number(draftIntervalInput) || 1))
@@ -148,7 +149,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     const normalizedTask: TaskDefinition = {
       ...draftTask,
       id: normalizedId,
-      classCode: derivedClass,
+      classCode: chosenClass,
       intervalDays: parsedInterval,
       effortWeight: Math.min(5, Math.max(1, draftTask.effortWeight)),
       label: draftTask.label.trim() || `Task ${normalizedId}`,
@@ -272,17 +273,35 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                   onSubmit={commitTaskEdit}
                   className="space-y-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/30 p-4"
                 >
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span
-                        className="rounded px-2 py-0.5 text-xs font-bold text-white"
-                        style={{ backgroundColor: color }}
+                        className="rounded px-2 py-0.5 font-mono text-xs font-bold text-white"
+                        style={{
+                          backgroundColor:
+                            classMap.get(draftTask.classCode)?.colorHex ??
+                            getDefaultClassColor(draftTask.classCode),
+                        }}
                       >
                         {draftTask.id}
                       </span>
-                      <span className="text-xs font-medium text-slate-600">
-                        Category {extractClassCode(draftTask.id)}
-                      </span>
+                      <select
+                        aria-label="Task category"
+                        value={draftTask.classCode}
+                        onChange={(e) =>
+                          setDraftTask({ ...draftTask, classCode: e.target.value })
+                        }
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
+                      >
+                        {distinctClasses.map((code) => (
+                          <option key={code} value={code}>
+                            {(classMap.get(code)?.name ?? `Category ${code}`).replace(
+                              /^Class\s+/i,
+                              'Category ',
+                            )}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
                       <input
@@ -458,17 +477,20 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-slate-900">
+                      {task.label}
+                    </span>
                     <span
-                      className="rounded px-2 py-0.5 text-xs font-bold text-white"
+                      className="rounded px-1.5 py-0.5 font-mono text-[11px] font-bold text-white"
                       style={{ backgroundColor: color }}
                     >
                       {task.id}
                     </span>
-                    <span className="text-sm font-semibold text-slate-900">
-                      {task.label}
-                    </span>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                      Category {task.classCode}
+                      {(cls?.name ?? `Category ${task.classCode}`)
+                        .split('—')[0]
+                        .replace(/^Class\s+/i, 'Category ')
+                        .trim()}
                     </span>
                     {!task.isActive && (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">

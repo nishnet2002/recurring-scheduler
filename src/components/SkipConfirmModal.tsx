@@ -10,7 +10,7 @@ interface SkipConfirmModalProps {
   occurrence: TaskOccurrence | null;
   task: TaskDefinition | null;
   onClose: () => void;
-  onConfirmSkip: (occurrence: TaskOccurrence, policy: SkipPolicy) => void;
+  onConfirmSkip: (occurrence: TaskOccurrence, policy: SkipPolicy, note?: string) => void;
   asPage?: boolean;
 }
 
@@ -26,24 +26,30 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
   const titleId = React.useId();
 
   const [policy, setPolicy] = React.useState<SkipPolicy>('skip_cycle');
+  const [skipNote, setSkipNote] = React.useState('');
 
   React.useEffect(() => {
     if (task) {
       setPolicy(task.skipPolicy);
     }
-  }, [task]);
+    if (occurrence) {
+      setSkipNote(occurrence.note ?? '');
+    }
+  }, [task, occurrence]);
 
   if (!occurrence || !task) return null;
 
   const confirmAndClose = () => {
-    onConfirmSkip(occurrence, policy);
+    const trimmed = skipNote.trim();
+    onConfirmSkip(occurrence, policy, trimmed || undefined);
     onClose();
   };
 
   const body = (
     <div className="space-y-4">
       <p className="text-sm text-slate-700">
-        Mark <strong>{task.id}</strong> ({task.label}) on{' '}
+        Mark <strong>{task.label}</strong>{' '}
+        <span className="font-mono text-xs text-slate-500">({task.id})</span> on{' '}
         <strong>{formatFullDate(occurrence.scheduledDate)}</strong> as skipped and
         adjust upcoming tasks to keep the schedule balanced.
       </p>
@@ -82,6 +88,23 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
             </span>
           </span>
         </label>
+      </div>
+
+      <div>
+        <label
+          htmlFor="skip-occurrence-note"
+          className="block text-xs font-semibold text-slate-700"
+        >
+          Note (optional)
+        </label>
+        <input
+          id="skip-occurrence-note"
+          type="text"
+          value={skipNote}
+          onChange={(e) => setSkipNote(e.target.value)}
+          placeholder="e.g., Skipped — traveling this week"
+          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:text-xs"
+        />
       </div>
     </div>
   );

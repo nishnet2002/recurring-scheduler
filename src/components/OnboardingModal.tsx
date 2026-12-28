@@ -21,6 +21,7 @@ import {
   GITHUB_BUG_REPORT_URL,
   GITHUB_FEATURE_REQUEST_URL,
 } from '../constants/links';
+import { STARTER_PACKS, type StarterPackId } from '../data/starterPacks';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type { ScheduleSettings } from '../types/schedule';
 import { NativeDialog } from './NativeDialog';
@@ -30,6 +31,7 @@ export interface OnboardingCompletionResult {
   dailyCapacityPoints: number;
   weeklyCapacityPoints: number;
   workspaceMode: 'keep' | 'blank';
+  starterPackId?: StarterPackId;
 }
 
 interface OnboardingModalProps {
@@ -93,7 +95,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [weekStartsOn, setWeekStartsOn] = React.useState<0 | 1>(settings.weekStartsOn);
   const [dailyTarget, setDailyTarget] = React.useState(settings.dailyCapacityPoints);
   const [weeklyTarget, setWeeklyTarget] = React.useState(settings.weeklyCapacityPoints);
-  const [workspaceMode, setWorkspaceMode] = React.useState<'keep' | 'blank'>('keep');
+  const [starterPackId, setStarterPackId] = React.useState<StarterPackId>('home');
 
   React.useEffect(() => {
     if (isOpen) {
@@ -101,7 +103,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       setWeekStartsOn(settings.weekStartsOn);
       setDailyTarget(settings.dailyCapacityPoints);
       setWeeklyTarget(settings.weeklyCapacityPoints);
-      setWorkspaceMode('keep');
+      setStarterPackId('home');
     }
   }, [isOpen, settings, initialStep]);
 
@@ -116,11 +118,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const isLastStep = step === TOTAL_STEPS - 1;
 
   const handleFinish = () => {
+    const effectivePack: StarterPackId = hasExistingUserActivity
+      ? 'classic'
+      : starterPackId;
     onComplete({
       weekStartsOn,
       dailyCapacityPoints: dailyTarget,
       weeklyCapacityPoints: weeklyTarget,
-      workspaceMode: hasExistingUserActivity ? 'keep' : workspaceMode,
+      workspaceMode: effectivePack === 'blank' ? 'blank' : 'keep',
+      starterPackId: effectivePack,
     });
   };
 
@@ -406,67 +412,48 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               </div>
             </fieldset>
 
-            {/* Starting Workspace */}
+            {/* Starting Workspace / Starter Packs */}
             {!hasExistingUserActivity ? (
               <fieldset className="space-y-2">
                 <legend className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  How would you like to start?
+                  Choose a starter pack
                 </legend>
-                <div className="space-y-2">
-                  <label
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
-                      workspaceMode === 'keep'
-                        ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="onboarding-workspace"
-                      value="keep"
-                      checked={workspaceMode === 'keep'}
-                      onChange={() => setWorkspaceMode('keep')}
-                      className="mt-0.5 accent-indigo-600"
-                    />
-                    <span className="min-w-0">
-                      <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-900">
-                        Explore with 15 sample tasks
-                        <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-                          Recommended
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {STARTER_PACKS.map((pack) => {
+                    const checked = starterPackId === pack.id;
+                    return (
+                      <label
+                        key={pack.id}
+                        className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
+                          checked
+                            ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
+                            : 'border-slate-200 bg-white hover:bg-slate-50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="onboarding-workspace"
+                          value={pack.id}
+                          checked={checked}
+                          onChange={() => setStarterPackId(pack.id)}
+                          className="mt-0.5 accent-indigo-600"
+                        />
+                        <span className="min-w-0">
+                          <span className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-slate-900">
+                            {pack.name}
+                            {pack.badge && (
+                              <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                                {pack.badge}
+                              </span>
+                            )}
+                          </span>
+                          <span className="mt-0.5 block text-[11px] leading-snug text-slate-600">
+                            {pack.tagline}
+                          </span>
                         </span>
-                      </span>
-                      <span className="mt-0.5 block text-xs text-slate-600">
-                        See conflict-free spacing, workload colors, and the year heatmap
-                        immediately. Rename or delete sample tasks anytime.
-                      </span>
-                    </span>
-                  </label>
-
-                  <label
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
-                      workspaceMode === 'blank'
-                        ? 'border-indigo-600 bg-indigo-50/60 ring-1 ring-indigo-600'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="onboarding-workspace"
-                      value="blank"
-                      checked={workspaceMode === 'blank'}
-                      onChange={() => setWorkspaceMode('blank')}
-                      className="mt-0.5 accent-indigo-600"
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-slate-900">
-                        Start with a clean slate
-                      </span>
-                      <span className="mt-0.5 block text-xs text-slate-600">
-                        Clear the sample tasks and open <strong>Add Task</strong> right
-                        away to build your own schedule from scratch.
-                      </span>
-                    </span>
-                  </label>
+                      </label>
+                    );
+                  })}
                 </div>
               </fieldset>
             ) : (
@@ -589,7 +576,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           onClick={handleFinish}
           className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-10 sm:rounded-lg sm:px-4"
         >
-          {!hasExistingUserActivity && workspaceMode === 'blank' ? (
+          {!hasExistingUserActivity && starterPackId === 'blank' ? (
             <>
               <Plus className="h-4 w-4" aria-hidden="true" />
               Create My First Task

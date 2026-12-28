@@ -25,6 +25,23 @@ export function upgradeOccurrenceRecordV1ToV2(
   };
 }
 
+/**
+ * Pure task-level normalizer shared by Dexie v2 -> v3 upgrades and JSON v2 -> v3 imports.
+ * Ensures every task stores an explicit classCode so categories can be decoupled from id[0].
+ */
+export function upgradeTaskRecordV2ToV3(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const rawId = typeof raw.id === 'string' ? raw.id.trim().toUpperCase() : '';
+  const rawClass =
+    typeof raw.classCode === 'string' ? raw.classCode.trim().toUpperCase() : '';
+  const classCode = rawClass.length > 0 ? rawClass[0] : rawId.length > 0 ? rawId[0] : '1';
+  return {
+    ...raw,
+    classCode,
+  };
+}
+
 function migrateV1ToV2(bundle: Record<string, unknown>): Record<string, unknown> {
   const rawSettings =
     bundle.settings && typeof bundle.settings === 'object' && !Array.isArray(bundle.settings)
@@ -59,14 +76,32 @@ function migrateV1ToV2(bundle: Record<string, unknown>): Record<string, unknown>
   };
 }
 
+function migrateV2ToV3(bundle: Record<string, unknown>): Record<string, unknown> {
+  const upgradedTasks = Array.isArray(bundle.tasks)
+    ? bundle.tasks.map((entry) =>
+        entry && typeof entry === 'object' && !Array.isArray(entry)
+          ? upgradeTaskRecordV2ToV3(entry as Record<string, unknown>)
+          : entry,
+      )
+    : bundle.tasks;
+
+  return {
+    ...bundle,
+    format: typeof bundle.format === 'string' ? bundle.format : BACKUP_FORMAT_ID,
+    schemaVersion: 3,
+    tasks: upgradedTasks,
+  };
+}
+
 type BundleMigrator = (bundle: Record<string, unknown>) => Record<string, unknown>;
 
 /**
  * Ordered step-by-step schema migrators keyed by source version (v -> v + 1).
- * Add future migrations (e.g., `2: migrateV2ToV3`) here when bumping CURRENT_SCHEMA_VERSION.
+ * Add future migrations (e.g., `3: migrateV3ToV4`) here when bumping CURRENT_SCHEMA_VERSION.
  */
 const BUNDLE_MIGRATORS: Record<number, BundleMigrator> = {
   1: migrateV1ToV2,
+  2: migrateV2ToV3,
 };
 
 /**

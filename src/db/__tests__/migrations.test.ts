@@ -77,6 +77,31 @@ describe('JSON schema versioning, migrations, and build metadata', () => {
     expect(implicitResult.migrated).toBe(true);
     expect(implicitResult.fromVersion).toBe(1);
     expect(implicitResult.toVersion).toBe(CURRENT_SCHEMA_VERSION);
+
+    // v2 -> v3 migration preserves explicit decoupled classCode
+    const v2Bundle = {
+      schemaVersion: 2,
+      exportedAt: '2026-06-01T00:00:00.000Z',
+      classes: [
+        ...createSeedClasses(),
+        { classCode: 'H', name: 'Home Care', colorHex: '#0F766E', description: '' },
+      ],
+      tasks: [
+        {
+          ...tasks[0],
+          id: '1A1',
+          classCode: 'H',
+          label: 'Replace HVAC Air Filter',
+        },
+      ],
+      occurrences: occurrences.filter((o) => o.taskId === tasks[0].id),
+      settings,
+    };
+    const v2Result = parseAndMigrateImportBundle(v2Bundle);
+    expect(v2Result.migrated).toBe(true);
+    expect(v2Result.fromVersion).toBe(2);
+    expect(v2Result.toVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(v2Result.state.tasks[0].classCode).toBe('H');
   });
 
   it('does not mark current-schema bundles as migrated', () => {

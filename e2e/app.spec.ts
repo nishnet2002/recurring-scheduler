@@ -109,10 +109,11 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close Task Manager' }).click();
     }
 
-    // Move modal / page displays Quick reschedule shortcuts and live validation
+    // Move modal / page displays Quick reschedule shortcuts, visual mini-calendar, and live validation
     const firstMoveBtn = page.locator('button[aria-label^="Move "]').first();
     await firstMoveBtn.click();
     await expect(page.getByText('Quick reschedule')).toBeVisible();
+    await expect(page.getByLabel('Visual move date calendar')).toBeVisible();
     await page.getByRole('button', { name: /Tomorrow|\+1 Week|Next light day/ }).first().click();
     await expect(
       page.getByText(/Good spacing|Dates may be close together|Schedule conflict/),
@@ -124,7 +125,19 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close move modal' }).click();
     }
 
-    // About Us <-> Settings navigation & loaded version metadata on mobile and desktop
+    // WAI-ARIA tablist supports Today view and ArrowRight / Home keyboard navigation
+    const weekTab = page.getByRole('tab', { name: 'Week' });
+    await weekTab.focus();
+    await page.keyboard.press('Home');
+    await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByText('Scheduled for today')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(weekTab).toHaveAttribute('aria-selected', 'true');
+
+    // About Us <-> Settings navigation, Dark Mode toggle + axe-core audit, and loaded version metadata
     const metaVersion = await page
       .locator('meta[name="app-version"]')
       .getAttribute('content');
@@ -141,10 +154,19 @@ test.describe('Recurring Schedule E2E', () => {
     await page.getByRole('button', { name: 'Backup & Settings' }).click();
     await expect(page.getByText('Storage durability')).toBeVisible();
     await expect(page.getByText('App Version & Updates')).toBeVisible();
+    await expect(page.getByText('Starter Template Packs')).toBeVisible();
     await page.getByRole('button', { name: 'Check for updates' }).click();
     await expect(
       page.getByText(/latest build|Update found|production builds/),
     ).toBeVisible();
+
+    // Toggle Dark Mode and verify <meta name="color-scheme"> updates
+    await page.getByRole('button', { name: /Dark Always dark/ }).click();
+    const darkMeta = await page
+      .locator('meta[name="color-scheme"]')
+      .getAttribute('content');
+    expect(darkMeta).toBe('dark');
+
     if (isMobile) {
       expect(page.url()).toContain('#/settings');
     }
@@ -159,6 +181,22 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Go back' }).click();
     } else {
       await page.getByRole('button', { name: 'Close About Us' }).click();
+    }
+
+    // Verify Dark Mode passes axe-core with zero critical/serious violations
+    const darkAxeResults = await new AxeBuilder({ page }).analyze();
+    const darkSevere = darkAxeResults.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
+    expect(darkSevere).toEqual([]);
+
+    // Desktop keyboard shortcut "?" opens Keyboard Shortcuts guide
+    if (!isMobile) {
+      await page.keyboard.press('?');
+      await expect(
+        page.getByRole('heading', { name: 'Keyboard Shortcuts' }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Close keyboard shortcuts' }).click();
     }
   });
 });

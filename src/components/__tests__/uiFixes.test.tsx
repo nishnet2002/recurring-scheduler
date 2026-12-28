@@ -166,8 +166,10 @@ describe('UI fixes regression checks', () => {
       />,
     );
 
-    expect(addHtml).toContain('First char = Category');
+    expect(addHtml).toContain('Task Name');
+    expect(addHtml).toContain('aria-label="Task category"');
     expect(addHtml).toContain('Category 1');
+    expect(addHtml).toContain('Short Code');
     expect(addHtml).toContain('Allowed days');
     expect(addHtml).toContain('Any day');
     expect(drawerHtml).toContain('Task Labels &amp; Categories');
@@ -557,8 +559,9 @@ describe('UI fixes regression checks', () => {
       />,
     );
     expect(step2NewUserHtml).toContain('Set up your schedule');
-    expect(step2NewUserHtml).toContain('Explore with 15 sample tasks');
-    expect(step2NewUserHtml).toContain('Start with a clean slate');
+    expect(step2NewUserHtml).toContain('Home Maintenance');
+    expect(step2NewUserHtml).toContain('Classic 15 Sample');
+    expect(step2NewUserHtml).toContain('Blank Slate');
 
     const step2ExistingUserHtml = renderToStaticMarkup(
       <OnboardingModal
@@ -571,7 +574,7 @@ describe('UI fixes regression checks', () => {
       />,
     );
     expect(step2ExistingUserHtml).toContain('Your existing tasks and completion history will stay untouched');
-    expect(step2ExistingUserHtml).not.toContain('Start with a clean slate');
+    expect(step2ExistingUserHtml).not.toContain('Blank Slate');
 
     const step3Html = renderToStaticMarkup(
       <OnboardingModal

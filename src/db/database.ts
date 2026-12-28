@@ -24,7 +24,11 @@ import type {
 } from '../types/schedule';
 import { formatUTCDateISO, getTodayISO, parseISODateUTC } from '../utils/dates';
 import { normalizeAllowedWeekdays } from '../utils/weekdayRules';
-import { migrateExportBundle, upgradeOccurrenceRecordV1ToV2 } from './migrations';
+import {
+  migrateExportBundle,
+  upgradeOccurrenceRecordV1ToV2,
+  upgradeTaskRecordV2ToV3,
+} from './migrations';
 
 interface MetaRecord {
   key: string;
@@ -124,6 +128,26 @@ class RecurringSchedulerDB extends Dexie {
             occ.isPinned = upgraded.isPinned;
           });
         await tx.table('meta').put({ key: 'schemaVersion', value: 2 });
+      });
+    this.version(3)
+      .stores({
+        classes: '&classCode',
+        tasks: '&id, classCode, cadenceType, isActive',
+        occurrences:
+          '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate], [status+scheduledDate]',
+        archivedOccurrences:
+          '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
+        meta: '&key',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('tasks')
+          .toCollection()
+          .modify((task: Record<string, unknown>) => {
+            const upgraded = upgradeTaskRecordV2ToV3(task);
+            task.classCode = upgraded.classCode;
+          });
+        await tx.table('meta').put({ key: 'schemaVersion', value: 3 });
       });
   }
 }
@@ -564,9 +588,14 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
     const rawEffort = Number(t.effortWeight);
     const rawInterval = Number(t.intervalDays);
 
+    const rawClassCode =
+      typeof t.classCode === 'string' && t.classCode.trim()
+        ? t.classCode.trim().toUpperCase()[0]
+        : extractClassCode(id);
+
     return {
       id,
-      classCode: extractClassCode(id),
+      classCode: rawClassCode,
       label:
         typeof t.label === 'string' && t.label.trim() ? t.label.trim() : `Task ${id}`,
       notes: typeof t.notes === 'string' ? t.notes : '',

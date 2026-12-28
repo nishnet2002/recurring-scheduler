@@ -8,6 +8,7 @@ import {
   History,
   Pencil,
   RotateCcw,
+  StickyNote,
   X,
 } from 'lucide-react';
 import { formatCadenceLabel, getDefaultClassColor } from '../data/seedData';
@@ -33,6 +34,7 @@ interface TaskDetailDrawerProps {
   onClose: () => void;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
   onOpenMoveModal: (occurrence: TaskOccurrence) => void;
+  onUpdateOccurrenceNote?: (occurrence: TaskOccurrence, note: string) => void;
   onEditTask?: (taskId: string) => void;
   asPage?: boolean;
 }
@@ -46,6 +48,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   onClose,
   onToggleComplete,
   onOpenMoveModal,
+  onUpdateOccurrenceNote,
   onEditTask,
   asPage,
 }) => {
@@ -56,10 +59,14 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const [historyTab, setHistoryTab] = React.useState<'completed' | 'skipped' | 'upcoming'>(
     'completed',
   );
+  const [editingNoteOccId, setEditingNoteOccId] = React.useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = React.useState('');
   const desktopScrollRef = React.useRef<HTMLDivElement | null>(null);
 
   React.useEffect(() => {
     setHistoryTab('completed');
+    setEditingNoteOccId(null);
+    setNoteDraft('');
   }, [task?.id]);
 
   const switchHistoryTab = (tab: 'completed' | 'skipped' | 'upcoming') => {
@@ -275,6 +282,75 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     </div>
   );
 
+  const renderOccurrenceNoteBlock = (occ: TaskOccurrence) => {
+    const isEditing = editingNoteOccId === occ.occurrenceId;
+    if (isEditing && onUpdateOccurrenceNote) {
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onUpdateOccurrenceNote(occ, noteDraft.trim());
+            setEditingNoteOccId(null);
+            setNoteDraft('');
+          }}
+          className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-slate-200/70 pt-2"
+        >
+          <input
+            type="text"
+            aria-label={`Note for ${task.label} on ${occ.scheduledDate}`}
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value)}
+            placeholder="e.g., Changed filter MERV-13"
+            className="min-w-[160px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs focus:border-indigo-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="cursor-pointer rounded-md bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingNoteOccId(null);
+              setNoteDraft('');
+            }}
+            className="cursor-pointer rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+          >
+            Cancel
+          </button>
+        </form>
+      );
+    }
+
+    if (!occ.note && !onUpdateOccurrenceNote) return null;
+
+    return (
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+        {occ.note ? (
+          <p className="inline-flex items-center gap-1 text-slate-700">
+            <StickyNote className="h-3 w-3 shrink-0 text-indigo-600" aria-hidden="true" />
+            <span>{occ.note}</span>
+          </p>
+        ) : (
+          <span />
+        )}
+        {onUpdateOccurrenceNote && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditingNoteOccId(occ.occurrenceId);
+              setNoteDraft(occ.note ?? '');
+            }}
+            className="shrink-0 cursor-pointer font-semibold text-indigo-700 hover:underline"
+          >
+            {occ.note ? 'Edit note' : '+ Add note'}
+          </button>
+        )}
+      </div>
+    );
+  };
+
   const listContent = (
     <>
       {history.overdueOccurrences.length > 0 && historyTab !== 'upcoming' && (
@@ -316,7 +392,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       {historyTab === 'completed' &&
         (history.completedOccurrences.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-            No completed dates logged yet for {task.id}.
+            No completed dates logged yet for {task.label}.
           </div>
         ) : (
           <ul className="space-y-2">
@@ -325,30 +401,33 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               return (
                 <li
                   key={occ.occurrenceId}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3.5 py-2.5 text-xs"
+                  className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 px-3.5 py-2.5 text-xs"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <div>
-                      <p className="font-semibold text-slate-900">
-                        {formatFullDate(occ.scheduledDate)}
-                      </p>
-                      {completedDay && completedDay !== occ.scheduledDate && (
-                        <p className="text-[11px] text-slate-500">
-                          Marked done on {formatShortDate(completedDay)}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <div>
+                        <p className="font-semibold text-slate-900">
+                          {formatFullDate(occ.scheduledDate)}
                         </p>
-                      )}
+                        {completedDay && completedDay !== occ.scheduledDate && (
+                          <p className="text-[11px] text-slate-500">
+                            Marked done on {formatShortDate(completedDay)}
+                          </p>
+                        )}
+                      </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => onToggleComplete(occ)}
+                      className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-emerald-100 hover:text-slate-900"
+                      title="Undo completion"
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Undo
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onToggleComplete(occ)}
-                    className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-emerald-100 hover:text-slate-900"
-                    title="Undo completion"
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Undo
-                  </button>
+                  {renderOccurrenceNoteBlock(occ)}
                 </li>
               );
             })}
@@ -358,22 +437,25 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       {historyTab === 'skipped' &&
         (history.skippedOccurrences.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-            No skipped dates logged for {task.id}.
+            No skipped dates logged for {task.label}.
           </div>
         ) : (
           <ul className="space-y-2">
             {history.skippedOccurrences.map((occ) => (
               <li
                 key={occ.occurrenceId}
-                className="flex items-center gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/40 px-3.5 py-2.5 text-xs"
+                className="rounded-xl border border-amber-200/80 bg-amber-50/40 px-3.5 py-2.5 text-xs"
               >
-                <FastForward className="h-4 w-4 shrink-0 text-amber-600" />
-                <div>
-                  <p className="font-semibold text-slate-900">
-                    {formatFullDate(occ.scheduledDate)}
-                  </p>
-                  <p className="text-[11px] text-slate-500">Skipped</p>
+                <div className="flex items-center gap-2.5">
+                  <FastForward className="h-4 w-4 shrink-0 text-amber-600" />
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      {formatFullDate(occ.scheduledDate)}
+                    </p>
+                    <p className="text-[11px] text-slate-500">Skipped</p>
+                  </div>
                 </div>
+                {renderOccurrenceNoteBlock(occ)}
               </li>
             ))}
           </ul>
@@ -382,38 +464,41 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       {historyTab === 'upcoming' &&
         (history.upcomingOccurrences.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-            No upcoming occurrences scheduled for {task.id}.
+            No upcoming occurrences scheduled for {task.label}.
           </div>
         ) : (
           <ul className="space-y-2">
             {history.upcomingOccurrences.slice(0, 20).map((occ, idx) => (
               <li
                 key={occ.occurrenceId}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs"
               >
-                <div>
-                  <p className="font-semibold text-slate-900">
-                    {formatFullDate(occ.scheduledDate)}
-                    {idx === 0 && (
-                      <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">
-                        Next
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {occ.scheduledDate === todayIso
-                      ? 'Scheduled for today'
-                      : `In ${diffDays(todayIso, occ.scheduledDate)} days`}
-                    {occ.isPinned ? ' · Pinned' : ''}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      {formatFullDate(occ.scheduledDate)}
+                      {idx === 0 && (
+                        <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">
+                          Next
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {occ.scheduledDate === todayIso
+                        ? 'Scheduled for today'
+                        : `In ${diffDays(todayIso, occ.scheduledDate)} days`}
+                      {occ.isPinned ? ' · Pinned' : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onOpenMoveModal(occ)}
+                    className="min-h-8 cursor-pointer rounded border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Move
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenMoveModal(occ)}
-                  className="min-h-8 cursor-pointer rounded border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Move
-                </button>
+                {renderOccurrenceNoteBlock(occ)}
               </li>
             ))}
           </ul>

@@ -67,7 +67,8 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
       badgeBg: 'bg-slate-100',
       badgeText: 'text-slate-600',
       badgeBorder: 'border-slate-200',
-      headerGradient: 'linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%)',
+      headerGradient:
+        'var(--rs-load-free-grad, linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%))',
       barGradient: 'linear-gradient(90deg, #E2E8F0 0%, #CBD5E1 100%)',
       heatCellBg: '#F1F5F9',
       heatCellText: '#475569',
@@ -82,7 +83,8 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
       badgeBg: 'bg-emerald-50',
       badgeText: 'text-emerald-800',
       badgeBorder: 'border-emerald-200',
-      headerGradient: 'linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)',
+      headerGradient:
+        'var(--rs-load-light-grad, linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%))',
       barGradient: 'linear-gradient(90deg, #34D399 0%, #10B981 100%)',
       heatCellBg: interpolateHeatColor(ratio),
       heatCellText: '#064E3B',
@@ -97,7 +99,8 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
       badgeBg: 'bg-sky-50',
       badgeText: 'text-sky-800',
       badgeBorder: 'border-sky-200',
-      headerGradient: 'linear-gradient(135deg, #F0F9FF 0%, #DBEAFE 100%)',
+      headerGradient:
+        'var(--rs-load-balanced-grad, linear-gradient(135deg, #F0F9FF 0%, #DBEAFE 100%))',
       barGradient: 'linear-gradient(90deg, #34D399 0%, #0EA5E9 100%)',
       heatCellBg: interpolateHeatColor(ratio),
       heatCellText: '#0C4A6E',
@@ -112,7 +115,8 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
       badgeBg: 'bg-amber-50',
       badgeText: 'text-amber-900',
       badgeBorder: 'border-amber-200',
-      headerGradient: 'linear-gradient(135deg, #FFFBEB 0%, #FDE68A 100%)',
+      headerGradient:
+        'var(--rs-load-elevated-grad, linear-gradient(135deg, #FFFBEB 0%, #FDE68A 100%))',
       barGradient: 'linear-gradient(90deg, #38BDF8 0%, #F59E0B 100%)',
       heatCellBg: interpolateHeatColor(ratio),
       heatCellText: '#78350F',
@@ -126,7 +130,8 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
     badgeBg: 'bg-rose-50',
     badgeText: 'text-rose-900',
     badgeBorder: 'border-rose-200',
-    headerGradient: 'linear-gradient(135deg, #FFF1F2 0%, #FECDD3 100%)',
+    headerGradient:
+      'var(--rs-load-heavy-grad, linear-gradient(135deg, #FFF1F2 0%, #FECDD3 100%))',
     barGradient: 'linear-gradient(90deg, #F59E0B 0%, #E11D48 100%)',
     heatCellBg: interpolateHeatColor(ratio),
     heatCellText: '#881337',

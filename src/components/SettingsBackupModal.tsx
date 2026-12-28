@@ -3,9 +3,13 @@ import {
   Compass,
   Download,
   Info,
+  Layers,
+  Monitor,
+  Moon,
   RefreshCw,
   Settings,
   ShieldCheck,
+  Sun,
   Upload,
   X,
 } from 'lucide-react';
@@ -14,10 +18,12 @@ import {
   DISPLAY_VERSION,
   formatBuildDate,
 } from '../constants/version';
+import { STARTER_PACKS, type StarterPackId } from '../data/starterPacks';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type { ScheduleSettings } from '../types/schedule';
 import { checkForAppUpdate, type UpdateCheckResult } from '../utils/pwaUpdate';
 import type { StorageDurabilityStatus } from '../utils/storagePersistence';
+import { type ThemePreference, useThemePreference } from '../utils/theme';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
 
@@ -26,6 +32,7 @@ interface SettingsBackupModalProps {
   onClose: () => void;
   settings: ScheduleSettings;
   onUpdateSettings: (next: ScheduleSettings) => void;
+  onApplyStarterPack?: (packId: StarterPackId, mode: 'replace' | 'merge') => void;
   onExportJson: () => void;
   onImportJson: (file: File) => void;
   onResetSeed: () => void;
@@ -54,6 +61,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   onClose,
   settings,
   onUpdateSettings,
+  onApplyStarterPack,
   onExportJson,
   onImportJson,
   onResetSeed,
@@ -66,10 +74,13 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
+  const { preference: themePref, systemScheme, setPreference: setThemePref } =
+    useThemePreference();
 
   const [draft, setDraft] = React.useState<ScheduleSettings>(settings);
   const [dailyInput, setDailyInput] = React.useState(String(settings.dailyCapacityPoints));
   const [weeklyInput, setWeeklyInput] = React.useState(String(settings.weeklyCapacityPoints));
+  const [selectedPackId, setSelectedPackId] = React.useState<StarterPackId>('home');
   const [confirmReset, setConfirmReset] = React.useState(false);
   const [updateCheckState, setUpdateCheckState] = React.useState<
     'idle' | 'checking' | UpdateCheckResult
@@ -179,6 +190,114 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             Save Settings
           </button>
         </div>
+      )}
+
+      <hr className="border-slate-200" />
+
+      {/* Appearance (Light / Dark / System) */}
+      <fieldset className="space-y-2">
+        <legend className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          Appearance
+        </legend>
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              {
+                id: 'system' as ThemePreference,
+                label: 'System',
+                hint: `Currently ${systemScheme}`,
+                Icon: Monitor,
+              },
+              {
+                id: 'light' as ThemePreference,
+                label: 'Light',
+                hint: 'Always light',
+                Icon: Sun,
+              },
+              {
+                id: 'dark' as ThemePreference,
+                label: 'Dark',
+                hint: 'Always dark',
+                Icon: Moon,
+              },
+            ] as const
+          ).map(({ id, label, hint, Icon }) => {
+            const active = themePref === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setThemePref(id)}
+                className={`flex min-h-11 cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2.5 text-left transition-colors ${
+                  active
+                    ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600'
+                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <Icon className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                  {label}
+                </span>
+                <span className="text-[10px] text-slate-500">{hint}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      {onApplyStarterPack && (
+        <>
+          <hr className="border-slate-200" />
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-1.5">
+              <Layers className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                Starter Template Packs
+              </h3>
+            </div>
+            <p className="text-xs text-slate-600">
+              Add a curated routine pack into your existing schedule without wiping
+              current tasks, or load it fresh.
+            </p>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <select
+                aria-label="Choose a starter pack"
+                value={selectedPackId}
+                onChange={(e) => setSelectedPackId(e.target.value as StarterPackId)}
+                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800"
+              >
+                {STARTER_PACKS.filter((p) => p.id !== 'blank').map((pack) => (
+                  <option key={pack.id} value={pack.id}>
+                    {pack.name}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyStarterPack(selectedPackId, 'merge');
+                    onClose();
+                  }}
+                  className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 sm:flex-none"
+                >
+                  Merge Pack
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApplyStarterPack(selectedPackId, 'replace');
+                    onClose();
+                  }}
+                  className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none"
+                >
+                  Replace
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
       )}
 
       <hr className="border-slate-200" />

@@ -9,6 +9,7 @@ import {
   Database,
   ExternalLink,
   Info,
+  Keyboard,
   Lightbulb,
   Plus,
   Search,
@@ -20,6 +21,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { AddTaskModal } from './components/AddTaskModal';
+import { EmptyScheduleState } from './components/EmptyScheduleState';
 import { MonthCalendar } from './components/MonthCalendar';
 import { MoveOccurrenceModal } from './components/MoveOccurrenceModal';
 import { PastDueModal } from './components/PastDueModal';
@@ -29,6 +31,7 @@ import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { SkipConfirmModal } from './components/SkipConfirmModal';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksOverviewPanel } from './components/TasksOverviewPanel';
+import { TodayFocusView } from './components/TodayFocusView';
 import { WeeklyCalendar } from './components/WeeklyCalendar';
 import {
   GITHUB_BUG_REPORT_URL,
@@ -42,6 +45,7 @@ import {
 import { extractClassCode, getDefaultClassColor } from './data/seedData';
 import { computeScheduleMetrics } from './engine/scheduler';
 import { useAppNavigation } from './hooks/useAppNavigation';
+import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useScheduleStore } from './hooks/useScheduleStore';
 import { useTodayIso } from './hooks/useTodayIso';
 import type {
@@ -65,12 +69,23 @@ import {
 import { getLoadVisual } from './utils/loadGradient';
 import { computeTaskAttentionMap, getOverdueOccurrences } from './utils/taskAttention';
 import { computePeriodSnapshot } from './utils/taskHistory';
+import { useThemePreference } from './utils/theme';
 
 const AboutModal = React.lazy(() =>
   import('./components/AboutModal').then((m) => ({ default: m.AboutModal })),
 );
+const KeyboardShortcutsModal = React.lazy(() =>
+  import('./components/KeyboardShortcutsModal').then((m) => ({
+    default: m.KeyboardShortcutsModal,
+  })),
+);
 const OnboardingModal = React.lazy(() =>
   import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
+);
+const RebalanceDiffModal = React.lazy(() =>
+  import('./components/RebalanceDiffModal').then((m) => ({
+    default: m.RebalanceDiffModal,
+  })),
 );
 const SettingsBackupModal = React.lazy(() =>
   import('./components/SettingsBackupModal').then((m) => ({
@@ -84,15 +99,27 @@ const YearHeatmap = React.lazy(() =>
   import('./components/YearHeatmap').then((m) => ({ default: m.YearHeatmap })),
 );
 
+const VIEW_TABS = [
+  { id: 'today', label: 'Today' },
+  { id: 'week', label: 'Week' },
+  { id: 'month', label: 'Month' },
+  { id: 'tasks', label: 'Tasks' },
+  { id: 'overview', label: 'Overview' },
+] as const;
+
+type CalendarViewId = (typeof VIEW_TABS)[number]['id'];
+
 export function App() {
+  useThemePreference();
+
   const [selectedWeekStart, setSelectedWeekStart] = React.useState<string>('');
   const [selectedMonthStart, setSelectedMonthStart] = React.useState<string>(
     getMonthStart(getTodayISO()),
   );
-  const [calendarView, setCalendarView] = React.useState<
-    'week' | 'month' | 'tasks' | 'overview'
-  >('week');
+  const [calendarView, setCalendarView] = React.useState<CalendarViewId>('week');
   const [scrollToTodaySignal, setScrollToTodaySignal] = React.useState(0);
+  const [isShortcutsOpen, setIsShortcutsOpen] = React.useState(false);
+  const [isRebalanceDiffOpen, setIsRebalanceDiffOpen] = React.useState(false);
 
   // Filters
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -102,6 +129,8 @@ export function App() {
   const [showMobileFilters, setShowMobileFilters] = React.useState(false);
 
   const calendarSectionRef = React.useRef<HTMLElement | null>(null);
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const navActionsRef = React.useRef<{
     openMoveModal: (occ: TaskOccurrence, targetDate?: string) => void;
     openAddTask: () => void;
@@ -146,7 +175,7 @@ export function App() {
       Array.from(
         new Set([
           ...classes.map((c) => c.classCode),
-          ...tasks.map((t) => extractClassCode(t.id)),
+          ...tasks.map((t) => t.classCode || extractClassCode(t.id)),
         ]),
       ).sort(),
     [classes, tasks],
@@ -229,6 +258,72 @@ export function App() {
     [tasks, taskAttentionMap],
   );
 
+  const anyOverlayOpen =
+    store.isOnboardingOpen ||
+    isShortcutsOpen ||
+    isRebalanceDiffOpen ||
+    nav.catalogOpen ||
+    nav.addOpen ||
+    nav.settingsOpen ||
+    nav.aboutOpen ||
+    nav.pastDueOpen ||
+    Boolean(nav.activeTask) ||
+    Boolean(nav.activeMoveTarget) ||
+    Boolean(nav.activeSkipTarget);
+
+  useKeyboardShortcuts({
+    disabled: store.loading || !settings || anyOverlayOpen,
+    onAddTask: () => nav.openAddTask(),
+    onJumpToday: () => {
+      if (!settings) return;
+      const today = maxISO(todayIso, settings.horizonStartDate);
+      setSelectedWeekStart(getWeekStart(today, settings.weekStartsOn));
+      setSelectedMonthStart(getMonthStart(today));
+      setScrollToTodaySignal((n) => n + 1);
+    },
+    onPrevPeriod: () => {
+      if (!settings) return;
+      if (calendarView === 'week') {
+        const prev = addDays(selectedWeekStart, -7);
+        if (prev >= getWeekStart(settings.horizonStartDate, settings.weekStartsOn)) {
+          setSelectedWeekStart(prev);
+          setSelectedMonthStart(getMonthStart(addDays(prev, 3)));
+        }
+      } else if (calendarView === 'month') {
+        const prev = addMonths(selectedMonthStart, -1);
+        if (prev >= getMonthStart(settings.horizonStartDate)) {
+          setSelectedMonthStart(prev);
+          setSelectedWeekStart(getWeekStart(prev, settings.weekStartsOn));
+        }
+      }
+    },
+    onNextPeriod: () => {
+      if (!settings) return;
+      const end = addDays(settings.horizonStartDate, settings.horizonDays - 1);
+      if (calendarView === 'week') {
+        const next = addDays(selectedWeekStart, 7);
+        if (next <= getWeekStart(end, settings.weekStartsOn)) {
+          setSelectedWeekStart(next);
+          setSelectedMonthStart(getMonthStart(addDays(next, 3)));
+        }
+      } else if (calendarView === 'month') {
+        const next = addMonths(selectedMonthStart, 1);
+        if (next <= getMonthStart(end)) {
+          setSelectedMonthStart(next);
+          setSelectedWeekStart(getWeekStart(next, settings.weekStartsOn));
+        }
+      }
+    },
+    onFocusSearch: () => {
+      setShowMobileFilters(true);
+      window.requestAnimationFrame(() => searchInputRef.current?.focus());
+    },
+    onUndo: () => {
+      if (undoStack.length > 0) void store.handleUndo();
+    },
+    onOpenHelp: () => setIsShortcutsOpen(true),
+  });
+
   if (store.loading || !settings) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50">
@@ -274,8 +369,8 @@ export function App() {
       : formatMonthYear(selectedMonthStart);
   const periodSubtitle =
     calendarView === 'week'
-      ? 'Drag tasks between days, click a code for history, or use Move.'
-      : 'Tasks grouped week by week. Click any code for history & next date.';
+      ? 'Drag tasks between days, click a task for history, or use Move.'
+      : 'Tasks grouped week by week. Click any task for history & next date.';
   const disablePrevPeriod =
     calendarView === 'week'
       ? selectedWeekStart <= firstWeek
@@ -315,6 +410,40 @@ export function App() {
     if (fromBottom) scrollToCalendarTop();
   };
 
+  const selectViewTab = (nextView: CalendarViewId) => {
+    if (nextView === 'week') {
+      const selectedWeekEnd = addDays(selectedWeekStart, 6);
+      const selectedMonthEnd = addDays(addMonths(selectedMonthStart, 1), -1);
+      if (
+        selectedWeekStart > selectedMonthEnd ||
+        selectedWeekEnd < selectedMonthStart
+      ) {
+        selectWeek(getWeekStart(selectedMonthStart, settings.weekStartsOn));
+      }
+    } else if (nextView === 'month') {
+      setSelectedMonthStart(getMonthStart(addDays(selectedWeekStart, 3)));
+    }
+    setCalendarView(nextView);
+  };
+
+  const handleTablistKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const currentIdx = VIEW_TABS.findIndex((t) => t.id === calendarView);
+    if (currentIdx === -1) return;
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % VIEW_TABS.length;
+    else if (e.key === 'ArrowLeft')
+      nextIdx = (currentIdx - 1 + VIEW_TABS.length) % VIEW_TABS.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = VIEW_TABS.length - 1;
+
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const targetTab = VIEW_TABS[nextIdx];
+      selectViewTab(targetTab.id);
+      tabRefs.current[nextIdx]?.focus();
+    }
+  };
+
   const activeFilterCount =
     (classFilter !== 'ALL' ? 1 : 0) +
     (cadenceFilter !== 'ALL' ? 1 : 0) +
@@ -329,7 +458,7 @@ export function App() {
       {toast && (
         <div
           role="status"
-          className={`fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg sm:inset-x-auto sm:top-20 sm:right-6 sm:bottom-auto ${
+          className={`fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg sm:inset-x-auto sm:top-20 sm:right-6 sm:bottom-auto ${
             toast.tone === 'success'
               ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
               : toast.tone === 'warning'
@@ -337,16 +466,27 @@ export function App() {
                 : 'border-indigo-200 bg-indigo-50 text-indigo-900'
           }`}
         >
-          <span>{toast.text}</span>
-          {undoStack.length > 0 && (
-            <button
-              type="button"
-              onClick={store.handleUndo}
-              className="shrink-0 cursor-pointer rounded bg-white/80 px-2 py-1 font-semibold underline hover:bg-white"
-            >
-              Undo
-            </button>
-          )}
+          <span className="min-w-0 flex-1">{toast.text}</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {toast.hasDiff && store.lastRebalanceDiff && (
+              <button
+                type="button"
+                onClick={() => setIsRebalanceDiffOpen(true)}
+                className="cursor-pointer rounded bg-white/90 px-2 py-1 font-semibold underline hover:bg-white"
+              >
+                See what changed
+              </button>
+            )}
+            {undoStack.length > 0 && (
+              <button
+                type="button"
+                onClick={store.handleUndo}
+                className="cursor-pointer rounded bg-white/80 px-2 py-1 font-semibold underline hover:bg-white"
+              >
+                Undo
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -500,12 +640,18 @@ export function App() {
               ) : (
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    {calendarView === 'tasks' ? 'Tasks & History' : 'Year Overview'}
+                    {calendarView === 'today'
+                      ? 'Today Focus'
+                      : calendarView === 'tasks'
+                        ? 'Tasks & History'
+                        : 'Year Overview'}
                   </h2>
                   <p className="hidden text-xs text-slate-600 sm:block">
-                    {calendarView === 'tasks'
-                      ? 'Inspect next scheduled dates, last completed dates, and totals.'
-                      : 'Conflict metrics, peak daily load, and year-at-a-glance activity.'}
+                    {calendarView === 'today'
+                      ? "Today's due tasks, overdue catch-up, and upcoming 3-day preview."
+                      : calendarView === 'tasks'
+                        ? 'Inspect next scheduled dates, last completed dates, and totals.'
+                        : 'Conflict metrics, peak daily load, and year-at-a-glance activity.'}
                   </p>
                 </div>
               )}
@@ -514,76 +660,32 @@ export function App() {
                 <div
                   role="tablist"
                   aria-label="Schedule view"
-                  className="grid w-full grid-cols-4 rounded-lg border border-slate-300 bg-white p-0.5 sm:inline-flex sm:w-auto sm:shrink-0"
+                  onKeyDown={handleTablistKeyDown}
+                  className="flex w-full flex-nowrap overflow-x-auto rounded-lg border border-slate-300 bg-white p-0.5 sm:inline-flex sm:w-auto sm:shrink-0"
                 >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={calendarView === 'week'}
-                    onClick={() => {
-                      const selectedWeekEnd = addDays(selectedWeekStart, 6);
-                      const selectedMonthEnd = addDays(
-                        addMonths(selectedMonthStart, 1),
-                        -1,
-                      );
-                      if (
-                        selectedWeekStart > selectedMonthEnd ||
-                        selectedWeekEnd < selectedMonthStart
-                      ) {
-                        selectWeek(getWeekStart(selectedMonthStart, settings.weekStartsOn));
-                      }
-                      setCalendarView('week');
-                    }}
-                    className={`min-h-10 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold sm:min-h-11 sm:px-3 ${
-                      calendarView === 'week'
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Week
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={calendarView === 'month'}
-                    onClick={() => {
-                      setSelectedMonthStart(getMonthStart(addDays(selectedWeekStart, 3)));
-                      setCalendarView('month');
-                    }}
-                    className={`min-h-10 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold sm:min-h-11 sm:px-3 ${
-                      calendarView === 'month'
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Month
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={calendarView === 'tasks'}
-                    onClick={() => setCalendarView('tasks')}
-                    className={`min-h-10 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold sm:min-h-11 sm:px-3 ${
-                      calendarView === 'tasks'
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Tasks
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={calendarView === 'overview'}
-                    onClick={() => setCalendarView('overview')}
-                    className={`min-h-10 cursor-pointer rounded-md px-2 py-1.5 text-xs font-semibold sm:min-h-11 sm:px-3 ${
-                      calendarView === 'overview'
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    Overview
-                  </button>
+                  {VIEW_TABS.map((tab, idx) => {
+                    const selected = calendarView === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        ref={(el) => {
+                          tabRefs.current[idx] = el;
+                        }}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        tabIndex={selected ? 0 : -1}
+                        onClick={() => selectViewTab(tab.id)}
+                        className={`min-h-10 flex-1 shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap sm:min-h-11 sm:flex-none sm:px-3 ${
+                          selected
+                            ? 'bg-slate-900 text-white'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
                 </div>
 
                 {(calendarView === 'week' || calendarView === 'month') && (
@@ -711,10 +813,11 @@ export function App() {
                 <div className="relative col-span-2 sm:col-span-1">
                   <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400 sm:top-2" />
                   <input
+                    ref={searchInputRef}
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search code or label..."
+                    placeholder="Search tasks (press /)"
                     aria-label="Search tasks"
                     className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-2.5 pl-8 text-base focus:border-indigo-500 focus:outline-none sm:w-44 sm:py-1.5 sm:text-xs"
                   />
@@ -752,13 +855,40 @@ export function App() {
               </div>
             </div>
 
-            {(calendarView === 'week' || calendarView === 'month') && (
+            {(calendarView === 'week' || calendarView === 'month') && tasks.length > 0 && (
               <PeriodSnapshotStrip mode={calendarView} metrics={activeSnapshot} />
             )}
           </section>
 
-          {/* Main View Content */}
-          {calendarView === 'week' && (
+          {/* Clean-Slate Empty State */}
+          {tasks.length === 0 ? (
+            <EmptyScheduleState
+              onAddFirstTask={nav.openAddTask}
+              onSelectStarterPack={(packId) =>
+                void store.handleApplyStarterPack(packId, 'replace')
+              }
+            />
+          ) : (
+            <>
+              {/* Main View Content */}
+              {calendarView === 'today' && (
+                <TodayFocusView
+                  todayIso={todayIso}
+                  occurrences={filteredOccurrences}
+                  overdueOccurrences={overdueOccurrences}
+                  tasks={tasks}
+                  classes={classes}
+                  settings={settings}
+                  taskAttentionMap={taskAttentionMap}
+                  onToggleComplete={store.handleToggleComplete}
+                  onRequestSkip={nav.openSkipModal}
+                  onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
+                  onSelectTask={nav.openTaskDetail}
+                  onOpenPastDue={nav.openPastDue}
+                />
+              )}
+
+              {calendarView === 'week' && (
             <>
               <WeeklyCalendar
                 weekStart={selectedWeekStart}
@@ -927,6 +1057,8 @@ export function App() {
               </React.Suspense>
             </div>
           )}
+            </>
+          )}
         </main>
 
         {/* About Us & Feedback Footer */}
@@ -993,6 +1125,16 @@ export function App() {
               >
                 <Compass className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
                 Quick Tour
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsShortcutsOpen(true)}
+                title="Keyboard shortcuts (?)"
+                className="hidden min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:inline-flex"
+              >
+                <Keyboard className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                Shortcuts
               </button>
             </div>
           </div>
@@ -1081,6 +1223,7 @@ export function App() {
         onClose={nav.closeTaskDetail}
         onToggleComplete={store.handleToggleComplete}
         onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
+        onUpdateOccurrenceNote={store.handleUpdateOccurrenceNote}
         onEditTask={(taskId) => nav.openCatalog(taskId)}
         asPage={nav.isMobile}
       />
@@ -1124,6 +1267,9 @@ export function App() {
             onUpdateSettings={(next) =>
               store.handleUpdateSettings(next, selectedWeekStart)
             }
+            onApplyStarterPack={(packId, mode) =>
+              void store.handleApplyStarterPack(packId, mode)
+            }
             onExportJson={store.handleExportJson}
             onImportJson={store.handleImportJson}
             onResetSeed={store.handleResetSeed}
@@ -1161,6 +1307,28 @@ export function App() {
         </React.Suspense>
       )}
 
+      {isShortcutsOpen && (
+        <React.Suspense fallback={null}>
+          <KeyboardShortcutsModal
+            isOpen={isShortcutsOpen}
+            onClose={() => setIsShortcutsOpen(false)}
+          />
+        </React.Suspense>
+      )}
+
+      {isRebalanceDiffOpen && store.lastRebalanceDiff && (
+        <React.Suspense fallback={null}>
+          <RebalanceDiffModal
+            isOpen={isRebalanceDiffOpen}
+            report={store.lastRebalanceDiff}
+            classes={classes}
+            canUndo={undoStack.length > 0}
+            onUndo={store.handleUndo}
+            onClose={() => setIsRebalanceDiffOpen(false)}
+          />
+        </React.Suspense>
+      )}
+
       <PastDueModal
         isOpen={nav.pastDueOpen}
         onClose={nav.closePastDue}
@@ -1170,6 +1338,8 @@ export function App() {
         classes={classes}
         todayIso={todayIso}
         onMarkDone={store.handleToggleComplete}
+        onBulkMarkDone={store.handleBulkMarkDone}
+        onBulkSkipAll={store.handleBulkSkipAll}
         onMoveToDate={(occ, suggestedDate) => nav.openMoveModal(occ, suggestedDate)}
         onRequestSkip={nav.openSkipModal}
         asPage={nav.isMobile}
