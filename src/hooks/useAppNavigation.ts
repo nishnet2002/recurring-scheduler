@@ -1,0 +1,317 @@
+import React from 'react';
+import type { TaskDefinition, TaskOccurrence } from '../types/schedule';
+import {
+  type AppRoute,
+  parseRouteHash,
+  serializeRouteHash,
+} from '../utils/mobileRoute';
+import { useIsMobile } from './useIsMobile';
+
+interface UseAppNavigationArgs {
+  tasks: TaskDefinition[];
+  occurrences: TaskOccurrence[];
+  isOnboardingOpen: boolean;
+}
+
+export function useAppNavigation({
+  tasks,
+  occurrences,
+  isOnboardingOpen,
+}: UseAppNavigationArgs) {
+  const isMobile = useIsMobile();
+  const [mobileRoute, setMobileRoute] = React.useState<AppRoute>(() =>
+    typeof window !== 'undefined' ? parseRouteHash(window.location.hash) : { kind: 'home' },
+  );
+  const savedHomeScrollYRef = React.useRef(0);
+
+  const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
+  const [catalogEditTaskId, setCatalogEditTaskId] = React.useState<string | null>(null);
+  const [isAddOpen, setIsAddOpen] = React.useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
+  const [isAboutOpen, setIsAboutOpen] = React.useState(false);
+  const [isPastDueOpen, setIsPastDueOpen] = React.useState(false);
+  const [moveTarget, setMoveTarget] = React.useState<{
+    occ: TaskOccurrence;
+    targetDate?: string;
+  } | null>(null);
+  const [skipTarget, setSkipTarget] = React.useState<TaskOccurrence | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.history.state?.rsApp) {
+      window.history.replaceState(
+        {
+          rsApp: true,
+          rsDepth: parseRouteHash(window.location.hash).kind === 'home' ? 0 : 1,
+        },
+        '',
+        window.location.href,
+      );
+    }
+    const handlePopState = () => {
+      const next = parseRouteHash(window.location.hash);
+      setMobileRoute(next);
+      if (next.kind === 'home') {
+        const y = savedHomeScrollYRef.current;
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: y, behavior: 'auto' });
+        });
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const pushMobileRoute = React.useCallback((next: AppRoute) => {
+    if (typeof window === 'undefined') return;
+    const current = parseRouteHash(window.location.hash);
+    if (current.kind === 'home') {
+      savedHomeScrollYRef.current = window.scrollY;
+    }
+    const currentDepth =
+      typeof window.history.state?.rsDepth === 'number'
+        ? window.history.state.rsDepth
+        : 0;
+    const hash = serializeRouteHash(next);
+    window.history.pushState(
+      { rsApp: true, rsDepth: currentDepth + 1 },
+      '',
+      hash,
+    );
+    setMobileRoute(next);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, []);
+
+  const goMobileBack = React.useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const state = window.history.state;
+    if (state?.rsApp && typeof state.rsDepth === 'number' && state.rsDepth > 0) {
+      window.history.back();
+      return;
+    }
+    window.history.replaceState({ rsApp: true, rsDepth: 0 }, '', '#/');
+    setMobileRoute({ kind: 'home' });
+    const y = savedHomeScrollYRef.current;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: y, behavior: 'auto' });
+    });
+  }, []);
+
+  const openCatalog = React.useCallback(
+    (editTaskId?: string) => {
+      if (isMobile) {
+        pushMobileRoute(
+          editTaskId ? { kind: 'catalog', editTaskId } : { kind: 'catalog' },
+        );
+      } else {
+        setCatalogEditTaskId(editTaskId ?? null);
+        if (editTaskId) setSelectedTaskId(null);
+        setIsCatalogOpen(true);
+      }
+    },
+    [isMobile, pushMobileRoute],
+  );
+
+  const openAddTask = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'add' });
+    else setIsAddOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
+  const openSettings = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'settings' });
+    else setIsSettingsOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
+  const openAbout = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'about' });
+    else setIsAboutOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
+  const openPastDue = React.useCallback(() => {
+    if (isMobile) pushMobileRoute({ kind: 'catch-up' });
+    else setIsPastDueOpen(true);
+  }, [isMobile, pushMobileRoute]);
+
+  const openTaskDetail = React.useCallback(
+    (taskId: string) => {
+      if (isMobile) pushMobileRoute({ kind: 'task', taskId });
+      else setSelectedTaskId(taskId);
+    },
+    [isMobile, pushMobileRoute],
+  );
+
+  const openMoveModal = React.useCallback(
+    (occ: TaskOccurrence, targetDate?: string) => {
+      if (isMobile) {
+        pushMobileRoute({
+          kind: 'move',
+          occurrenceId: occ.occurrenceId,
+          targetDate,
+        });
+      } else {
+        setMoveTarget({ occ, targetDate });
+      }
+    },
+    [isMobile, pushMobileRoute],
+  );
+
+  const openSkipModal = React.useCallback(
+    (occ: TaskOccurrence) => {
+      if (isMobile) {
+        pushMobileRoute({ kind: 'skip', occurrenceId: occ.occurrenceId });
+      } else {
+        setSkipTarget(occ);
+      }
+    },
+    [isMobile, pushMobileRoute],
+  );
+
+  const closeCatalog = React.useCallback(() => {
+    if (isMobile) {
+      goMobileBack();
+    } else {
+      setIsCatalogOpen(false);
+      setCatalogEditTaskId(null);
+    }
+  }, [isMobile, goMobileBack]);
+
+  const closeTaskDetail = React.useCallback(() => {
+    if (isMobile) goMobileBack();
+    else setSelectedTaskId(null);
+  }, [isMobile, goMobileBack]);
+
+  const closeAddTask = React.useCallback(() => {
+    if (isMobile) goMobileBack();
+    else setIsAddOpen(false);
+  }, [isMobile, goMobileBack]);
+
+  const closeMoveModal = React.useCallback(() => {
+    if (isMobile) goMobileBack();
+    else setMoveTarget(null);
+  }, [isMobile, goMobileBack]);
+
+  const closeSkipModal = React.useCallback(() => {
+    if (isMobile) goMobileBack();
+    else setSkipTarget(null);
+  }, [isMobile, goMobileBack]);
+
+  const closeSettings = React.useCallback(() => {
+    if (isMobile) goMobileBack();
+    else setIsSettingsOpen(false);
+  }, [isMobile, goMobileBack]);
+
+  const closeAbout = React.useCallback(() => {
+    if (isMobile) goMobileBack();
+    else setIsAboutOpen(false);
+  }, [isMobile, goMobileBack]);
+
+  const closePastDue = React.useCallback(() => {
+    if (isMobile) goMobileBack();
+    else setIsPastDueOpen(false);
+  }, [isMobile, goMobileBack]);
+
+  const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+
+  const isMobilePageOpen = isMobile && mobileRoute.kind !== 'home';
+  const hideForMobileOnboarding = isMobile && isOnboardingOpen;
+
+  const activeTaskId = hideForMobileOnboarding
+    ? null
+    : isMobile
+      ? mobileRoute.kind === 'task'
+        ? mobileRoute.taskId
+        : null
+      : selectedTaskId;
+  const activeTask = activeTaskId ? taskMap.get(activeTaskId) ?? null : null;
+
+  const activeMoveTarget = hideForMobileOnboarding
+    ? null
+    : isMobile
+      ? mobileRoute.kind === 'move'
+        ? (() => {
+            const occ = occurrences.find(
+              (o) => o.occurrenceId === mobileRoute.occurrenceId,
+            );
+            return occ ? { occ, targetDate: mobileRoute.targetDate } : null;
+          })()
+        : null
+      : moveTarget;
+
+  const activeSkipTarget = hideForMobileOnboarding
+    ? null
+    : isMobile
+      ? mobileRoute.kind === 'skip'
+        ? occurrences.find((o) => o.occurrenceId === mobileRoute.occurrenceId) ?? null
+        : null
+      : skipTarget;
+
+  const skipTaskDef = activeSkipTarget
+    ? taskMap.get(activeSkipTarget.taskId) ?? null
+    : null;
+
+  const catalogOpen =
+    !hideForMobileOnboarding &&
+    (isMobile ? mobileRoute.kind === 'catalog' : isCatalogOpen);
+  const activeCatalogEditTaskId = isMobile
+    ? mobileRoute.kind === 'catalog'
+      ? mobileRoute.editTaskId ?? null
+      : null
+    : catalogEditTaskId;
+  const addOpen =
+    !hideForMobileOnboarding && (isMobile ? mobileRoute.kind === 'add' : isAddOpen);
+  const settingsOpen =
+    !hideForMobileOnboarding &&
+    (isMobile ? mobileRoute.kind === 'settings' : isSettingsOpen);
+  const aboutOpen =
+    !hideForMobileOnboarding && (isMobile ? mobileRoute.kind === 'about' : isAboutOpen);
+  const pastDueOpen =
+    !hideForMobileOnboarding &&
+    (isMobile ? mobileRoute.kind === 'catch-up' : isPastDueOpen);
+
+  const hasResolvedMobilePage =
+    !isMobile ||
+    mobileRoute.kind === 'home' ||
+    mobileRoute.kind === 'catalog' ||
+    mobileRoute.kind === 'add' ||
+    mobileRoute.kind === 'settings' ||
+    mobileRoute.kind === 'about' ||
+    mobileRoute.kind === 'catch-up' ||
+    (mobileRoute.kind === 'task' && Boolean(activeTask)) ||
+    (mobileRoute.kind === 'move' && Boolean(activeMoveTarget)) ||
+    (mobileRoute.kind === 'skip' && Boolean(activeSkipTarget && skipTaskDef));
+
+  const showHomeShell =
+    (!isMobilePageOpen || !hasResolvedMobilePage) && !hideForMobileOnboarding;
+
+  return {
+    isMobile,
+    showHomeShell,
+    catalogOpen,
+    activeCatalogEditTaskId,
+    addOpen,
+    settingsOpen,
+    aboutOpen,
+    pastDueOpen,
+    activeTask,
+    activeMoveTarget,
+    activeSkipTarget,
+    skipTaskDef,
+    openCatalog,
+    openAddTask,
+    openSettings,
+    openAbout,
+    openPastDue,
+    openTaskDetail,
+    openMoveModal,
+    openSkipModal,
+    closeCatalog,
+    closeTaskDetail,
+    closeAddTask,
+    closeMoveModal,
+    closeSkipModal,
+    closeSettings,
+    closeAbout,
+    closePastDue,
+  };
+}

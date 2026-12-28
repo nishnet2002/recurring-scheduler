@@ -3,22 +3,26 @@ import React from 'react';
 interface NativeDialogProps {
   isOpen: boolean;
   onClose: () => void;
-  ariaLabelledBy: string;
+  ariaLabelledBy?: string;
+  ariaLabel?: string;
   closedBy?: 'any' | 'closerequest' | 'none';
   maxWidthClass?: string;
+  variant?: 'modal' | 'drawer';
   children: React.ReactNode;
 }
 
 /**
- * Accessible native <dialog> modal wrapper using showModal(), closedby light-dismiss
+ * Accessible native <dialog> overlay wrapper using showModal(), closedby light-dismiss
  * with Safari pointerdown/pointerup fallback, and CSS overscroll containment.
  */
 export const NativeDialog: React.FC<NativeDialogProps> = ({
   isOpen,
   onClose,
   ariaLabelledBy,
+  ariaLabel,
   closedBy = 'any',
   maxWidthClass = 'max-w-lg',
+  variant = 'modal',
   children,
 }) => {
   const dialogRef = React.useRef<HTMLDialogElement | null>(null);
@@ -100,12 +104,18 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
 
   if (!isOpen) return null;
 
+  const layoutClass =
+    variant === 'drawer'
+      ? `ml-auto mr-0 my-0 h-dvh max-h-dvh w-full ${maxWidthClass} rounded-none border-l border-slate-200`
+      : `m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1.5rem)] ${maxWidthClass} rounded-2xl border border-slate-200 sm:max-h-[calc(100dvh-2rem)]`;
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={ariaLabelledBy}
+      aria-label={ariaLabelledBy ? undefined : ariaLabel}
       {...({ closedby: closedBy } as Record<string, string>)}
-      className={`rs-modal m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] ${maxWidthClass} overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl sm:max-h-[calc(100dvh-2rem)]`}
+      className={`rs-modal ${layoutClass} overflow-y-auto bg-white p-0 text-slate-900 shadow-2xl`}
     >
       {children}
     </dialog>

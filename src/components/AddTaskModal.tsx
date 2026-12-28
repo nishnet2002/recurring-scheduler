@@ -5,7 +5,6 @@ import {
   extractClassCode,
   getDefaultClassColor,
 } from '../data/seedData';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   CadenceType,
@@ -16,6 +15,7 @@ import type {
 import { getTodayISO } from '../utils/dates';
 import { EffortWeightPicker } from './EffortWeightPicker';
 import { MobilePageShell } from './MobilePageShell';
+import { NativeDialog } from './NativeDialog';
 import { WeekdayRulePicker } from './WeekdayRulePicker';
 
 interface AddTaskModalProps {
@@ -39,7 +39,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
-  useBodyScrollLock(isOpen && !isPageMode);
+  const titleId = React.useId();
 
   const [code, setCode] = React.useState('');
   const [label, setLabel] = React.useState('');
@@ -290,50 +290,48 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-2 backdrop-blur-[1px] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Add a task"
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy={titleId}
+      maxWidthClass="max-w-lg"
     >
-      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4">
-          <div className="flex items-center gap-2">
-            <CalendarPlus className="h-5 w-5 text-indigo-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Add a recurring task
-            </h2>
-          </div>
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
+        <div className="flex items-center gap-2">
+          <CalendarPlus className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+          <h1 id={titleId} className="text-base font-bold text-slate-900">
+            Add a recurring task
+          </h1>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          aria-label="Close modal"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-5">
+        {formFields}
+
+        <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-            aria-label="Close modal"
+            className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <X className="h-5 w-5" />
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
+            Add task
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5">
-          {formFields}
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-            >
-              Add task
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </NativeDialog>
   );
 };

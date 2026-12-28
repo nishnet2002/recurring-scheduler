@@ -384,7 +384,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             onClick={() => onToggleComplete(occ)}
                             className="inline-flex cursor-pointer items-center gap-0.5 rounded px-1 py-0.5 text-slate-600 hover:bg-emerald-100 hover:text-slate-900"
                             title="Reopen task"
-                            aria-label={`Reopen ${task.id} on ${dateIso}`}
+                            aria-label={`Undo ${task.id} on ${dateIso}`}
                           >
                             <RotateCcw className="h-3 w-3" />
                             Undo
@@ -406,7 +406,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             onClick={() => onToggleComplete(occ)}
                             className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-emerald-600"
                             title="Mark done"
-                            aria-label={`Complete ${task.id} on ${dateIso}`}
+                            aria-label={`Mark ${task.id} done on ${dateIso}`}
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             <span>Done</span>

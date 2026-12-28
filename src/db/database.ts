@@ -4,16 +4,20 @@ import {
   createSeedSettings,
   createSeedTasks,
   extractClassCode,
+  getDefaultClassColor,
 } from '../data/seedData';
 import { generateInitialSchedule } from '../engine/scheduler';
 import type {
+  CadenceType,
   ClassMetadata,
+  OccurrenceStatus,
   ScheduleExportBundle,
   ScheduleSettings,
+  SkipPolicy,
   TaskDefinition,
   TaskOccurrence,
 } from '../types/schedule';
-import { getTodayISO } from '../utils/dates';
+import { formatUTCDateISO, getTodayISO, parseISODateUTC } from '../utils/dates';
 import { normalizeAllowedWeekdays } from '../utils/weekdayRules';
 
 interface MetaRecord {
@@ -21,10 +25,69 @@ interface MetaRecord {
   value: unknown;
 }
 
+const VALID_CADENCES = new Set<CadenceType>([
+  'every_n_days',
+  'weekly',
+  'biweekly',
+  'every_4_weeks',
+  'monthly',
+]);
+const VALID_SKIP_POLICIES = new Set<SkipPolicy>(['skip_cycle', 'reschedule_soonest']);
+const VALID_STATUSES = new Set<OccurrenceStatus>(['pending', 'completed', 'skipped']);
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+export function isValidISODate(value: unknown): value is string {
+  if (typeof value !== 'string' || !ISO_DATE_RE.test(value)) return false;
+  const ms = parseISODateUTC(value);
+  if (!Number.isFinite(ms)) return false;
+  return formatUTCDateISO(ms) === value;
+}
+
+function occurrenceChanged(a: TaskOccurrence, b: TaskOccurrence): boolean {
+  return (
+    a.taskId !== b.taskId ||
+    a.scheduledDate !== b.scheduledDate ||
+    a.originalDate !== b.originalDate ||
+    a.status !== b.status ||
+    a.isPinned !== b.isPinned ||
+    a.completedAt !== b.completedAt ||
+    a.skippedAt !== b.skippedAt ||
+    a.note !== b.note
+  );
+}
+
+function computeOccurrenceDelta(
+  prevOccurrences: TaskOccurrence[],
+  nextOccurrences: TaskOccurrence[],
+): { toPut: TaskOccurrence[]; toDeleteIds: string[] } {
+  const prevById = new Map(prevOccurrences.map((o) => [o.occurrenceId, o]));
+  const nextIds = new Set<string>();
+  const toPut: TaskOccurrence[] = [];
+
+  for (const occ of nextOccurrences) {
+    nextIds.add(occ.occurrenceId);
+    const prev = prevById.get(occ.occurrenceId);
+    if (!prev || occurrenceChanged(prev, occ)) {
+      toPut.push(occ);
+    }
+  }
+
+  const toDeleteIds: string[] = [];
+  for (const prev of prevOccurrences) {
+    if (!nextIds.has(prev.occurrenceId)) {
+      toDeleteIds.push(prev.occurrenceId);
+    }
+  }
+
+  return { toPut, toDeleteIds };
+}
+
 class RecurringSchedulerDB extends Dexie {
   classes!: Table<ClassMetadata, string>;
   tasks!: Table<TaskDefinition, string>;
   occurrences!: Table<TaskOccurrence, string>;
+  archivedOccurrences!: Table<TaskOccurrence, string>;
   meta!: Table<MetaRecord, string>;
 
   constructor(dbName = 'recurring_scheduler_db') {
@@ -35,12 +98,21 @@ class RecurringSchedulerDB extends Dexie {
       occurrences: '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
       meta: '&key',
     });
+    this.version(2).stores({
+      classes: '&classCode',
+      tasks: '&id, classCode, cadenceType, isActive',
+      occurrences:
+        '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate], [status+scheduledDate]',
+      archivedOccurrences:
+        '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
+      meta: '&key',
+    });
   }
 }
 
 export const db = new RecurringSchedulerDB();
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export interface LoadedAppState {
   classes: ClassMetadata[];
@@ -94,6 +166,183 @@ export async function setOnboardingCompleted(
   targetDb: RecurringSchedulerDB = db,
 ): Promise<void> {
   await targetDb.meta.put({ key: 'onboardingCompleted', value: completed });
+}
+
+export async function getLastBackupAt(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<string | null> {
+  const record = await targetDb.meta.get('lastBackupAt');
+  return typeof record?.value === 'string' ? record.value : null;
+}
+
+export async function setLastBackupAt(
+  isoTimestamp: string,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  await targetDb.meta.put({ key: 'lastBackupAt', value: isoTimestamp });
+}
+
+/**
+ * Granular single-row update for Done/Pin/Note toggles without clearing tables.
+ */
+export async function updateOccurrenceRecord(
+  occurrence: TaskOccurrence,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  await targetDb.transaction('rw', targetDb.occurrences, targetDb.meta, async () => {
+    await targetDb.occurrences.put(occurrence);
+    await targetDb.meta.put({ key: 'lastSavedAt', value: new Date().toISOString() });
+  });
+}
+
+/**
+ * Incremental occurrence delta write (and optional settings update) for moves, skips,
+ * rebalances, and rolling horizon extensions.
+ */
+export async function saveOccurrenceDelta(
+  prevOccurrences: TaskOccurrence[],
+  nextOccurrences: TaskOccurrence[],
+  nextSettings?: ScheduleSettings,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<{ putCount: number; deletedCount: number }> {
+  const { toPut, toDeleteIds } = computeOccurrenceDelta(prevOccurrences, nextOccurrences);
+  await targetDb.transaction('rw', targetDb.occurrences, targetDb.meta, async () => {
+    if (toDeleteIds.length > 0) await targetDb.occurrences.bulkDelete(toDeleteIds);
+    if (toPut.length > 0) await targetDb.occurrences.bulkPut(toPut);
+    if (nextSettings) {
+      await targetDb.meta.put({ key: 'settings', value: nextSettings });
+    }
+    await targetDb.meta.put({ key: 'initialized', value: true });
+    await targetDb.meta.put({ key: 'schemaVersion', value: CURRENT_SCHEMA_VERSION });
+    await targetDb.meta.put({ key: 'lastSavedAt', value: new Date().toISOString() });
+  });
+  return { putCount: toPut.length, deletedCount: toDeleteIds.length };
+}
+
+/**
+ * Incremental class metadata update without touching tasks or occurrences.
+ */
+export async function saveClassesMetadata(
+  classes: ClassMetadata[],
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  await targetDb.transaction('rw', targetDb.classes, targetDb.meta, async () => {
+    const existing = await targetDb.classes.toArray();
+    const nextCodes = new Set(classes.map((c) => c.classCode));
+    const removed = existing
+      .filter((c) => !nextCodes.has(c.classCode))
+      .map((c) => c.classCode);
+    if (removed.length > 0) await targetDb.classes.bulkDelete(removed);
+    if (classes.length > 0) await targetDb.classes.bulkPut(classes);
+    await targetDb.meta.put({ key: 'lastSavedAt', value: new Date().toISOString() });
+  });
+}
+
+/**
+ * Incremental task add/edit + occurrence delta write.
+ */
+export async function saveTaskAndDelta(
+  task: TaskDefinition,
+  classes: ClassMetadata[],
+  prevOccurrences: TaskOccurrence[],
+  nextOccurrences: TaskOccurrence[],
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  const { toPut, toDeleteIds } = computeOccurrenceDelta(prevOccurrences, nextOccurrences);
+  await targetDb.transaction(
+    'rw',
+    targetDb.classes,
+    targetDb.tasks,
+    targetDb.occurrences,
+    targetDb.meta,
+    async () => {
+      await targetDb.tasks.put(task);
+      if (classes.length > 0) await targetDb.classes.bulkPut(classes);
+      if (toDeleteIds.length > 0) await targetDb.occurrences.bulkDelete(toDeleteIds);
+      if (toPut.length > 0) await targetDb.occurrences.bulkPut(toPut);
+      await targetDb.meta.put({ key: 'initialized', value: true });
+      await targetDb.meta.put({ key: 'lastSavedAt', value: new Date().toISOString() });
+    },
+  );
+}
+
+/**
+ * Incremental task deletion + occurrence delta write.
+ */
+export async function deleteTaskAndDelta(
+  taskId: string,
+  prevOccurrences: TaskOccurrence[],
+  nextOccurrences: TaskOccurrence[],
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  const { toPut, toDeleteIds } = computeOccurrenceDelta(prevOccurrences, nextOccurrences);
+  await targetDb.transaction(
+    'rw',
+    targetDb.tasks,
+    targetDb.occurrences,
+    targetDb.meta,
+    async () => {
+      await targetDb.tasks.delete(taskId);
+      if (toDeleteIds.length > 0) await targetDb.occurrences.bulkDelete(toDeleteIds);
+      if (toPut.length > 0) await targetDb.occurrences.bulkPut(toPut);
+      await targetDb.meta.put({ key: 'lastSavedAt', value: new Date().toISOString() });
+    },
+  );
+}
+
+/**
+ * Indexed date-range query against occurrences.scheduledDate (Dexie v2).
+ */
+export async function loadOccurrencesInRange(
+  fromIso: string,
+  toIso: string,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<TaskOccurrence[]> {
+  return targetDb.occurrences
+    .where('scheduledDate')
+    .between(fromIso, toIso, true, true)
+    .toArray();
+}
+
+/**
+ * Moves completed/skipped occurrences strictly older than cutoffIso into the
+ * archivedOccurrences table while leaving pending items untouched.
+ */
+export async function archiveOccurrencesBefore(
+  cutoffIso: string,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<number> {
+  const candidates = await targetDb.occurrences
+    .where('scheduledDate')
+    .below(cutoffIso)
+    .filter((o) => o.status === 'completed' || o.status === 'skipped')
+    .toArray();
+
+  if (candidates.length === 0) return 0;
+
+  await targetDb.transaction(
+    'rw',
+    targetDb.occurrences,
+    targetDb.archivedOccurrences,
+    targetDb.meta,
+    async () => {
+      await targetDb.archivedOccurrences.bulkPut(candidates);
+      await targetDb.occurrences.bulkDelete(candidates.map((o) => o.occurrenceId));
+      await targetDb.meta.put({ key: 'lastArchivedAt', value: new Date().toISOString() });
+    },
+  );
+
+  return candidates.length;
+}
+
+export async function loadArchivedOccurrences(
+  taskId?: string,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<TaskOccurrence[]> {
+  const rows = taskId
+    ? await targetDb.archivedOccurrences.where('taskId').equals(taskId).toArray()
+    : await targetDb.archivedOccurrences.toArray();
+  return rows.sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate));
 }
 
 export async function saveFullState(
@@ -150,36 +399,206 @@ export function createExportBundle(state: LoadedAppState): ScheduleExportBundle 
   };
 }
 
+/**
+ * Direct IndexedDB export used by AppErrorBoundary for emergency recovery backups
+ * even if React UI state fails to render.
+ */
+export async function exportCurrentDatabaseBundle(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<ScheduleExportBundle> {
+  const [classes, tasks, activeOccs, archivedOccs, settingsMeta] = await Promise.all([
+    targetDb.classes.toArray(),
+    targetDb.tasks.toArray(),
+    targetDb.occurrences.toArray(),
+    targetDb.archivedOccurrences.toArray().catch(() => [] as TaskOccurrence[]),
+    targetDb.meta.get('settings'),
+  ]);
+  const settings =
+    (settingsMeta?.value as ScheduleSettings | undefined) ?? createSeedSettings();
+  const mergedOccs = [...archivedOccs, ...activeOccs];
+  return createExportBundle({ classes, tasks, occurrences: mergedOccs, settings });
+}
+
 export function validateImportBundle(raw: unknown): LoadedAppState {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new Error('Invalid JSON backup structure.');
   }
-  const obj = raw as Partial<ScheduleExportBundle>;
-  if (!Array.isArray(obj.tasks) || !Array.isArray(obj.occurrences) || !obj.settings) {
+  const obj = raw as Record<string, unknown>;
+  if (
+    !Array.isArray(obj.tasks) ||
+    !Array.isArray(obj.occurrences) ||
+    !obj.settings ||
+    typeof obj.settings !== 'object' ||
+    Array.isArray(obj.settings)
+  ) {
     throw new Error('Backup must contain tasks, occurrences, and settings.');
   }
 
-  const normalizedTasks: TaskDefinition[] = obj.tasks.map((t) => ({
-    ...t,
-    id: String(t.id).trim().toUpperCase(),
-    classCode: extractClassCode(String(t.id)),
-    effortWeight: Number(t.effortWeight) || 1,
-    intervalDays: Number(t.intervalDays) || 7,
-    allowedWeekdays: Array.isArray(t.allowedWeekdays)
-      ? normalizeAllowedWeekdays(t.allowedWeekdays.map(Number))
-      : undefined,
-    isActive: t.isActive ?? true,
-  }));
+  const rawSettings = obj.settings as Record<string, unknown>;
+  if (!isValidISODate(rawSettings.horizonStartDate)) {
+    throw new Error('Backup settings must include a valid horizonStartDate (YYYY-MM-DD).');
+  }
+  const rawHorizonDays = Number(rawSettings.horizonDays);
+  const rawWeekStartsOn = Number(rawSettings.weekStartsOn);
+  const rawDaily = Number(rawSettings.dailyCapacityPoints);
+  const rawWeekly = Number(rawSettings.weeklyCapacityPoints);
 
-  const classes: ClassMetadata[] = Array.isArray(obj.classes)
-    ? obj.classes
-    : createSeedClasses();
+  const settings: ScheduleSettings = {
+    horizonStartDate: rawSettings.horizonStartDate,
+    horizonDays: Number.isFinite(rawHorizonDays)
+      ? Math.min(3650, Math.max(30, Math.round(rawHorizonDays)))
+      : 365,
+    weekStartsOn: rawWeekStartsOn === 0 ? 0 : 1,
+    dailyCapacityPoints: Number.isFinite(rawDaily)
+      ? Math.min(20, Math.max(1, Math.round(rawDaily)))
+      : 3,
+    weeklyCapacityPoints: Number.isFinite(rawWeekly)
+      ? Math.min(80, Math.max(3, Math.round(rawWeekly)))
+      : 15,
+  };
+
+  const seenTaskIds = new Set<string>();
+  const normalizedTasks: TaskDefinition[] = obj.tasks.map((entry, idx) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`Invalid task entry at index ${idx}.`);
+    }
+    const t = entry as Record<string, unknown>;
+    const id = typeof t.id === 'string' ? t.id.trim().toUpperCase() : '';
+    if (!id) {
+      throw new Error(`Task at index ${idx} is missing a valid id.`);
+    }
+    if (seenTaskIds.has(id)) {
+      throw new Error(`Duplicate task id "${id}" in backup.`);
+    }
+    seenTaskIds.add(id);
+
+    const cadenceType = t.cadenceType as CadenceType;
+    if (!VALID_CADENCES.has(cadenceType)) {
+      throw new Error(`Task "${id}" has an invalid cadenceType.`);
+    }
+
+    const skipPolicy: SkipPolicy = VALID_SKIP_POLICIES.has(t.skipPolicy as SkipPolicy)
+      ? (t.skipPolicy as SkipPolicy)
+      : 'skip_cycle';
+
+    const startDate = isValidISODate(t.startDate)
+      ? t.startDate
+      : settings.horizonStartDate;
+
+    const rawEffort = Number(t.effortWeight);
+    const rawInterval = Number(t.intervalDays);
+
+    return {
+      id,
+      classCode: extractClassCode(id),
+      label:
+        typeof t.label === 'string' && t.label.trim() ? t.label.trim() : `Task ${id}`,
+      notes: typeof t.notes === 'string' ? t.notes : '',
+      cadenceType,
+      intervalDays: Number.isFinite(rawInterval)
+        ? Math.min(90, Math.max(1, Math.round(rawInterval)))
+        : 7,
+      effortWeight: Number.isFinite(rawEffort)
+        ? Math.min(5, Math.max(1, Math.round(rawEffort)))
+        : 1,
+      skipPolicy,
+      allowedWeekdays: Array.isArray(t.allowedWeekdays)
+        ? normalizeAllowedWeekdays(t.allowedWeekdays.map(Number))
+        : undefined,
+      startDate,
+      isActive: typeof t.isActive === 'boolean' ? t.isActive : true,
+      createdAt:
+        typeof t.createdAt === 'string' && t.createdAt
+          ? t.createdAt
+          : new Date().toISOString(),
+    };
+  });
+
+  const seenOccIds = new Set<string>();
+  const normalizedOccurrences: TaskOccurrence[] = obj.occurrences.map((entry, idx) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`Invalid occurrence entry at index ${idx}.`);
+    }
+    const o = entry as Record<string, unknown>;
+    const occurrenceId =
+      typeof o.occurrenceId === 'string' ? o.occurrenceId.trim() : '';
+    if (!occurrenceId) {
+      throw new Error(`Occurrence at index ${idx} is missing a valid occurrenceId.`);
+    }
+    if (seenOccIds.has(occurrenceId)) {
+      throw new Error(`Duplicate occurrenceId "${occurrenceId}" in backup.`);
+    }
+    seenOccIds.add(occurrenceId);
+
+    const taskId = typeof o.taskId === 'string' ? o.taskId.trim().toUpperCase() : '';
+    if (!taskId || !seenTaskIds.has(taskId)) {
+      throw new Error(
+        `Occurrence "${occurrenceId}" references unknown taskId "${taskId || '(empty)'}".`,
+      );
+    }
+
+    if (!isValidISODate(o.scheduledDate)) {
+      throw new Error(
+        `Occurrence "${occurrenceId}" has an invalid scheduledDate.`,
+      );
+    }
+
+    const status = o.status as OccurrenceStatus;
+    if (!VALID_STATUSES.has(status)) {
+      throw new Error(`Occurrence "${occurrenceId}" has an invalid status.`);
+    }
+
+    const originalDate = isValidISODate(o.originalDate)
+      ? o.originalDate
+      : o.scheduledDate;
+
+    return {
+      occurrenceId,
+      taskId,
+      scheduledDate: o.scheduledDate,
+      originalDate,
+      status,
+      isPinned: Boolean(o.isPinned),
+      completedAt: typeof o.completedAt === 'string' ? o.completedAt : undefined,
+      skippedAt: typeof o.skippedAt === 'string' ? o.skippedAt : undefined,
+      note: typeof o.note === 'string' ? o.note : undefined,
+    };
+  });
+
+  let classes: ClassMetadata[];
+  if (Array.isArray(obj.classes)) {
+    const byCode = new Map<string, ClassMetadata>();
+    for (const entry of obj.classes) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+      const c = entry as Record<string, unknown>;
+      const code =
+        typeof c.classCode === 'string' && c.classCode.trim()
+          ? c.classCode.trim().toUpperCase()[0]
+          : '';
+      if (!code) continue;
+      byCode.set(code, {
+        classCode: code,
+        name:
+          typeof c.name === 'string' && c.name.trim()
+            ? c.name.trim()
+            : `Category ${code}`,
+        colorHex:
+          typeof c.colorHex === 'string' && HEX_COLOR_RE.test(c.colorHex.trim())
+            ? c.colorHex.trim()
+            : getDefaultClassColor(code),
+        description: typeof c.description === 'string' ? c.description : '',
+      });
+    }
+    classes = byCode.size > 0 ? Array.from(byCode.values()) : createSeedClasses();
+  } else {
+    classes = createSeedClasses();
+  }
 
   return {
     classes,
     tasks: normalizedTasks,
-    occurrences: obj.occurrences,
-    settings: obj.settings,
+    occurrences: normalizedOccurrences,
+    settings,
   };
 }
 

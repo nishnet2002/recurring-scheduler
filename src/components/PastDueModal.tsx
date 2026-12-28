@@ -8,7 +8,6 @@ import {
   X,
 } from 'lucide-react';
 import { formatCadenceLabel } from '../data/seedData';
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   ClassMetadata,
@@ -18,6 +17,7 @@ import type {
 import { formatFullDate } from '../utils/dates';
 import type { TaskAttention } from '../utils/taskAttention';
 import { MobilePageShell } from './MobilePageShell';
+import { NativeDialog } from './NativeDialog';
 
 interface PastDueModalProps {
   isOpen: boolean;
@@ -48,7 +48,7 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
-  useBodyScrollLock(isOpen && !isPageMode);
+  const titleId = React.useId();
 
   if (!isOpen) return null;
 
@@ -198,34 +198,30 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-900/45 p-2 backdrop-blur-[1px] sm:items-center sm:p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Past-due tasks and missed streaks"
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      ariaLabelledBy={titleId}
+      maxWidthClass="max-w-xl"
     >
-      <div className="flex max-h-[calc(100dvh-1rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4">
-          <div className="flex items-center gap-2">
-            <Clock className="h-5 w-5 text-rose-600" />
-            <h2 className="text-base font-bold text-slate-900">
-              Catch-Up & Missed Streaks
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
-            aria-label="Close catch-up dialog"
-          >
-            <X className="h-5 w-5" />
-          </button>
+      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
+        <div className="flex items-center gap-2">
+          <Clock className="h-5 w-5 text-rose-600" aria-hidden="true" />
+          <h1 id={titleId} className="text-base font-bold text-slate-900">
+            Catch-Up &amp; Missed Streaks
+          </h1>
         </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
-          {body}
-        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          aria-label="Close catch-up dialog"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
       </div>
-    </div>
+
+      <div className="p-4 sm:p-5">{body}</div>
+    </NativeDialog>
   );
 };
