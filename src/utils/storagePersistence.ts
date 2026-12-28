@@ -8,11 +8,20 @@ export async function getStorageDurability(): Promise<StorageDurabilityStatus> {
   ) {
     return 'unsupported';
   }
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
   try {
-    const persisted = await navigator.storage.persisted();
+    const persisted = await Promise.race<boolean | null>([
+      navigator.storage.persisted(),
+      new Promise<null>((resolve) => {
+        timeoutId = setTimeout(() => resolve(null), 2000);
+      }),
+    ]);
+    if (persisted === null) return 'unsupported';
     return persisted ? 'persistent' : 'best-effort';
   } catch {
     return 'unsupported';
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
   }
 }
 

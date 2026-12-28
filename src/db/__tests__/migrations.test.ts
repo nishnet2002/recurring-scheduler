@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { describe, expect, it } from 'vitest';
 import { GITHUB_BUG_REPORT_URL } from '../../constants/links';
 import {
@@ -14,7 +15,9 @@ import {
 import { generateInitialSchedule } from '../../engine/scheduler';
 import {
   RecurringSchedulerDB,
+  classifyStartupError,
   createExportBundle,
+  ensureDatabaseReady,
   getChangesSinceBackup,
   incrementChangesSinceBackup,
   initializeOrLoadState,
@@ -259,5 +262,139 @@ describe('JSON schema versioning, migrations, and build metadata', () => {
         settings: {},
       }),
     ).toThrow(/Unsupported backup format/);
+  });
+
+  it('upgrades a live Dexie v3 database cleanly to v4 via non-async .then() chains', async () => {
+    const dbName = `test_live_v3_to_v4_${Date.now()}`;
+    const v3Db = new Dexie(dbName);
+    v3Db.version(1).stores({
+      classes: '&classCode',
+      tasks: '&id, classCode, cadenceType, isActive',
+      occurrences: '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
+      meta: '&key',
+    });
+    v3Db.version(2).stores({
+      classes: '&classCode',
+      tasks: '&id, classCode, cadenceType, isActive',
+      occurrences:
+        '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate], [status+scheduledDate]',
+      archivedOccurrences:
+        '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
+      meta: '&key',
+    });
+    v3Db.version(3).stores({
+      classes: '&classCode',
+      tasks: '&id, classCode, cadenceType, isActive',
+      occurrences:
+        '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate], [status+scheduledDate]',
+      archivedOccurrences:
+        '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
+      meta: '&key',
+    });
+    await v3Db.open();
+    await v3Db.table('classes').put({
+      classCode: '1',
+      name: 'Class 1',
+      colorHex: '#2563EB',
+      description: '',
+    });
+    await v3Db.table('tasks').put({
+      id: '1A1',
+      classCode: '1',
+      label: 'Legacy v3 Routine',
+      cadenceType: 'weekly',
+      intervalDays: 7,
+      effortWeight: 2,
+      notes: '',
+      startDate: '2026-12-01',
+      isActive: true,
+      skipPolicy: 'skip_cycle',
+      createdAt: '2026-12-01T00:00:00.000Z',
+    });
+    await v3Db.table('occurrences').put({
+      occurrenceId: 'occ-1',
+      taskId: '1A1',
+      scheduledDate: '2026-12-28',
+      originalDate: '2026-12-28',
+      status: 'pending',
+      isPinned: false,
+    });
+    await v3Db.table('meta').put({
+      key: 'settings',
+      value: {
+        horizonStartDate: '2026-12-01',
+        horizonDays: 365,
+        weekStartsOn: 1,
+        dailyCapacityPoints: 3,
+        weeklyCapacityPoints: 12,
+      },
+    });
+    await v3Db.table('meta').put({ key: 'initialized', value: true });
+    await v3Db.table('meta').put({ key: 'schemaVersion', value: 3 });
+    v3Db.close();
+
+    const upgradedDb = new RecurringSchedulerDB(dbName);
+    try {
+      await upgradedDb.open();
+      const loaded = await initializeOrLoadState(upgradedDb);
+      expect(loaded.tasks).toHaveLength(1);
+      expect(loaded.tasks[0].label).toBe('Legacy v3 Routine');
+      expect(loaded.tasks[0].recurrenceMode).toBe('fixed');
+      expect(loaded.settings.horizonDays).toBe(365);
+      const schemaRec = await upgradedDb.meta.get('schemaVersion');
+      expect(schemaRec?.value).toBe(4);
+    } finally {
+      await upgradedDb.delete();
+    }
+  });
+
+  it('classifies startup errors accurately for VersionError, blocked, and generic storage errors', () => {
+    const versionErr = Object.assign(
+      new Error('The requested version (40) is less than the existing version (990).'),
+      { name: 'VersionError' },
+    );
+    expect(classifyStartupError(versionErr).kind).toBe('version-mismatch');
+
+    const wrappedDexieErr = {
+      name: 'OpenFailedError',
+      message: 'Failed to open DB',
+      inner: {
+        name: 'VersionError',
+        message: 'The requested version (40) is less than the existing version (50).',
+      },
+    };
+    expect(classifyStartupError(wrappedDexieErr).kind).toBe('version-mismatch');
+
+    const blockedErr = new Error('Upgrade blocked by another connection');
+    expect(classifyStartupError(blockedErr).kind).toBe('blocked');
+
+    const unknownErr = Object.assign(new Error('Internal WebKit error'), {
+      name: 'UnknownError',
+    });
+    const info = classifyStartupError(unknownErr);
+    expect(info.kind).toBe('storage-error');
+    expect(info.technicalDetail).toContain('UnknownError');
+  });
+
+  it('rejects opening a database whose meta.schemaVersion is newer than CURRENT_SCHEMA_VERSION', async () => {
+    const dbName = `test_future_schema_${Date.now()}`;
+    const testDb = new RecurringSchedulerDB(dbName);
+    try {
+      await testDb.open();
+      await testDb.meta.put({ key: 'schemaVersion', value: 99 });
+      testDb.close({ disableAutoOpen: false });
+
+      let caught: unknown;
+      try {
+        await ensureDatabaseReady(testDb);
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeTruthy();
+      expect(classifyStartupError(caught).kind).toBe('version-mismatch');
+      expect(testDb.isOpen()).toBe(false);
+    } finally {
+      await testDb.delete();
+    }
   });
 });

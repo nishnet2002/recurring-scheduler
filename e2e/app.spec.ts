@@ -336,4 +336,158 @@ test.describe('Recurring Schedule E2E', () => {
     );
     expect(severeViolations).toEqual([]);
   });
+
+  test('upgrades existing Dexie v3 data cleanly and shows recovery UI on VersionError instead of hanging', async ({
+    page,
+  }) => {
+    // 1. Seed a real IndexedDB v30 (Dexie v3) database on the app origin
+    await page.route('**/seed-v3-e2e', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'text/html',
+        body: '<html><body>seed</body></html>',
+      }),
+    );
+    await page.goto('/seed-v3-e2e');
+    await page.evaluate(async () => {
+      await new Promise<void>((resolve, reject) => {
+        const delReq = indexedDB.deleteDatabase('recurring_scheduler_db');
+        delReq.onsuccess = () => resolve();
+        delReq.onerror = () => reject(delReq.error);
+        delReq.onblocked = () => resolve();
+      });
+      await new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('recurring_scheduler_db', 30);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          const classes = db.createObjectStore('classes', { keyPath: 'classCode' });
+          const tasks = db.createObjectStore('tasks', { keyPath: 'id' });
+          tasks.createIndex('classCode', 'classCode');
+          tasks.createIndex('cadenceType', 'cadenceType');
+          tasks.createIndex('isActive', 'isActive');
+          const occs = db.createObjectStore('occurrences', { keyPath: 'occurrenceId' });
+          occs.createIndex('taskId', 'taskId');
+          occs.createIndex('scheduledDate', 'scheduledDate');
+          occs.createIndex('status', 'status');
+          occs.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
+          occs.createIndex('[status+scheduledDate]', ['status', 'scheduledDate']);
+          const arch = db.createObjectStore('archivedOccurrences', {
+            keyPath: 'occurrenceId',
+          });
+          arch.createIndex('taskId', 'taskId');
+          arch.createIndex('scheduledDate', 'scheduledDate');
+          arch.createIndex('status', 'status');
+          arch.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
+          const meta = db.createObjectStore('meta', { keyPath: 'key' });
+
+          classes.put({
+            classCode: '1',
+            name: 'Class 1',
+            colorHex: '#2563EB',
+            description: '',
+          });
+          tasks.put({
+            id: '1A1',
+            classCode: '1',
+            label: 'Existing v3 Routine',
+            cadenceType: 'weekly',
+            intervalDays: 7,
+            effortWeight: 1,
+            notes: '',
+            startDate: '2026-12-01',
+            isActive: true,
+            skipPolicy: 'skip_cycle',
+            createdAt: '2026-12-01T00:00:00.000Z',
+          });
+          occs.put({
+            occurrenceId: 'occ-v3-1',
+            taskId: '1A1',
+            scheduledDate: '2026-12-28',
+            originalDate: '2026-12-28',
+            status: 'pending',
+            isPinned: false,
+          });
+          meta.put({
+            key: 'settings',
+            value: {
+              horizonStartDate: '2026-12-01',
+              horizonDays: 365,
+              weekStartsOn: 1,
+              dailyCapacityPoints: 3,
+              weeklyCapacityPoints: 12,
+            },
+          });
+          meta.put({ key: 'initialized', value: true });
+          meta.put({ key: 'onboardingCompleted', value: true });
+          meta.put({ key: 'schemaVersion', value: 3 });
+        };
+        req.onsuccess = () => {
+          req.result.close();
+          resolve();
+        };
+        req.onerror = () => reject(req.error);
+      });
+    });
+
+    await page.goto('/');
+    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Tasks' }).click();
+    await expect(page.getByText('Existing v3 Routine')).toBeVisible();
+
+    // 2. Seed a future schema version (990) to trigger a real browser VersionError
+    await page.goto('/seed-v3-e2e');
+    await page.evaluate(async () => {
+      await new Promise<void>((resolve, reject) => {
+        const delReq = indexedDB.deleteDatabase('recurring_scheduler_db');
+        delReq.onsuccess = () => resolve();
+        delReq.onerror = () => reject(delReq.error);
+        delReq.onblocked = () => resolve();
+      });
+      await new Promise<void>((resolve, reject) => {
+        const req = indexedDB.open('recurring_scheduler_db', 990);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          db.createObjectStore('classes', { keyPath: 'classCode' });
+          const tasks = db.createObjectStore('tasks', { keyPath: 'id' });
+          tasks.createIndex('classCode', 'classCode');
+          tasks.createIndex('cadenceType', 'cadenceType');
+          tasks.createIndex('isActive', 'isActive');
+          const occs = db.createObjectStore('occurrences', { keyPath: 'occurrenceId' });
+          occs.createIndex('taskId', 'taskId');
+          occs.createIndex('scheduledDate', 'scheduledDate');
+          occs.createIndex('status', 'status');
+          occs.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
+          occs.createIndex('[status+scheduledDate]', ['status', 'scheduledDate']);
+          const arch = db.createObjectStore('archivedOccurrences', {
+            keyPath: 'occurrenceId',
+          });
+          arch.createIndex('taskId', 'taskId');
+          arch.createIndex('scheduledDate', 'scheduledDate');
+          arch.createIndex('status', 'status');
+          arch.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
+          const meta = db.createObjectStore('meta', { keyPath: 'key' });
+          meta.put({ key: 'schemaVersion', value: 99 });
+        };
+        req.onsuccess = () => {
+          req.result.close();
+          resolve();
+        };
+        req.onerror = () => reject(req.error);
+      });
+    });
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'App update required' }),
+    ).toBeVisible();
+    await expect(page.getByText('Loading your schedule...')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Update & Reload' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+
+    const axeResults = await new AxeBuilder({ page }).analyze();
+    const severeViolations = axeResults.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
+    expect(severeViolations).toEqual([]);
+  });
 });

@@ -118,6 +118,70 @@ function computeOccurrenceDelta(
   return { toPut, toDeleteIds };
 }
 
+export type StartupErrorKind = 'version-mismatch' | 'blocked' | 'storage-error';
+
+export interface StartupErrorInfo {
+  kind: StartupErrorKind;
+  message: string;
+  technicalDetail?: string;
+}
+
+function extractErrorDetails(err: unknown): { name: string; message: string } {
+  if (!err || typeof err !== 'object') {
+    return { name: 'Error', message: typeof err === 'string' ? err : '' };
+  }
+  const obj = err as { name?: unknown; message?: unknown; inner?: unknown };
+  const name = typeof obj.name === 'string' ? obj.name : 'Error';
+  const message = typeof obj.message === 'string' ? obj.message : '';
+  if (obj.inner && typeof obj.inner === 'object') {
+    const inner = obj.inner as { name?: unknown; message?: unknown };
+    const innerName = typeof inner.name === 'string' ? inner.name : '';
+    const innerMsg = typeof inner.message === 'string' ? inner.message : '';
+    if (innerName === 'VersionError' || /version/i.test(innerMsg)) {
+      return { name: innerName || name, message: innerMsg || message };
+    }
+    if (!message && innerMsg) {
+      return { name: innerName || name, message: innerMsg };
+    }
+  }
+  return { name, message };
+}
+
+export function classifyStartupError(err: unknown): StartupErrorInfo {
+  const { name, message } = extractErrorDetails(err);
+  const technicalDetail =
+    name || message ? `${name}${message ? `: ${message}` : ''}` : undefined;
+
+  if (
+    name === 'VersionError' ||
+    /requested version.*less than.*existing version/i.test(message) ||
+    /schema v\d+ is newer/i.test(message)
+  ) {
+    return {
+      kind: 'version-mismatch',
+      message:
+        'This tab is running an older cached version of Recurring Schedule than your saved browser database. Update and reload to keep your tasks intact.',
+      technicalDetail,
+    };
+  }
+
+  if (/blocked/i.test(name) || /blocked/i.test(message)) {
+    return {
+      kind: 'blocked',
+      message:
+        'Another open tab is currently holding browser storage. Close other tabs for this site and tap Retry.',
+      technicalDetail,
+    };
+  }
+
+  return {
+    kind: 'storage-error',
+    message:
+      'Browser storage could not be opened right now. This can happen after waking a mobile tab from the background or in restricted private-browsing modes.',
+    technicalDetail,
+  };
+}
+
 class RecurringSchedulerDB extends Dexie {
   classes!: Table<ClassMetadata, string>;
   tasks!: Table<TaskDefinition, string>;
@@ -125,8 +189,26 @@ class RecurringSchedulerDB extends Dexie {
   archivedOccurrences!: Table<TaskOccurrence, string>;
   meta!: Table<MetaRecord, string>;
 
+  private blockedListeners = new Set<() => void>();
+
+  subscribeBlocked(listener: () => void): () => void {
+    this.blockedListeners.add(listener);
+    return () => {
+      this.blockedListeners.delete(listener);
+    };
+  }
+
   constructor(dbName = 'recurring_scheduler_db') {
     super(dbName);
+    this.on('versionchange', () => {
+      this.close({ disableAutoOpen: false });
+    });
+    this.on('blocked', () => {
+      for (const listener of this.blockedListeners) {
+        listener();
+      }
+    });
+
     this.version(1).stores({
       classes: '&classCode',
       tasks: '&id, classCode, cadenceType, isActive',
@@ -143,17 +225,17 @@ class RecurringSchedulerDB extends Dexie {
           '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
         meta: '&key',
       })
-      .upgrade(async (tx) => {
-        await tx
+      .upgrade((tx) =>
+        tx
           .table('occurrences')
           .toCollection()
           .modify((occ: Record<string, unknown>) => {
             const upgraded = upgradeOccurrenceRecordV1ToV2(occ);
             occ.originalDate = upgraded.originalDate;
             occ.isPinned = upgraded.isPinned;
-          });
-        await tx.table('meta').put({ key: 'schemaVersion', value: 2 });
-      });
+          })
+          .then(() => tx.table('meta').put({ key: 'schemaVersion', value: 2 })),
+      );
     this.version(3)
       .stores({
         classes: '&classCode',
@@ -164,16 +246,16 @@ class RecurringSchedulerDB extends Dexie {
           '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
         meta: '&key',
       })
-      .upgrade(async (tx) => {
-        await tx
+      .upgrade((tx) =>
+        tx
           .table('tasks')
           .toCollection()
           .modify((task: Record<string, unknown>) => {
             const upgraded = upgradeTaskRecordV2ToV3(task);
             task.classCode = upgraded.classCode;
-          });
-        await tx.table('meta').put({ key: 'schemaVersion', value: 3 });
-      });
+          })
+          .then(() => tx.table('meta').put({ key: 'schemaVersion', value: 3 })),
+      );
     this.version(4)
       .stores({
         classes: '&classCode',
@@ -184,8 +266,8 @@ class RecurringSchedulerDB extends Dexie {
           '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
         meta: '&key',
       })
-      .upgrade(async (tx) => {
-        await tx
+      .upgrade((tx) =>
+        tx
           .table('tasks')
           .toCollection()
           .modify((task: Record<string, unknown>) => {
@@ -197,26 +279,76 @@ class RecurringSchedulerDB extends Dexie {
             if (upgraded.checklist !== undefined) {
               task.checklist = upgraded.checklist;
             }
-          });
-        const settingsRec = (await tx.table('meta').get('settings')) as
-          | { key: string; value?: unknown }
-          | undefined;
-        if (
-          settingsRec?.value &&
-          typeof settingsRec.value === 'object' &&
-          !Array.isArray(settingsRec.value)
-        ) {
-          const upgradedSettings = upgradeSettingsV3ToV4(
-            settingsRec.value as Record<string, unknown>,
-          );
-          await tx.table('meta').put({ key: 'settings', value: upgradedSettings });
-        }
-        await tx.table('meta').put({ key: 'schemaVersion', value: 4 });
-      });
+          })
+          .then(() => tx.table('meta').get('settings'))
+          .then((rawRec: unknown) => {
+            const settingsRec = rawRec as { key: string; value?: unknown } | undefined;
+            if (
+              settingsRec?.value &&
+              typeof settingsRec.value === 'object' &&
+              !Array.isArray(settingsRec.value)
+            ) {
+              const upgradedSettings = upgradeSettingsV3ToV4(
+                settingsRec.value as Record<string, unknown>,
+              );
+              return tx.table('meta').put({ key: 'settings', value: upgradedSettings });
+            }
+            return undefined;
+          })
+          .then(() => tx.table('meta').put({ key: 'schemaVersion', value: 4 })),
+      );
   }
 }
 
 export const db = new RecurringSchedulerDB();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => {
+    if (db.isOpen()) {
+      db.close({ disableAutoOpen: false });
+    }
+  });
+}
+
+export async function ensureDatabaseReady(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  try {
+    await targetDb.open();
+  } catch (err) {
+    const info = classifyStartupError(err);
+    if (info.kind === 'version-mismatch') {
+      throw err;
+    }
+    targetDb.close({ disableAutoOpen: false });
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 300);
+    });
+    await targetDb.open();
+  }
+
+  const schemaRec = await targetDb.meta.get('schemaVersion');
+  if (
+    typeof schemaRec?.value === 'number' &&
+    Number.isInteger(schemaRec.value) &&
+    schemaRec.value > CURRENT_SCHEMA_VERSION
+  ) {
+    targetDb.close({ disableAutoOpen: false });
+    const versionErr = new Error(
+      `Database schema v${schemaRec.value} is newer than this app build (schema v${CURRENT_SCHEMA_VERSION}).`,
+    );
+    versionErr.name = 'VersionError';
+    throw versionErr;
+  }
+}
+
+export async function deleteAndRecreateDatabase(
+  targetDb: RecurringSchedulerDB = db,
+): Promise<void> {
+  targetDb.close({ disableAutoOpen: false });
+  await targetDb.delete();
+  await targetDb.open();
+}
 
 export { CURRENT_SCHEMA_VERSION };
 
