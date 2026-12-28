@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AlertTriangle,
   Bug,
   Calendar,
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   Keyboard,
   Lightbulb,
   Plus,
+  RefreshCw,
   Search,
   Settings,
   ShieldCheck,
@@ -68,6 +70,7 @@ import {
   maxISO,
 } from './utils/dates';
 import { getLoadVisual } from './utils/loadGradient';
+import { forceRefreshAppUpdate } from './utils/pwaUpdate';
 import {
   decodeSharePackFromString,
   type SanitizedRoutinePack,
@@ -136,6 +139,7 @@ export function App() {
   const [isShortcutsOpen, setIsShortcutsOpen] = React.useState(false);
   const [isRebalanceDiffOpen, setIsRebalanceDiffOpen] = React.useState(false);
   const [incomingPack, setIncomingPack] = React.useState<SanitizedRoutinePack | null>(null);
+  const [confirmDbReset, setConfirmDbReset] = React.useState(false);
 
   // Filters
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -370,12 +374,171 @@ export function App() {
     onOpenHelp: () => setIsShortcutsOpen(true),
   });
 
+  if (store.loadError) {
+    const { kind, message, technicalDetail } = store.loadError;
+    const title =
+      kind === 'version-mismatch'
+        ? 'App update required'
+        : kind === 'blocked'
+          ? 'Browser storage is busy'
+          : 'Could not open local schedule';
+
+    return (
+      <div className="min-h-screen bg-slate-50 text-slate-900">
+        <PwaUpdateBanner />
+        <main className="flex min-h-screen items-center justify-center p-4">
+          <div
+            role="alert"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-rose-200 bg-white p-6 shadow-lg"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h1 className="text-base font-bold text-slate-900">{title}</h1>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600">{message}</p>
+              </div>
+            </div>
+
+            {technicalDetail && (
+              <details className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-700">
+                <summary className="cursor-pointer font-semibold text-slate-600">
+                  Technical details ({DISPLAY_VERSION} · Schema v{CURRENT_SCHEMA_VERSION})
+                </summary>
+                <pre className="mt-1.5 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-slate-700">
+                  {technicalDetail}
+                </pre>
+              </details>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              {(kind === 'version-mismatch' || kind === 'storage-error') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void forceRefreshAppUpdate();
+                  }}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                >
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                  Update &amp; Reload
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDbReset(false);
+                  store.retryLoad();
+                }}
+                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Retry
+              </button>
+
+              <a
+                href={GITHUB_BUG_REPORT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+              >
+                <Bug className="h-4 w-4" aria-hidden="true" />
+                Report Bug
+              </a>
+            </div>
+
+            {kind === 'storage-error' && (
+              <div className="border-t border-slate-200 pt-3">
+                {!confirmDbReset ? (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDbReset(true)}
+                    className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                  >
+                    Reset Local Storage
+                  </button>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-medium text-rose-800">
+                      This clears local browser storage for Recurring Schedule and starts
+                      fresh. Exported JSON backups are not affected.
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDbReset(false);
+                          void store.handleResetCorruptedDatabase();
+                        }}
+                        className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                      >
+                        Confirm Reset Local Storage
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDbReset(false)}
+                        className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </main>
+      </div>
+    );
+  }
+
   if (store.loading || !settings) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm font-medium text-slate-700 shadow-xs">
-          Loading your schedule...
-        </div>
+      <div className="min-h-screen bg-slate-50 text-slate-900">
+        <PwaUpdateBanner />
+        <main className="flex min-h-screen items-center justify-center p-4">
+          <div className="w-full max-w-sm space-y-3 rounded-xl border border-slate-200 bg-white px-6 py-4 text-center shadow-xs">
+            <p className="text-sm font-medium text-slate-700">
+              Loading your schedule...
+            </p>
+            {store.loadSlowOrBlocked && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="space-y-3 border-t border-slate-200 pt-3 text-left"
+              >
+                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                  <span>
+                    Taking longer than usual — another open tab may still be using an
+                    older version of Recurring Schedule. Close other tabs for this site,
+                    or refresh below.
+                  </span>
+                </div>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={store.retryLoad}
+                    className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Retry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void forceRefreshAppUpdate();
+                    }}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Refresh App Cache &amp; Reload
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
       </div>
     );
   }

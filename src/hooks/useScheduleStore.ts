@@ -9,9 +9,13 @@ import {
 } from '../data/starterPacks';
 import {
   archiveOccurrencesBefore,
+  classifyStartupError,
   clearAutoBackupFileHandle,
   createFullExportBundle,
+  db,
+  deleteAndRecreateDatabase,
   deleteTaskAndDelta,
+  ensureDatabaseReady,
   getAutoBackupFileHandle,
   getChangesSinceBackup,
   getLastBackupAt,
@@ -30,6 +34,7 @@ import {
   setOnboardingCompleted,
   updateOccurrenceRecord,
   type LoadedAppState,
+  type StartupErrorInfo,
 } from '../db/database';
 import { rebalanceScheduleAsync } from '../engine/rebalanceAsync';
 import {
@@ -60,6 +65,7 @@ import {
   pickAutoBackupFile,
   writeBundleToFileHandle,
 } from '../utils/fileAutoBackup';
+import { checkForAppUpdate } from '../utils/pwaUpdate';
 import {
   computeRebalanceDiff,
   type RebalanceDiffReport,
@@ -88,6 +94,8 @@ export interface ToastMessage {
 
 interface ScheduleStoreState {
   loading: boolean;
+  loadError: StartupErrorInfo | null;
+  loadSlowOrBlocked: boolean;
   classes: ClassMetadata[];
   tasks: TaskDefinition[];
   occurrences: TaskOccurrence[];
@@ -117,7 +125,9 @@ type StoreAction =
         openOnboarding?: boolean;
       };
     }
-  | { type: 'LOAD_FAILED' }
+  | { type: 'LOAD_START' }
+  | { type: 'LOAD_BLOCKED' }
+  | { type: 'LOAD_FAILED'; error: StartupErrorInfo }
   | {
       type: 'APPLY_MUTATION';
       payload: {
@@ -154,6 +164,8 @@ function storeReducer(state: ScheduleStoreState, action: StoreAction): ScheduleS
       return {
         ...state,
         loading: false,
+        loadError: null,
+        loadSlowOrBlocked: false,
         classes: action.payload.classes,
         tasks: action.payload.tasks,
         occurrences: action.payload.occurrences,
@@ -177,8 +189,17 @@ function storeReducer(state: ScheduleStoreState, action: StoreAction): ScheduleS
             ? action.payload.openOnboarding
             : state.isOnboardingOpen,
       };
+    case 'LOAD_START':
+      return { ...state, loading: true, loadError: null, loadSlowOrBlocked: false };
+    case 'LOAD_BLOCKED':
+      return state.loading ? { ...state, loadSlowOrBlocked: true } : state;
     case 'LOAD_FAILED':
-      return { ...state, loading: false };
+      return {
+        ...state,
+        loading: false,
+        loadError: action.error,
+        loadSlowOrBlocked: false,
+      };
     case 'APPLY_MUTATION': {
       const nextUndo =
         action.payload.undoLabel && state.settings
@@ -241,6 +262,8 @@ function storeReducer(state: ScheduleStoreState, action: StoreAction): ScheduleS
 
 const INITIAL_STORE: ScheduleStoreState = {
   loading: true,
+  loadError: null,
+  loadSlowOrBlocked: false,
   classes: [],
   tasks: [],
   occurrences: [],
@@ -374,111 +397,168 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     scheduleAutoBackup();
   }, [scheduleAutoBackup]);
 
+  const [loadAttempt, setLoadAttempt] = React.useState(0);
+
+  const retryLoad = React.useCallback(() => {
+    db.close({ disableAutoOpen: false });
+    dispatch({ type: 'LOAD_START' });
+    setLoadAttempt((n) => n + 1);
+  }, []);
+
+  const handleResetCorruptedDatabase = React.useCallback(async () => {
+    dispatch({ type: 'LOAD_START' });
+    try {
+      await deleteAndRecreateDatabase();
+    } catch (err) {
+      console.error('Failed to reset corrupted database:', err);
+      dispatch({ type: 'LOAD_FAILED', error: classifyStartupError(err) });
+      return;
+    }
+    setLoadAttempt((n) => n + 1);
+  }, []);
+
   // Initial load + rolling 365-day horizon auto-extension + historical archiving
   React.useEffect(() => {
     let mounted = true;
-    Promise.all([
-      initializeOrLoadState(),
-      getOnboardingCompleted(),
-      getLastBackupAt(),
-      getStorageDurability(),
-      getChangesSinceBackup(),
-      isFileAutoBackupSupported() ? getAutoBackupFileHandle().catch(() => null) : Promise.resolve(null),
-    ])
-      .then(
-        async ([
-          loaded,
-          onboardingDone,
-          lastBackupAt,
-          storageDurability,
-          changesSinceBackup,
-          fileHandle,
-        ]) => {
-          if (!mounted) return;
-          const today = getTodayISO();
+    const unsubscribeBlocked = db.subscribeBlocked(() => {
+      if (mounted) dispatch({ type: 'LOAD_BLOCKED' });
+    });
+    const watchdogTimer = window.setTimeout(() => {
+      if (mounted) dispatch({ type: 'LOAD_BLOCKED' });
+    }, 5000);
 
-          let autoBackupStatus: AutoBackupStatus = isFileAutoBackupSupported()
-            ? 'unlinked'
-            : 'unsupported';
-          let autoBackupFileName: string | null = null;
-          if (fileHandle && isFileAutoBackupSupported()) {
-            autoBackupHandleRef.current = fileHandle;
-            autoBackupFileName = fileHandle.name;
-            const perm = await checkFileHandlePermission(fileHandle, false).catch(
-              () => 'prompt' as PermissionState,
-            );
-            autoBackupStatus = perm === 'granted' ? 'ready' : 'needs-permission';
-          }
+    const clearWatchdog = () => {
+      window.clearTimeout(watchdogTimer);
+    };
 
-          // Automatically extend the horizon out to today + 365d when < 300d remain
-          let finalOccurrences = loaded.occurrences;
-          let finalSettings = loaded.settings;
-          const extended = extendRollingHorizonIfNeeded(
-            loaded.tasks,
+    const runLoad = async () => {
+      // Serialize DB open/upgrade first so concurrent reads never race WebKit upgrades
+      await ensureDatabaseReady();
+
+      const [
+        loaded,
+        onboardingDone,
+        lastBackupAt,
+        storageDurability,
+        changesSinceBackup,
+        fileHandle,
+      ] = await Promise.all([
+        initializeOrLoadState(),
+        getOnboardingCompleted(),
+        getLastBackupAt(),
+        getStorageDurability(),
+        getChangesSinceBackup(),
+        isFileAutoBackupSupported()
+          ? getAutoBackupFileHandle().catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      if (!mounted) return;
+      const today = getTodayISO();
+
+      let autoBackupStatus: AutoBackupStatus = isFileAutoBackupSupported()
+        ? 'unlinked'
+        : 'unsupported';
+      let autoBackupFileName: string | null = null;
+      if (fileHandle && isFileAutoBackupSupported()) {
+        autoBackupHandleRef.current = fileHandle;
+        autoBackupFileName = fileHandle.name;
+        const perm = await checkFileHandlePermission(fileHandle, false).catch(
+          () => 'prompt' as PermissionState,
+        );
+        autoBackupStatus = perm === 'granted' ? 'ready' : 'needs-permission';
+      }
+
+      // Automatically extend the horizon out to today + 365d when < 300d remain (non-fatal)
+      let finalOccurrences = loaded.occurrences;
+      let finalSettings = loaded.settings;
+      try {
+        const extended = extendRollingHorizonIfNeeded(
+          loaded.tasks,
+          loaded.occurrences,
+          loaded.settings,
+          today,
+        );
+        if (extended.extended) {
+          finalOccurrences = extended.occurrences;
+          finalSettings = extended.settings;
+          await saveOccurrenceDelta(
             loaded.occurrences,
-            loaded.settings,
-            today,
+            finalOccurrences,
+            finalSettings,
           );
-          if (extended.extended) {
-            finalOccurrences = extended.occurrences;
-            finalSettings = extended.settings;
-            await saveOccurrenceDelta(
-              loaded.occurrences,
-              finalOccurrences,
-              finalSettings,
-            );
-            notifyOtherTabs('rolling-horizon-extend');
-          }
+          notifyOtherTabs('rolling-horizon-extend');
+        }
+      } catch (err) {
+        console.warn('Rolling horizon auto-extension skipped:', err);
+        finalOccurrences = loaded.occurrences;
+        finalSettings = loaded.settings;
+      }
 
-          // Archive completed/skipped items older than 365 days into Dexie v2 archive table
-          const archiveCutoff = addDays(today, -365);
-          const archivedCount = await archiveOccurrencesBefore(archiveCutoff);
-          if (archivedCount > 0) {
-            finalOccurrences = finalOccurrences.filter(
-              (o) =>
-                !(
-                  o.scheduledDate < archiveCutoff &&
-                  (o.status === 'completed' || o.status === 'skipped')
-                ),
-            );
-          }
+      // Archive completed/skipped items older than 365 days into archive table (non-fatal)
+      const archiveCutoff = addDays(today, -365);
+      const archivedCount = await archiveOccurrencesBefore(archiveCutoff).catch((err) => {
+        console.warn('Historical archive skipped:', err);
+        return 0;
+      });
+      if (archivedCount > 0) {
+        finalOccurrences = finalOccurrences.filter(
+          (o) =>
+            !(
+              o.scheduledDate < archiveCutoff &&
+              (o.status === 'completed' || o.status === 'skipped')
+            ),
+        );
+      }
 
-          if (!mounted) return;
-          dispatch({
-            type: 'HYDRATE',
-            payload: {
-              classes: loaded.classes,
-              tasks: loaded.tasks,
-              occurrences: finalOccurrences,
-              settings: finalSettings,
-              lastBackupAt,
-              changesSinceBackup,
-              autoBackupFileName,
-              autoBackupStatus,
-              storageDurability,
-              openOnboarding: !onboardingDone,
-            },
-          });
-
-          const anchor = maxISO(today, finalSettings.horizonStartDate);
-          callbacksRef.current.onInitialPeriod(
-            getWeekStart(anchor, finalSettings.weekStartsOn),
-            getMonthStart(anchor),
-          );
+      if (!mounted) return;
+      clearWatchdog();
+      dispatch({
+        type: 'HYDRATE',
+        payload: {
+          classes: loaded.classes,
+          tasks: loaded.tasks,
+          occurrences: finalOccurrences,
+          settings: finalSettings,
+          lastBackupAt,
+          changesSinceBackup,
+          autoBackupFileName,
+          autoBackupStatus,
+          storageDurability,
+          openOnboarding: !onboardingDone,
         },
-      )
+      });
+
+      const anchor = maxISO(today, finalSettings.horizonStartDate);
+      callbacksRef.current.onInitialPeriod(
+        getWeekStart(anchor, finalSettings.weekStartsOn),
+        getMonthStart(anchor),
+      );
+    };
+
+    void runLoad()
       .catch((err) => {
+        clearWatchdog();
         console.error('Failed to load schedule from IndexedDB:', err);
-        if (mounted) dispatch({ type: 'LOAD_FAILED' });
+        const error = classifyStartupError(err);
+        if (mounted) dispatch({ type: 'LOAD_FAILED', error });
+        if (error.kind === 'version-mismatch') {
+          void checkForAppUpdate();
+        }
+      })
+      .finally(() => {
+        clearWatchdog();
       });
 
     return () => {
       mounted = false;
+      clearWatchdog();
+      unsubscribeBlocked();
       if (autoBackupTimerRef.current !== null) {
         window.clearTimeout(autoBackupTimerRef.current);
       }
     };
-  }, []);
+  }, [loadAttempt]);
 
   // Multi-tab synchronization via BroadcastChannel (with localStorage fallback)
   React.useEffect(() => {
@@ -1769,6 +1849,8 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     hasExistingUserActivity,
     setIsOnboardingOpen,
     showToast,
+    retryLoad,
+    handleResetCorruptedDatabase,
     markBackupCompleted,
     handleUndo,
     handleToggleComplete,
