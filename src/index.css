@@ -33,10 +33,6 @@
     will-change: transform;
   }
 
-  dialog.rs-modal[open] {
-    display: flex;
-  }
-
   dialog.rs-modal:modal {
     overscroll-behavior: contain;
   }

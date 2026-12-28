@@ -87,6 +87,7 @@ import {
 import { computeTaskAttentionMap, getOverdueOccurrences } from './utils/taskAttention';
 import { computePeriodSnapshot } from './utils/taskHistory';
 import { useIsMobile } from './hooks/useIsMobile';
+import { useTodayIso } from './hooks/useTodayIso';
 
 interface ToastMessage {
   id: number;
@@ -124,6 +125,7 @@ export function App() {
   );
   const savedHomeScrollYRef = React.useRef(0);
   const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
+  const [catalogEditTaskId, setCatalogEditTaskId] = React.useState<string | null>(null);
   const [isAddOpen, setIsAddOpen] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const [isAboutOpen, setIsAboutOpen] = React.useState(false);
@@ -195,10 +197,18 @@ export function App() {
     });
   }, []);
 
-  const openCatalog = React.useCallback(() => {
-    if (isMobile) pushMobileRoute({ kind: 'catalog' });
-    else setIsCatalogOpen(true);
-  }, [isMobile, pushMobileRoute]);
+  const openCatalog = React.useCallback(
+    (editTaskId?: string) => {
+      if (isMobile) {
+        pushMobileRoute(editTaskId ? { kind: 'catalog', editTaskId } : { kind: 'catalog' });
+      } else {
+        setCatalogEditTaskId(editTaskId ?? null);
+        if (editTaskId) setSelectedTaskId(null);
+        setIsCatalogOpen(true);
+      }
+    },
+    [isMobile, pushMobileRoute],
+  );
 
   const openAddTask = React.useCallback(() => {
     if (isMobile) pushMobileRoute({ kind: 'add' });
@@ -747,7 +757,7 @@ export function App() {
     [occurrences],
   );
 
-  const todayIso = getTodayISO();
+  const todayIso = useTodayIso();
 
   const currentWeekSnapshot = React.useMemo(() => {
     if (!selectedWeekStart || !settings) {
@@ -914,11 +924,23 @@ export function App() {
 
   const skipTaskDef = activeSkipTarget ? taskMap.get(activeSkipTarget.taskId) ?? null : null;
 
-  const catalogOpen = isMobile ? mobileRoute.kind === 'catalog' : isCatalogOpen;
-  const addOpen = isMobile ? mobileRoute.kind === 'add' : isAddOpen;
-  const settingsOpen = isMobile ? mobileRoute.kind === 'settings' : isSettingsOpen;
-  const aboutOpen = isMobile ? mobileRoute.kind === 'about' : isAboutOpen;
-  const pastDueOpen = isMobile ? mobileRoute.kind === 'catch-up' : isPastDueOpen;
+  const hideForMobileOnboarding = isMobile && isOnboardingOpen;
+
+  const catalogOpen =
+    !hideForMobileOnboarding && (isMobile ? mobileRoute.kind === 'catalog' : isCatalogOpen);
+  const activeCatalogEditTaskId = isMobile
+    ? mobileRoute.kind === 'catalog'
+      ? mobileRoute.editTaskId ?? null
+      : null
+    : catalogEditTaskId;
+  const addOpen =
+    !hideForMobileOnboarding && (isMobile ? mobileRoute.kind === 'add' : isAddOpen);
+  const settingsOpen =
+    !hideForMobileOnboarding && (isMobile ? mobileRoute.kind === 'settings' : isSettingsOpen);
+  const aboutOpen =
+    !hideForMobileOnboarding && (isMobile ? mobileRoute.kind === 'about' : isAboutOpen);
+  const pastDueOpen =
+    !hideForMobileOnboarding && (isMobile ? mobileRoute.kind === 'catch-up' : isPastDueOpen);
 
   // If a deep-linked mobile hash points to a missing task/occurrence, fall back to home
   const hasResolvedMobilePage =
@@ -933,7 +955,8 @@ export function App() {
     (mobileRoute.kind === 'move' && Boolean(activeMoveTarget)) ||
     (mobileRoute.kind === 'skip' && Boolean(activeSkipTarget && skipTaskDef));
 
-  const showHomeShell = !isMobilePageOpen || !hasResolvedMobilePage;
+  const showHomeShell =
+    (!isMobilePageOpen || !hasResolvedMobilePage) && !hideForMobileOnboarding;
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -1003,7 +1026,7 @@ export function App() {
 
             <button
               type="button"
-              onClick={openCatalog}
+              onClick={() => openCatalog()}
               aria-label={`Task categories (${tasks.length})`}
               title="Task categories"
               className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0 sm:gap-1.5 sm:px-3 sm:py-2"
@@ -1224,22 +1247,37 @@ export function App() {
             </div>
           </div>
 
-          {/* Mobile Filter Toggle */}
-          <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 sm:hidden">
-            <button
-              type="button"
-              onClick={() => setShowMobileFilters((v) => !v)}
-              aria-expanded={showMobileFilters}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
-              <span>Filters</span>
-              {activeFilterCount > 0 && (
-                <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                  {activeFilterCount}
-                </span>
+          {/* Mobile Filter Toggle & Persistent Mobile Undo */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 sm:hidden">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowMobileFilters((v) => !v)}
+                aria-expanded={showMobileFilters}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
+                <span>Filters</span>
+                {activeFilterCount > 0 && (
+                  <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+
+              {undoStack.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  aria-label={`Undo: ${undoStack[0].label}`}
+                  title={`Undo: ${undoStack[0].label}`}
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                >
+                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Undo</span>
+                </button>
               )}
-            </button>
+            </div>
             <span className="tabular-nums text-xs font-medium text-slate-600">
               {activeWorkload.count} tasks · {activeWorkload.points}/{activeWorkload.targetPoints} pts
             </span>
@@ -1350,6 +1388,7 @@ export function App() {
               tasks={tasks}
               classes={classes}
               settings={settings}
+              todayIso={todayIso}
               taskAttentionMap={taskAttentionMap}
               scrollToTodaySignal={scrollToTodaySignal}
               onToggleComplete={handleToggleComplete}
@@ -1384,6 +1423,7 @@ export function App() {
               tasks={tasks}
               classes={classes}
               settings={settings}
+              todayIso={todayIso}
               taskAttentionMap={taskAttentionMap}
               onToggleComplete={handleToggleComplete}
               onRequestSkip={openSkipModal}
@@ -1424,7 +1464,7 @@ export function App() {
             onSearchChange={setSearchQuery}
             onSelectTask={openTaskDetail}
             onOpenAddTask={openAddTask}
-            onOpenCatalog={openCatalog}
+            onOpenCatalog={() => openCatalog()}
             onToggleComplete={handleToggleComplete}
           />
         )}
@@ -1616,7 +1656,13 @@ export function App() {
       {/* Desktop Overlays / Mobile Full-Page Views */}
       <TaskCatalogDrawer
         isOpen={catalogOpen}
-        onClose={() => (isMobile ? goMobileBack() : setIsCatalogOpen(false))}
+        onClose={() => {
+          if (isMobile) goMobileBack();
+          else {
+            setIsCatalogOpen(false);
+            setCatalogEditTaskId(null);
+          }
+        }}
         tasks={tasks}
         classes={classes}
         onSaveTask={handleSaveTask}
@@ -1624,6 +1670,7 @@ export function App() {
         onSaveClasses={handleSaveClasses}
         onOpenAddTask={openAddTask}
         onViewTaskHistory={openTaskDetail}
+        initialEditTaskId={activeCatalogEditTaskId}
         asPage={isMobile}
       />
 
@@ -1640,7 +1687,7 @@ export function App() {
         onClose={() => (isMobile ? goMobileBack() : setSelectedTaskId(null))}
         onToggleComplete={handleToggleComplete}
         onOpenMoveModal={(occ) => openMoveModal(occ)}
-        onEditTask={() => openCatalog()}
+        onEditTask={(taskId) => openCatalog(taskId)}
         asPage={isMobile}
       />
 
@@ -1661,6 +1708,7 @@ export function App() {
         tasks={tasks}
         allOccurrences={occurrences}
         settings={settings}
+        todayIso={todayIso}
         onConfirmMove={handleConfirmMove}
         asPage={isMobile}
       />
@@ -1700,6 +1748,7 @@ export function App() {
         hasExistingUserActivity={hasExistingUserActivity}
         onSkip={handleSkipOnboarding}
         onComplete={handleCompleteOnboarding}
+        asPage={isMobile}
       />
 
       <PastDueModal

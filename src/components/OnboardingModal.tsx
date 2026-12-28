@@ -21,6 +21,7 @@ import {
   GITHUB_BUG_REPORT_URL,
   GITHUB_FEATURE_REQUEST_URL,
 } from '../constants/links';
+import { useIsMobile } from '../hooks/useIsMobile';
 import type { ScheduleSettings } from '../types/schedule';
 import { NativeDialog } from './NativeDialog';
 
@@ -38,6 +39,7 @@ interface OnboardingModalProps {
   initialStep?: number;
   onSkip: () => void;
   onComplete: (result: OnboardingCompletionResult) => void;
+  asPage?: boolean;
 }
 
 const TOTAL_STEPS = 4;
@@ -80,7 +82,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   initialStep = 0,
   onSkip,
   onComplete,
+  asPage,
 }) => {
+  const detectedMobile = useIsMobile();
+  const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
   const [step, setStep] = React.useState(
     Math.min(TOTAL_STEPS - 1, Math.max(0, initialStep)),
@@ -99,6 +104,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       setWorkspaceMode('keep');
     }
   }, [isOpen, settings, initialStep]);
+
+  React.useEffect(() => {
+    if (isOpen && isPageMode && typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, [isOpen, isPageMode, step]);
 
   if (!isOpen) return null;
 
@@ -127,82 +138,76 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
     'Your data stays right in this browser—no sign-up, subscription, or cloud tracking.',
   ];
 
-  return (
-    <NativeDialog
-      isOpen={isOpen}
-      onClose={onSkip}
-      ariaLabelledBy={titleId}
-      maxWidthClass="max-w-xl"
-    >
-      {/* Top Progress Header */}
-      <div className="shrink-0 border-b border-slate-200 bg-gradient-to-r from-indigo-50/70 via-white to-slate-50 px-4 py-3.5 sm:px-6 sm:py-4">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-2xs">
-              <Calendar className="h-4 w-4" aria-hidden="true" />
-            </span>
-            <span className="text-xs font-bold tracking-wide text-indigo-700 uppercase">
-              Step {step + 1} of {TOTAL_STEPS} · {STEP_LABELS[step]}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={onSkip}
-              className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-            >
-              Skip tour
-            </button>
-            <button
-              type="button"
-              onClick={onSkip}
-              aria-label="Close onboarding tour"
-              className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-            >
-              <X className="h-4.5 w-4.5" aria-hidden="true" />
-            </button>
-          </div>
+  const headerContent = (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-2xs">
+            <Calendar className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="truncate text-xs font-bold tracking-wide text-indigo-700 uppercase">
+            Step {step + 1} of {TOTAL_STEPS} · {STEP_LABELS[step]}
+          </span>
         </div>
 
-        {/* Clickable Step Progress Bar */}
-        <nav aria-label="Onboarding steps" className="mt-3 grid grid-cols-4 gap-1.5">
-          {STEP_LABELS.map((label, idx) => {
-            const isCurrent = idx === step;
-            const isCompleted = idx < step;
-            return (
-              <button
-                key={label}
-                type="button"
-                onClick={() => setStep(idx)}
-                aria-current={isCurrent ? 'step' : undefined}
-                aria-label={`Step ${idx + 1}: ${label}`}
-                className="group cursor-pointer py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                <span
-                  className={`block h-1.5 w-full rounded-full transition-colors ${
-                    isCurrent
-                      ? 'bg-indigo-600'
-                      : isCompleted
-                        ? 'bg-indigo-300 group-hover:bg-indigo-400'
-                        : 'bg-slate-200 group-hover:bg-slate-300'
-                  }`}
-                />
-              </button>
-            );
-          })}
-        </nav>
-
-        <h1 id={titleId} className="mt-3 text-lg font-bold tracking-tight text-slate-900">
-          {stepTitles[step]}
-        </h1>
-        <p className="mt-1 text-xs leading-relaxed text-slate-600">
-          {stepSubtitles[step]}
-        </p>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            onClick={onSkip}
+            className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          >
+            Skip tour
+          </button>
+          <button
+            type="button"
+            onClick={onSkip}
+            aria-label="Close onboarding tour"
+            className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+          >
+            <X className="h-4.5 w-4.5" aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
-      {/* Scrollable Step Body */}
-      <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-6">
+      {/* Clickable Step Progress Bar */}
+      <nav aria-label="Onboarding steps" className="mt-3 grid grid-cols-4 gap-1.5">
+        {STEP_LABELS.map((label, idx) => {
+          const isCurrent = idx === step;
+          const isCompleted = idx < step;
+          return (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setStep(idx)}
+              aria-current={isCurrent ? 'step' : undefined}
+              aria-label={`Step ${idx + 1}: ${label}`}
+              className="group cursor-pointer py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+            >
+              <span
+                className={`block h-1.5 w-full rounded-full transition-colors ${
+                  isCurrent
+                    ? 'bg-indigo-600'
+                    : isCompleted
+                      ? 'bg-indigo-300 group-hover:bg-indigo-400'
+                      : 'bg-slate-200 group-hover:bg-slate-300'
+                }`}
+              />
+            </button>
+          );
+        })}
+      </nav>
+
+      <h1 id={titleId} className="mt-3 text-lg font-bold tracking-tight text-slate-900">
+        {stepTitles[step]}
+      </h1>
+      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+        {stepSubtitles[step]}
+      </p>
+    </>
+  );
+
+  const stepBody = (
+    <>
         {step === 0 && (
           <div className="space-y-3">
             <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
@@ -549,53 +554,95 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             </div>
           </div>
         )}
+    </>
+  );
+
+  const footerControls = (
+    <>
+      {step > 0 ? (
+        <button
+          type="button"
+          onClick={() => setStep((s) => Math.max(0, s - 1))}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-10 sm:rounded-lg sm:px-3.5"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          Back
+        </button>
+      ) : (
+        <span className="text-xs text-slate-500">Takes under 30 seconds</span>
+      )}
+
+      {!isLastStep ? (
+        <button
+          type="button"
+          data-autofocus="true"
+          onClick={() => setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1))}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-10 sm:rounded-lg sm:px-4"
+        >
+          Next
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          data-autofocus="true"
+          onClick={handleFinish}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-10 sm:rounded-lg sm:px-4"
+        >
+          {!hasExistingUserActivity && workspaceMode === 'blank' ? (
+            <>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Create My First Task
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Start Scheduling
+            </>
+          )}
+        </button>
+      )}
+    </>
+  );
+
+  if (isPageMode) {
+    return (
+      <div
+        role="region"
+        aria-labelledby={titleId}
+        className="mobile-page-enter flex min-h-dvh w-full flex-col bg-slate-50 text-slate-900"
+      >
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-gradient-to-r from-indigo-50/95 via-white/95 to-slate-50/95 px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xs">
+          {headerContent}
+        </header>
+
+        <div className="flex-1 px-4 py-4 pb-6">{stepBody}</div>
+
+        <div className="sticky bottom-0 z-20 flex items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs">
+          {footerControls}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onSkip}
+      ariaLabelledBy={titleId}
+      maxWidthClass="max-w-xl"
+    >
+      {/* Sticky Top Progress Header */}
+      <div className="sticky top-0 z-10 border-b border-slate-200 bg-gradient-to-r from-indigo-50/95 via-white/95 to-slate-50/95 px-4 py-3.5 backdrop-blur-xs sm:px-6 sm:py-4">
+        {headerContent}
       </div>
 
-      {/* Bottom Footer Controls */}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/80 px-4 py-3 sm:px-6">
-        {step > 0 ? (
-          <button
-            type="button"
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            Back
-          </button>
-        ) : (
-          <span className="text-xs text-slate-500">Takes under 30 seconds</span>
-        )}
+      {/* Natural Block-Flow Step Body (scrolls on <dialog> itself) */}
+      <div className="p-4 sm:p-6">{stepBody}</div>
 
-        {!isLastStep ? (
-          <button
-            type="button"
-            autoFocus
-            onClick={() => setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1))}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-          >
-            Next
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-        ) : (
-          <button
-            type="button"
-            autoFocus
-            onClick={handleFinish}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-          >
-            {!hasExistingUserActivity && workspaceMode === 'blank' ? (
-              <>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Create My First Task
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                Start Scheduling
-              </>
-            )}
-          </button>
-        )}
+      {/* Sticky Bottom Footer Controls */}
+      <div className="sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/95 px-4 py-3 backdrop-blur-xs sm:px-6">
+        {footerControls}
       </div>
     </NativeDialog>
   );

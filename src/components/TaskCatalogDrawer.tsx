@@ -29,6 +29,7 @@ interface TaskCatalogDrawerProps {
   onSaveClasses: (updatedClasses: ClassMetadata[]) => void;
   onOpenAddTask: () => void;
   onViewTaskHistory?: (taskId: string) => void;
+  initialEditTaskId?: string | null;
   asPage?: boolean;
 }
 
@@ -42,23 +43,60 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   onSaveClasses,
   onOpenAddTask,
   onViewTaskHistory,
+  initialEditTaskId,
   asPage,
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
   useBodyScrollLock(isOpen && !isPageMode);
 
+  const initialTask =
+    isOpen && initialEditTaskId
+      ? tasks.find((t) => t.id === initialEditTaskId) ?? null
+      : null;
+
   const [activeTab, setActiveTab] = React.useState<'tasks' | 'classes'>('tasks');
   const [selectedClassFilter, setSelectedClassFilter] = React.useState<string>('ALL');
-  const [editingTaskId, setEditingTaskId] = React.useState<string | null>(null);
-  const [draftTask, setDraftTask] = React.useState<TaskDefinition | null>(null);
-  const [draftIntervalInput, setDraftIntervalInput] = React.useState('14');
-  const [rebalanceOnSave, setRebalanceOnSave] = React.useState<boolean>(true);
+  const [editingTaskId, setEditingTaskId] = React.useState<string | null>(
+    initialTask?.id ?? null,
+  );
+  const [draftTask, setDraftTask] = React.useState<TaskDefinition | null>(
+    initialTask ? { ...initialTask } : null,
+  );
+  const [draftIntervalInput, setDraftIntervalInput] = React.useState(
+    initialTask ? String(initialTask.intervalDays) : '14',
+  );
+  const [rebalanceOnSave, setRebalanceOnSave] = React.useState<boolean>(false);
   const [draftClasses, setDraftClasses] = React.useState<ClassMetadata[]>(classes);
+  const editFormRef = React.useRef<HTMLFormElement | null>(null);
 
   React.useEffect(() => {
     setDraftClasses(classes);
   }, [classes, isOpen]);
+
+  React.useEffect(() => {
+    if (!isOpen) {
+      setEditingTaskId(null);
+      setDraftTask(null);
+      return;
+    }
+    if (initialEditTaskId) {
+      const target = tasks.find((t) => t.id === initialEditTaskId);
+      if (target) {
+        setActiveTab('tasks');
+        setSelectedClassFilter('ALL');
+        setEditingTaskId(target.id);
+        setDraftTask({ ...target });
+        setDraftIntervalInput(String(target.intervalDays));
+        setRebalanceOnSave(false);
+        if (typeof window !== 'undefined') {
+          window.requestAnimationFrame(() => {
+            editFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          });
+        }
+      }
+    }
+  }, [isOpen, initialEditTaskId, tasks]);
 
   if (!isOpen) return null;
 
@@ -227,6 +265,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
               return (
                 <form
                   key={task.id}
+                  ref={editFormRef}
                   onSubmit={commitTaskEdit}
                   className="space-y-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/30 p-4"
                 >

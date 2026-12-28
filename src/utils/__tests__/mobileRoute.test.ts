@@ -6,6 +6,7 @@ describe('mobileRoute hash serialization', () => {
     const routes = [
       { kind: 'home' as const },
       { kind: 'catalog' as const },
+      { kind: 'catalog' as const, editTaskId: '1A1' },
       { kind: 'add' as const },
       { kind: 'settings' as const },
       { kind: 'about' as const },

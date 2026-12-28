@@ -611,4 +611,75 @@ describe('UI fixes regression checks', () => {
     expect(html).toContain('About Us &amp; GitHub Feedback');
     expect(html).toContain('Replay Quick Tour');
   });
+
+  it('renders OnboardingModal as full-page view on mobile and block-scroll NativeDialog on desktop', () => {
+    const mobileHtml = renderToStaticMarkup(
+      <OnboardingModal
+        isOpen
+        settings={settings}
+        hasExistingUserActivity={false}
+        initialStep={0}
+        onSkip={vi.fn()}
+        onComplete={vi.fn()}
+        asPage
+      />,
+    );
+    expect(mobileHtml).not.toContain('<dialog');
+    expect(mobileHtml).toContain('mobile-page-enter');
+    expect(mobileHtml).toContain('min-h-dvh');
+    expect(mobileHtml).toContain('Welcome to Recurring Schedule');
+    expect(mobileHtml).toContain('Zero 4-week pileups');
+
+    const desktopHtml = renderToStaticMarkup(
+      <OnboardingModal
+        isOpen
+        settings={settings}
+        hasExistingUserActivity={false}
+        initialStep={0}
+        onSkip={vi.fn()}
+        onComplete={vi.fn()}
+        asPage={false}
+      />,
+    );
+    expect(desktopHtml).toContain('<dialog');
+    expect(desktopHtml).toContain('overflow-y-auto');
+    expect(desktopHtml).not.toContain('flex-col overflow-hidden');
+    expect(desktopHtml).toContain('data-autofocus="true"');
+  });
+
+  it('opens TaskCatalogDrawer directly into edit mode when initialEditTaskId is provided', () => {
+    const html = renderToStaticMarkup(
+      <TaskCatalogDrawer
+        isOpen
+        onClose={vi.fn()}
+        tasks={tasks}
+        classes={classes}
+        onSaveTask={vi.fn()}
+        onDeleteTask={vi.fn()}
+        onSaveClasses={vi.fn()}
+        onOpenAddTask={vi.fn()}
+        initialEditTaskId="2A"
+      />,
+    );
+    expect(html).toContain('Save Task');
+    expect(html).toContain('value="Task 2A"');
+  });
+
+  it('renders Quick reschedule shortcuts inside MoveOccurrenceModal', () => {
+    const html = renderToStaticMarkup(
+      <MoveOccurrenceModal
+        occurrence={sampleOccurrences[0]}
+        onClose={vi.fn()}
+        tasks={tasks}
+        allOccurrences={sampleOccurrences}
+        settings={settings}
+        todayIso="2026-12-17"
+        onConfirmMove={vi.fn()}
+      />,
+    );
+    expect(html).toContain('Quick reschedule');
+    expect(html).toContain('Tomorrow');
+    expect(html).toContain('Next light day');
+    expect(html).toContain('+1 Week');
+  });
 });

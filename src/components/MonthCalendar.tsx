@@ -38,6 +38,7 @@ interface MonthCalendarProps {
   tasks: TaskDefinition[];
   classes: ClassMetadata[];
   settings: ScheduleSettings;
+  todayIso?: string;
   taskAttentionMap?: Map<string, TaskAttention>;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
   onRequestSkip: (occurrence: TaskOccurrence) => void;
@@ -55,6 +56,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   tasks,
   classes,
   settings,
+  todayIso,
   taskAttentionMap,
   onToggleComplete,
   onRequestSkip,
@@ -67,7 +69,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   const [expandedOccId, setExpandedOccId] = React.useState<string | null>(null);
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
-  const today = getTodayISO();
+  const today = todayIso ?? getTodayISO();
   const dates = React.useMemo(() => getMonthDates(monthStart), [monthStart]);
   const taskMap = React.useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const classMap = React.useMemo(

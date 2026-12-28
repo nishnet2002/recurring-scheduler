@@ -36,6 +36,10 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
 
     if (!dialog.open && typeof dialog.showModal === 'function') {
       dialog.showModal();
+      const primary = dialog.querySelector<HTMLElement>('[data-autofocus="true"]');
+      if (primary) {
+        primary.focus();
+      }
     }
 
     const handleClose = () => {
@@ -101,7 +105,7 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
       ref={dialogRef}
       aria-labelledby={ariaLabelledBy}
       {...({ closedby: closedBy } as Record<string, string>)}
-      className={`rs-modal m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl sm:max-h-[calc(100dvh-2rem)]`}
+      className={`rs-modal m-auto max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] ${maxWidthClass} overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl sm:max-h-[calc(100dvh-2rem)]`}
     >
       {children}
     </dialog>
