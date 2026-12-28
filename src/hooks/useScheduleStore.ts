@@ -3,7 +3,7 @@ import type { OnboardingCompletionResult } from '../components/OnboardingModal';
 import { getDefaultClassColor } from '../data/seedData';
 import {
   archiveOccurrencesBefore,
-  createExportBundle,
+  createFullExportBundle,
   deleteTaskAndDelta,
   getLastBackupAt,
   getOnboardingCompleted,
@@ -742,7 +742,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
 
   const handleExportJson = React.useCallback(async () => {
     if (!state.settings) return;
-    const bundle = createExportBundle({
+    const bundle = await createFullExportBundle({
       classes: state.classes,
       tasks: state.tasks,
       occurrences: state.occurrences,
@@ -779,7 +779,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
             undoLabel: 'Import JSON backup',
           },
         });
-        await saveFullState(parsed);
+        await saveFullState(parsed, undefined, { clearArchive: true });
         notifyOtherTabs('import-backup');
         const start = parsed.settings.horizonStartDate;
         callbacksRef.current.onSyncPeriodForSettings(

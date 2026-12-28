@@ -268,7 +268,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    onClose();
+                    if (!isPageMode) onClose();
                     onOpenAbout();
                   }}
                   className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"

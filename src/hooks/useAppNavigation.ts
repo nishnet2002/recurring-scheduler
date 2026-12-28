@@ -23,6 +23,11 @@ export function useAppNavigation({
     typeof window !== 'undefined' ? parseRouteHash(window.location.hash) : { kind: 'home' },
   );
   const savedHomeScrollYRef = React.useRef(0);
+  const isOnboardingOpenRef = React.useRef(isOnboardingOpen);
+
+  React.useEffect(() => {
+    isOnboardingOpenRef.current = isOnboardingOpen;
+  }, [isOnboardingOpen]);
 
   const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
   const [catalogEditTaskId, setCatalogEditTaskId] = React.useState<string | null>(null);
@@ -52,10 +57,12 @@ export function useAppNavigation({
     const handlePopState = () => {
       const next = parseRouteHash(window.location.hash);
       setMobileRoute(next);
-      if (next.kind === 'home') {
+      if (next.kind === 'home' && !isOnboardingOpenRef.current) {
         const y = savedHomeScrollYRef.current;
         window.requestAnimationFrame(() => {
-          window.scrollTo({ top: y, behavior: 'auto' });
+          if (!isOnboardingOpenRef.current) {
+            window.scrollTo({ top: y, behavior: 'auto' });
+          }
         });
       }
     };

@@ -69,6 +69,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   const [rebalanceOnSave, setRebalanceOnSave] = React.useState<boolean>(false);
   const [draftClasses, setDraftClasses] = React.useState<ClassMetadata[]>(classes);
   const editFormRef = React.useRef<HTMLFormElement | null>(null);
+  const appliedInitialEditRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     setDraftClasses(classes);
@@ -76,13 +77,15 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
 
   React.useEffect(() => {
     if (!isOpen) {
+      appliedInitialEditRef.current = null;
       setEditingTaskId(null);
       setDraftTask(null);
       return;
     }
-    if (initialEditTaskId) {
+    if (initialEditTaskId && appliedInitialEditRef.current !== initialEditTaskId) {
       const target = tasks.find((t) => t.id === initialEditTaskId);
       if (target) {
+        appliedInitialEditRef.current = initialEditTaskId;
         setActiveTab('tasks');
         setSelectedClassFilter('ALL');
         setEditingTaskId(target.id);
