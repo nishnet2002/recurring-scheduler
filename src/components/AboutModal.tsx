@@ -194,7 +194,7 @@ export const AboutModal: React.FC<AboutModalProps> = ({
         <button
           type="button"
           onClick={() => {
-            onClose();
+            if (!isPageMode) onClose();
             onOpenSettings();
           }}
           className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"

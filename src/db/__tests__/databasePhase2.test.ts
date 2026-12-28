@@ -9,6 +9,7 @@ import {
   RecurringSchedulerDB,
   archiveOccurrencesBefore,
   createExportBundle,
+  createFullExportBundle,
   deleteTaskAndDelta,
   exportCurrentDatabaseBundle,
   getLastBackupAt,
@@ -16,7 +17,9 @@ import {
   isValidISODate,
   loadArchivedOccurrences,
   loadOccurrencesInRange,
+  resetToSeedState,
   saveClassesMetadata,
+  saveFullState,
   saveOccurrenceDelta,
   saveTaskAndDelta,
   setLastBackupAt,
@@ -166,6 +169,37 @@ describe('Phase 2 persistence, rolling horizon, validation & worker fallback', (
     expect(emergencyBundle.occurrences.some((o) => o.occurrenceId === 'old-done-1')).toBe(
       true,
     );
+
+    // Normal Settings JSON export (createFullExportBundle) also includes archived rows
+    // and produces a valid deduplicated import bundle
+    const activeAfterArchive = await testDb.occurrences.toArray();
+    const fullExport = await createFullExportBundle(
+      {
+        classes: await testDb.classes.toArray(),
+        tasks: await testDb.tasks.toArray(),
+        occurrences: activeAfterArchive,
+        settings: initial.settings,
+      },
+      testDb,
+    );
+    expect(fullExport.occurrences.some((o) => o.occurrenceId === 'old-done-1')).toBe(true);
+    expect(() => validateImportBundle(fullExport)).not.toThrow();
+
+    // Default saveFullState (used by Undo) preserves archivedOccurrences
+    await saveFullState(
+      {
+        classes: await testDb.classes.toArray(),
+        tasks: await testDb.tasks.toArray(),
+        occurrences: activeAfterArchive,
+        settings: initial.settings,
+      },
+      testDb,
+    );
+    expect(await loadArchivedOccurrences(undefined, testDb)).toHaveLength(1);
+
+    // resetToSeedState clears archivedOccurrences so old data does not leak into fresh backups
+    await resetToSeedState(initial.settings.horizonStartDate, testDb);
+    expect(await loadArchivedOccurrences(undefined, testDb)).toHaveLength(0);
   });
 
   it('strictly validates imported JSON bundles and rejects corrupt dates, enums, or orphan tasks', () => {

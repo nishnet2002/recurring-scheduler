@@ -348,17 +348,25 @@ export async function loadArchivedOccurrences(
 export async function saveFullState(
   state: LoadedAppState,
   targetDb: RecurringSchedulerDB = db,
+  options?: { clearArchive?: boolean },
 ): Promise<void> {
+  const clearArchive = options?.clearArchive === true;
   await targetDb.transaction(
     'rw',
-    targetDb.classes,
-    targetDb.tasks,
-    targetDb.occurrences,
-    targetDb.meta,
+    [
+      targetDb.classes,
+      targetDb.tasks,
+      targetDb.occurrences,
+      targetDb.archivedOccurrences,
+      targetDb.meta,
+    ],
     async () => {
       await targetDb.classes.clear();
       await targetDb.tasks.clear();
       await targetDb.occurrences.clear();
+      if (clearArchive) {
+        await targetDb.archivedOccurrences.clear();
+      }
 
       if (state.classes.length > 0) await targetDb.classes.bulkPut(state.classes);
       if (state.tasks.length > 0) await targetDb.tasks.bulkPut(state.tasks);
@@ -384,7 +392,7 @@ export async function resetToSeedState(
   const { occurrences } = generateInitialSchedule(tasks, settings);
 
   const state: LoadedAppState = { classes, tasks, occurrences, settings };
-  await saveFullState(state, targetDb);
+  await saveFullState(state, targetDb, { clearArchive: true });
   return state;
 }
 
@@ -397,6 +405,32 @@ export function createExportBundle(state: LoadedAppState): ScheduleExportBundle 
     occurrences: state.occurrences,
     settings: state.settings,
   };
+}
+
+/**
+ * Creates a complete JSON export bundle combining in-memory active state with any
+ * historical occurrences previously moved to the Dexie v2 archivedOccurrences table.
+ */
+export async function createFullExportBundle(
+  state: LoadedAppState,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<ScheduleExportBundle> {
+  const archivedOccs = await targetDb.archivedOccurrences
+    .toArray()
+    .catch(() => [] as TaskOccurrence[]);
+  const activeIds = new Set(state.occurrences.map((o) => o.occurrenceId));
+  const mergedOccurrences = [
+    ...archivedOccs.filter((o) => !activeIds.has(o.occurrenceId)),
+    ...state.occurrences,
+  ].sort((a, b) =>
+    a.scheduledDate === b.scheduledDate
+      ? a.taskId.localeCompare(b.taskId)
+      : a.scheduledDate.localeCompare(b.scheduledDate),
+  );
+  return createExportBundle({
+    ...state,
+    occurrences: mergedOccurrences,
+  });
 }
 
 /**
@@ -415,7 +449,11 @@ export async function exportCurrentDatabaseBundle(
   ]);
   const settings =
     (settingsMeta?.value as ScheduleSettings | undefined) ?? createSeedSettings();
-  const mergedOccs = [...archivedOccs, ...activeOccs];
+  const activeIds = new Set(activeOccs.map((o) => o.occurrenceId));
+  const mergedOccs = [
+    ...archivedOccs.filter((o) => !activeIds.has(o.occurrenceId)),
+    ...activeOccs,
+  ];
   return createExportBundle({ classes, tasks, occurrences: mergedOccs, settings });
 }
 

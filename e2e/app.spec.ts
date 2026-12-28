@@ -83,13 +83,23 @@ test.describe('Recurring Schedule E2E', () => {
       await expect(desktopUndoBtn).toBeDisabled();
     }
 
-    // Open a task detail drawer/page and jump directly to Edit
+    // Open a task detail drawer/page, jump directly to Edit, save, and verify edit form closes
     const firstTaskCodeBtn = page
       .locator('button[title^="View history for "]')
       .first();
     await firstTaskCodeBtn.click();
     await page.getByRole('button', { name: /^(Edit|Manage Task)$/ }).click();
-    await expect(page.getByRole('button', { name: 'Save Task' })).toBeVisible();
+    const saveTaskBtn = page.getByRole('button', { name: 'Save Task' });
+    await expect(saveTaskBtn).toBeVisible();
+
+    const labelInput = page.getByPlaceholder('Descriptive task label');
+    await labelInput.fill('Updated Routine Name');
+    await saveTaskBtn.click();
+    await expect(saveTaskBtn).toHaveCount(0);
+    const catalogContainer = isMobile
+      ? page.getByRole('region', { name: 'Task Labels & Category Manager' })
+      : page.getByRole('dialog');
+    await expect(catalogContainer.getByText('Updated Routine Name')).toBeVisible();
 
     if (isMobile) {
       expect(page.url()).toContain('#/catalog?edit=');
@@ -114,11 +124,26 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close move modal' }).click();
     }
 
-    // About Us opens cleanly on desktop dialog and mobile #/about route
+    // About Us <-> Settings navigation works cleanly without bouncing back on mobile or desktop
     await page.locator('footer').getByRole('button', { name: 'About Us' }).click();
     await expect(page.getByText('Bugs & Feature Requests')).toBeVisible();
     if (isMobile) {
       expect(page.url()).toContain('#/about');
+    }
+
+    await page.getByRole('button', { name: 'Backup & Settings' }).click();
+    await expect(page.getByText('Storage durability')).toBeVisible();
+    if (isMobile) {
+      expect(page.url()).toContain('#/settings');
+    }
+
+    await page.getByRole('button', { name: /About Us & GitHub Feedback/ }).click();
+    await expect(page.getByText('Bugs & Feature Requests')).toBeVisible();
+    if (isMobile) {
+      expect(page.url()).toContain('#/about');
+      await page.getByRole('button', { name: 'Go back' }).click();
+      await expect(page.getByText('Storage durability')).toBeVisible();
+      await page.getByRole('button', { name: 'Go back' }).click();
       await page.getByRole('button', { name: 'Go back' }).click();
     } else {
       await page.getByRole('button', { name: 'Close About Us' }).click();
