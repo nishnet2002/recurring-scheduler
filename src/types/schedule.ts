@@ -81,6 +81,8 @@ export interface ScheduleSnapshot {
 }
 
 export interface ScheduleExportBundle {
+  format?: string;
+  appVersion?: string;
   schemaVersion: number;
   exportedAt: string;
   classes: ClassMetadata[];

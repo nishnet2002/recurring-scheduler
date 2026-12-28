@@ -34,6 +34,11 @@ import {
   GITHUB_BUG_REPORT_URL,
   GITHUB_FEATURE_REQUEST_URL,
 } from './constants/links';
+import {
+  CURRENT_SCHEMA_VERSION,
+  DISPLAY_VERSION,
+  formatBuildDate,
+} from './constants/version';
 import { extractClassCode, getDefaultClassColor } from './data/seedData';
 import { computeScheduleMetrics } from './engine/scheduler';
 import { useAppNavigation } from './hooks/useAppNavigation';
@@ -934,6 +939,12 @@ export function App() {
                 </h2>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                   Open Source · Local-First
+                </span>
+                <span
+                  title={`Built ${formatBuildDate()} · Data schema v${CURRENT_SCHEMA_VERSION}`}
+                  className="tabular-nums rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600"
+                >
+                  {DISPLAY_VERSION}
                 </span>
               </div>
               <p className="mt-1 text-xs text-slate-600">

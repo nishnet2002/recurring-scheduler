@@ -124,15 +124,27 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close move modal' }).click();
     }
 
-    // About Us <-> Settings navigation works cleanly without bouncing back on mobile or desktop
+    // About Us <-> Settings navigation & loaded version metadata on mobile and desktop
+    const metaVersion = await page
+      .locator('meta[name="app-version"]')
+      .getAttribute('content');
+    expect(metaVersion).toMatch(/^v\d+\.\d+\.\d+ \(.+\)$/);
+    await expect(page.locator('footer').getByText(/^v\d+\.\d+\.\d+ · /)).toBeVisible();
+
     await page.locator('footer').getByRole('button', { name: 'About Us' }).click();
     await expect(page.getByText('Bugs & Feature Requests')).toBeVisible();
+    await expect(page.getByText(/Schema v\d+/)).toBeVisible();
     if (isMobile) {
       expect(page.url()).toContain('#/about');
     }
 
     await page.getByRole('button', { name: 'Backup & Settings' }).click();
     await expect(page.getByText('Storage durability')).toBeVisible();
+    await expect(page.getByText('App Version & Updates')).toBeVisible();
+    await page.getByRole('button', { name: 'Check for updates' }).click();
+    await expect(
+      page.getByText(/latest build|Update found|production builds/),
+    ).toBeVisible();
     if (isMobile) {
       expect(page.url()).toContain('#/settings');
     }

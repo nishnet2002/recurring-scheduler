@@ -8,6 +8,7 @@ import {
   getLastBackupAt,
   getOnboardingCompleted,
   initializeOrLoadState,
+  parseAndMigrateImportBundle,
   resetToSeedState,
   saveClassesMetadata,
   saveFullState,
@@ -16,7 +17,6 @@ import {
   setLastBackupAt,
   setOnboardingCompleted,
   updateOccurrenceRecord,
-  validateImportBundle,
 } from '../db/database';
 import { rebalanceScheduleAsync } from '../engine/rebalanceAsync';
 import { extendRollingHorizonIfNeeded, validateMove } from '../engine/scheduler';
@@ -768,7 +768,8 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       try {
         ensurePersistentStorage();
         const text = await file.text();
-        const parsed = validateImportBundle(JSON.parse(text));
+        const { state: parsed, fromVersion, toVersion, migrated } =
+          parseAndMigrateImportBundle(JSON.parse(text));
         dispatch({
           type: 'APPLY_MUTATION',
           payload: {
@@ -786,7 +787,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           getWeekStart(start, parsed.settings.weekStartsOn),
           getMonthStart(start),
         );
-        showToast(`Imported ${parsed.tasks.length} tasks and schedule backup.`, 'success');
+        const migrationNote = migrated
+          ? ` (migrated schema v${fromVersion} → v${toVersion})`
+          : '';
+        showToast(
+          `Imported ${parsed.tasks.length} tasks and schedule backup${migrationNote}.`,
+          'success',
+        );
       } catch (err) {
         showToast(
           err instanceof Error ? err.message : 'Failed to import JSON backup.',

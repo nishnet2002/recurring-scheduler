@@ -15,10 +15,18 @@ import {
 } from 'lucide-react';
 import {
   GITHUB_BUG_REPORT_URL,
+  GITHUB_COMMIT_URL,
   GITHUB_FEATURE_REQUEST_URL,
   GITHUB_ISSUES_URL,
   GITHUB_REPO_URL,
 } from '../constants/links';
+import {
+  APP_VERSION,
+  BUILD_SHA,
+  CURRENT_SCHEMA_VERSION,
+  HAS_COMMIT_SHA,
+  formatBuildDate,
+} from '../constants/version';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
@@ -65,6 +73,34 @@ export const AboutModal: React.FC<AboutModalProps> = ({
               tasks across a full 365-day calendar so heavy tasks never pile up on the
               same day.
             </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-indigo-100/80 pt-2 text-[11px] text-slate-600">
+              <span>
+                Version <strong className="font-mono text-slate-800">v{APP_VERSION}</strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Build{' '}
+                {HAS_COMMIT_SHA ? (
+                  <a
+                    href={GITHUB_COMMIT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 font-mono font-semibold text-indigo-700 underline decoration-indigo-300 underline-offset-2 hover:text-indigo-900"
+                  >
+                    {BUILD_SHA}
+                    <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <strong className="font-mono text-slate-800">{BUILD_SHA}</strong>
+                )}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                Schema <strong className="text-slate-800">v{CURRENT_SCHEMA_VERSION}</strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Built {formatBuildDate()}</span>
+            </div>
           </div>
         </div>
       </div>

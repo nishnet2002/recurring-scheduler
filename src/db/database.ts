@@ -1,5 +1,10 @@
 import Dexie, { type Table } from 'dexie';
 import {
+  APP_VERSION,
+  BACKUP_FORMAT_ID,
+  CURRENT_SCHEMA_VERSION,
+} from '../constants/version';
+import {
   createSeedClasses,
   createSeedSettings,
   createSeedTasks,
@@ -19,6 +24,7 @@ import type {
 } from '../types/schedule';
 import { formatUTCDateISO, getTodayISO, parseISODateUTC } from '../utils/dates';
 import { normalizeAllowedWeekdays } from '../utils/weekdayRules';
+import { migrateExportBundle, upgradeOccurrenceRecordV1ToV2 } from './migrations';
 
 interface MetaRecord {
   key: string;
@@ -98,21 +104,33 @@ class RecurringSchedulerDB extends Dexie {
       occurrences: '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
       meta: '&key',
     });
-    this.version(2).stores({
-      classes: '&classCode',
-      tasks: '&id, classCode, cadenceType, isActive',
-      occurrences:
-        '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate], [status+scheduledDate]',
-      archivedOccurrences:
-        '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
-      meta: '&key',
-    });
+    this.version(2)
+      .stores({
+        classes: '&classCode',
+        tasks: '&id, classCode, cadenceType, isActive',
+        occurrences:
+          '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate], [status+scheduledDate]',
+        archivedOccurrences:
+          '&occurrenceId, taskId, scheduledDate, status, [taskId+scheduledDate]',
+        meta: '&key',
+      })
+      .upgrade(async (tx) => {
+        await tx
+          .table('occurrences')
+          .toCollection()
+          .modify((occ: Record<string, unknown>) => {
+            const upgraded = upgradeOccurrenceRecordV1ToV2(occ);
+            occ.originalDate = upgraded.originalDate;
+            occ.isPinned = upgraded.isPinned;
+          });
+        await tx.table('meta').put({ key: 'schemaVersion', value: 2 });
+      });
   }
 }
 
 export const db = new RecurringSchedulerDB();
 
-export const CURRENT_SCHEMA_VERSION = 2;
+export { CURRENT_SCHEMA_VERSION };
 
 export interface LoadedAppState {
   classes: ClassMetadata[];
@@ -398,6 +416,8 @@ export async function resetToSeedState(
 
 export function createExportBundle(state: LoadedAppState): ScheduleExportBundle {
   return {
+    format: BACKUP_FORMAT_ID,
+    appVersion: APP_VERSION,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     classes: state.classes,
@@ -457,11 +477,29 @@ export async function exportCurrentDatabaseBundle(
   return createExportBundle({ classes, tasks, occurrences: mergedOccs, settings });
 }
 
+export interface ParsedImportBundleResult {
+  state: LoadedAppState;
+  fromVersion: number;
+  toVersion: number;
+  migrated: boolean;
+}
+
+export function parseAndMigrateImportBundle(raw: unknown): ParsedImportBundleResult {
+  const migration = migrateExportBundle(raw);
+  const state = validateNormalizedBundle(migration.bundle);
+  return {
+    state,
+    fromVersion: migration.fromVersion,
+    toVersion: migration.toVersion,
+    migrated: migration.migrated,
+  };
+}
+
 export function validateImportBundle(raw: unknown): LoadedAppState {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    throw new Error('Invalid JSON backup structure.');
-  }
-  const obj = raw as Record<string, unknown>;
+  return parseAndMigrateImportBundle(raw).state;
+}
+
+function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState {
   if (
     !Array.isArray(obj.tasks) ||
     !Array.isArray(obj.occurrences) ||
