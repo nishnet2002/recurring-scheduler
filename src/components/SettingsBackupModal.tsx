@@ -9,8 +9,14 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import {
+  CURRENT_SCHEMA_VERSION,
+  DISPLAY_VERSION,
+  formatBuildDate,
+} from '../constants/version';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type { ScheduleSettings } from '../types/schedule';
+import { checkForAppUpdate, type UpdateCheckResult } from '../utils/pwaUpdate';
 import type { StorageDurabilityStatus } from '../utils/storagePersistence';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
@@ -65,6 +71,9 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   const [dailyInput, setDailyInput] = React.useState(String(settings.dailyCapacityPoints));
   const [weeklyInput, setWeeklyInput] = React.useState(String(settings.weeklyCapacityPoints));
   const [confirmReset, setConfirmReset] = React.useState(false);
+  const [updateCheckState, setUpdateCheckState] = React.useState<
+    'idle' | 'checking' | UpdateCheckResult
+  >('idle');
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
@@ -72,7 +81,14 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
     setDailyInput(String(settings.dailyCapacityPoints));
     setWeeklyInput(String(settings.weeklyCapacityPoints));
     setConfirmReset(false);
+    setUpdateCheckState('idle');
   }, [settings, isOpen]);
+
+  const handleCheckUpdate = async () => {
+    setUpdateCheckState('checking');
+    const result = await checkForAppUpdate();
+    setUpdateCheckState(result);
+  };
 
   if (!isOpen) return null;
 
@@ -256,44 +272,73 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         </div>
       </div>
 
-      {(onOpenAbout || onReplayTour) && (
-        <>
-          <hr className="border-slate-200" />
-          <div className="space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-              Help &amp; About
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {onOpenAbout && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!isPageMode) onClose();
-                    onOpenAbout();
-                  }}
-                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <Info className="h-4 w-4 text-indigo-600" />
-                  About Us &amp; GitHub Feedback
-                </button>
-              )}
-              {onReplayTour && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onReplayTour();
-                  }}
-                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
-                >
-                  <Compass className="h-4 w-4" />
-                  Replay Quick Tour
-                </button>
-              )}
-            </div>
-          </div>
-        </>
-      )}
+      <hr className="border-slate-200" />
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+            App Version &amp; Updates
+          </h3>
+          <span
+            title={`Built ${formatBuildDate()}`}
+            className="tabular-nums rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700"
+          >
+            {DISPLAY_VERSION} · Schema v{CURRENT_SCHEMA_VERSION}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={updateCheckState === 'checking'}
+            onClick={() => {
+              void handleCheckUpdate();
+            }}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+          >
+            <RefreshCw
+              className={`h-4 w-4 text-indigo-600 ${
+                updateCheckState === 'checking' ? 'animate-spin' : ''
+              }`}
+              aria-hidden="true"
+            />
+            {updateCheckState === 'checking' ? 'Checking...' : 'Check for updates'}
+          </button>
+          {onOpenAbout && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!isPageMode) onClose();
+                onOpenAbout();
+              }}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Info className="h-4 w-4 text-indigo-600" />
+              About Us &amp; GitHub Feedback
+            </button>
+          )}
+          {onReplayTour && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onReplayTour();
+              }}
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+            >
+              <Compass className="h-4 w-4" />
+              Replay Quick Tour
+            </button>
+          )}
+        </div>
+        {updateCheckState !== 'idle' && updateCheckState !== 'checking' && (
+          <p role="status" className="text-xs text-slate-600">
+            {updateCheckState === 'update-found'
+              ? 'Update found — click Update in the notification banner to reload.'
+              : updateCheckState === 'up-to-date'
+                ? `You're running the latest build (${DISPLAY_VERSION}).`
+                : 'Live service-worker update checks are active in installed/production builds.'}
+          </p>
+        )}
+      </div>
     </div>
   );
 
