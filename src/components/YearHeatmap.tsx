@@ -120,7 +120,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
       </div>
 
       <div className="overflow-x-auto pb-1">
-        <div className="inline-flex gap-1" role="grid" aria-label="Year activity tiles">
+        <div className="inline-flex gap-1" role="group" aria-label="Year activity tiles">
           {weeks.map((w) => {
             const isSelected = w.weekStart === selectedWeekStart;
 
@@ -136,7 +136,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
                   const visual = getLoadVisual(dp, settings.dailyCapacityPoints);
                   const tileColor =
                     dp === 0
-                      ? '#F1F5F9'
+                      ? 'var(--rs-heat-empty, #F1F5F9)'
                       : dp <= settings.dailyCapacityPoints * 0.5
                         ? '#6EE7B7'
                         : dp <= settings.dailyCapacityPoints

@@ -128,7 +128,7 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
             <button
               type="button"
               onClick={confirmAndClose}
-              className="flex-1 cursor-pointer rounded-xl bg-amber-600 px-4 py-3 text-sm font-semibold text-white active:bg-amber-700"
+              className="flex-1 cursor-pointer rounded-xl bg-amber-700 px-4 py-3 text-sm font-semibold text-white active:bg-amber-800"
             >
               Skip and adjust
             </button>
@@ -181,7 +181,7 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
           <button
             type="button"
             onClick={confirmAndClose}
-            className="cursor-pointer rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+            className="cursor-pointer rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
           >
             Skip and adjust
           </button>

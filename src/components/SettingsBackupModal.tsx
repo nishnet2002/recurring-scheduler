@@ -383,7 +383,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 onResetSeed();
                 onClose();
               }}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-700"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800"
             >
               Confirm Reset All Data
             </button>
