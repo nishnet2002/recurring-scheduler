@@ -23,6 +23,7 @@ import { formatShortDate, formatWeekdayShort, getTodayISO, getWeekDates } from '
 import { getLoadVisual } from '../utils/loadGradient';
 import type { TaskAttention } from '../utils/taskAttention';
 import { isDateInBlackout } from '../utils/weekdayRules';
+import { CategoryBadge } from './CategoryBadge';
 
 interface WeeklyCalendarProps {
   weekStart: string;
@@ -339,17 +340,11 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                           )}
 
                           <div className="mt-1 flex flex-wrap items-center gap-1">
-                            <span
-                              className="inline-flex items-center rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-tight text-white"
-                              style={{ backgroundColor: classColor }}
-                              title={
-                                cls
-                                  ? `${cls.name} (Category ${task.classCode})`
-                                  : `Category ${task.classCode}`
-                              }
-                            >
-                              {task.id}
-                            </span>
+                            <CategoryBadge
+                              classMeta={cls}
+                              classCode={task.classCode}
+                              size="xs"
+                            />
                             {is4W && (
                               <span className="rounded bg-violet-100 px-1 py-0.5 text-[10px] font-semibold text-violet-800">
                                 4W

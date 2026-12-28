@@ -4,6 +4,7 @@ import { getDefaultClassColor } from '../data/seedData';
 import type { ClassMetadata } from '../types/schedule';
 import { formatShortDate } from '../utils/dates';
 import type { RebalanceDiffReport } from '../utils/rebalanceDiff';
+import { CategoryBadge } from './CategoryBadge';
 import { NativeDialog } from './NativeDialog';
 
 interface RebalanceDiffModalProps {
@@ -84,9 +85,8 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
         ) : (
           <ul className="space-y-2">
             {previewChanges.map((item, idx) => {
-              const color =
-                classMap.get(item.classCode)?.colorHex ??
-                getDefaultClassColor(item.classCode);
+              const cls = classMap.get(item.classCode);
+              const color = cls?.colorHex ?? getDefaultClassColor(item.classCode);
               return (
                 <li
                   key={`${item.taskId}-${item.fromDate ?? ''}-${item.toDate ?? ''}-${idx}`}
@@ -94,16 +94,15 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
                   style={{ borderLeftWidth: '3px', borderLeftColor: color }}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <div className="flex min-w-0 items-center gap-1.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className="truncate font-bold text-slate-900">
                         {item.taskLabel}
                       </span>
-                      <span
-                        className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
-                        style={{ backgroundColor: color }}
-                      >
-                        {item.taskId}
-                      </span>
+                      <CategoryBadge
+                        classMeta={cls}
+                        classCode={item.classCode}
+                        size="xs"
+                      />
                     </div>
 
                     <div className="tabular-nums flex shrink-0 items-center gap-1 font-semibold text-slate-700">

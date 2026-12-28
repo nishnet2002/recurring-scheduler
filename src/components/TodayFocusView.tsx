@@ -20,6 +20,7 @@ import type {
 import { addDays, formatFullDate, formatShortDate } from '../utils/dates';
 import { getLoadVisual } from '../utils/loadGradient';
 import type { TaskAttention } from '../utils/taskAttention';
+import { CategoryBadge } from './CategoryBadge';
 
 interface TodayFocusViewProps {
   todayIso: string;
@@ -183,9 +184,8 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
             {overdueOccurrences.slice(0, 5).map((occ) => {
               const task = taskMap.get(occ.taskId);
               if (!task) return null;
-              const color =
-                classMap.get(task.classCode)?.colorHex ??
-                getDefaultClassColor(task.classCode);
+              const cls = classMap.get(task.classCode);
+              const color = cls?.colorHex ?? getDefaultClassColor(task.classCode);
               return (
                 <div
                   key={occ.occurrenceId}
@@ -200,10 +200,12 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                     >
                       {task.label}
                     </button>
-                    <p className="text-[11px] text-rose-700">
-                      Was due {formatShortDate(occ.scheduledDate)} ·{' '}
-                      <span className="font-mono text-slate-500">{task.id}</span>
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <CategoryBadge classMeta={cls} classCode={task.classCode} size="xs" />
+                      <span className="font-medium text-rose-700">
+                        Was due {formatShortDate(occ.scheduledDate)}
+                      </span>
+                    </div>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -270,25 +272,20 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                   style={{ borderLeftWidth: '4px', borderLeftColor: color }}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onSelectTask(task.id)}
-                        title={`View history for ${task.label} (${task.id})`}
-                        className={`cursor-pointer text-left text-sm font-bold hover:underline ${
-                          isCompleted || isSkipped
-                            ? 'text-slate-500 line-through'
-                            : 'text-slate-900'
-                        }`}
-                      >
-                        {task.label}
-                      </button>
-                      <span
-                        className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
-                        style={{ backgroundColor: color }}
-                      >
-                        {task.id}
-                      </span>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTask(task.id)}
+                      title={`View history for ${task.label}`}
+                      className={`block cursor-pointer text-left text-sm font-bold hover:underline ${
+                        isCompleted || isSkipped
+                          ? 'text-slate-500 line-through'
+                          : 'text-slate-900'
+                      }`}
+                    >
+                      {task.label}
+                    </button>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <CategoryBadge classMeta={cls} classCode={task.classCode} />
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
                         {formatCadenceLabel(
                           task.cadenceType,

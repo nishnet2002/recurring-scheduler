@@ -490,4 +490,84 @@ test.describe('Recurring Schedule E2E', () => {
     );
     expect(severeViolations).toEqual([]);
   });
+
+  test('supports creating custom categories, inline category creation in Add Task, task hierarchy, and safe deletion', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+
+    // 1. Open Tasks & Categories -> Categories tab and create "Health & Fitness"
+    await page.getByRole('button', { name: /Tasks & Categories/ }).click();
+    await page.getByRole('button', { name: /^Categories \(/ }).click();
+    await page.getByLabel('Category Name', { exact: true }).fill('Health & Fitness');
+    await page.getByRole('radio', { name: 'Emerald color' }).click();
+    await page.getByRole('button', { name: 'Add Category' }).click();
+    await expect(
+      page.getByRole('textbox', { name: 'Category name for Health & Fitness' }),
+    ).toBeVisible();
+
+    // Close catalog and verify the new category appears in the header filter bar
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Go back' }).click();
+      await page.getByRole('button', { name: /Filters/ }).click();
+    } else {
+      await page.getByRole('button', { name: 'Close Task Manager' }).click();
+    }
+    await expect(
+      page.getByRole('button', { name: 'Health & Fitness', exact: true }),
+    ).toBeVisible();
+
+    // 2. Open Add Task -> create "Finance" inline -> add "Pay Rent" -> verify Task Name + Category Badge
+    await page.getByRole('button', { name: 'Add task' }).click();
+    const addContainer = isMobile
+      ? page.getByRole('region', { name: 'Add a task' })
+      : page.getByRole('dialog');
+    await addContainer.getByLabel('Task Name', { exact: true }).fill('Pay Rent');
+    await addContainer.getByRole('button', { name: 'New Category' }).click();
+    await addContainer.getByLabel('Category Name', { exact: true }).fill('Finance');
+    await addContainer.getByRole('radio', { name: 'Amber color' }).click();
+    await addContainer.getByRole('button', { name: 'Create', exact: true }).click();
+
+    // Task Name must still be preserved after creating a category inline
+    await expect(addContainer.getByLabel('Task Name', { exact: true })).toHaveValue(
+      'Pay Rent',
+    );
+    await addContainer.getByRole('button', { name: 'Add task', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Added Pay Rent');
+
+    // Verify Pay Rent + Finance category persist across reload without exposing auto-generated code
+    await page.reload();
+    await page.getByRole('tab', { name: 'Tasks' }).click();
+    const payRentCard = page.locator('article', { hasText: 'Pay Rent' }).first();
+    await expect(payRentCard).toBeVisible();
+    await expect(payRentCard.getByText('Finance')).toBeVisible();
+    await expect(payRentCard.getByText('FI1')).toHaveCount(0);
+
+    // 3. Re-open Tasks & Categories -> Categories tab: delete unused "Health & Fitness" directly
+    // and delete "Finance" by reassigning "Pay Rent" to another category
+    await page.getByRole('button', { name: /Tasks & Categories/ }).click();
+    await page.getByRole('button', { name: /^Categories \(/ }).click();
+
+    await page.getByRole('button', { name: 'Delete category Health & Fitness' }).click();
+    await expect(
+      page.getByRole('textbox', { name: 'Category name for Health & Fitness' }),
+    ).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Delete category Finance' }).click();
+    await expect(page.getByLabel('Reassign tasks to category')).toBeVisible();
+    await page.getByRole('button', { name: 'Move & Delete' }).click();
+    await expect(
+      page.getByRole('textbox', { name: 'Category name for Finance' }),
+    ).toHaveCount(0);
+
+    // Zero critical/serious axe-core violations while Categories manager is open
+    const axeResults = await new AxeBuilder({ page }).analyze();
+    const severeViolations = axeResults.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
+    expect(severeViolations).toEqual([]);
+  });
 });

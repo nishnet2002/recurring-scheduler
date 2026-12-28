@@ -1,0 +1,219 @@
+import React from 'react';
+import { Check, Plus } from 'lucide-react';
+import { CLASS_PALETTE, pickNextCategoryColor } from '../data/seedData';
+import type { ClassMetadata } from '../types/schedule';
+
+const COLOR_LABELS: Record<string, string> = {
+  '#4F46E5': 'Indigo',
+  '#0F766E': 'Teal',
+  '#B45309': 'Amber',
+  '#BE185D': 'Pink',
+  '#1D4ED8': 'Blue',
+  '#6D28D9': 'Violet',
+  '#047857': 'Emerald',
+  '#B91C1C': 'Red',
+};
+
+interface CategoryQuickCreateProps {
+  existingClasses: ClassMetadata[];
+  onCreate: (input: {
+    name: string;
+    colorHex: string;
+    description: string;
+  }) => Promise<ClassMetadata | null> | ClassMetadata | null;
+  onCancel?: () => void;
+  showDescription?: boolean;
+  submitLabel?: string;
+  heading?: string;
+}
+
+/**
+ * Reusable inline category creator. Uses non-form controls so it can safely be
+ * embedded inside Add/Edit task forms without nesting <form> elements.
+ */
+export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
+  existingClasses,
+  onCreate,
+  onCancel,
+  showDescription = false,
+  submitLabel = 'Add Category',
+  heading = 'New Category',
+}) => {
+  const [name, setName] = React.useState('');
+  const [colorHex, setColorHex] = React.useState(() =>
+    pickNextCategoryColor(existingClasses),
+  );
+  const [description, setDescription] = React.useState('');
+  const [error, setError] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+
+  const nameId = React.useId();
+  const descId = React.useId();
+  const customColorId = React.useId();
+
+  const handleSubmit = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError('Enter a category name (e.g., Health, Home, Work).');
+      return;
+    }
+    const duplicate = existingClasses.some(
+      (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (duplicate) {
+      setError(`Category "${trimmed}" already exists.`);
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const created = await onCreate({
+        name: trimmed,
+        colorHex,
+        description: description.trim(),
+      });
+      if (created) {
+        setName('');
+        setDescription('');
+        setColorHex(pickNextCategoryColor([...existingClasses, created]));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold text-slate-900">{heading}</span>
+        {onCancel && (
+          <button
+            type="button"
+            onClick={onCancel}
+            className="cursor-pointer rounded px-2 py-0.5 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
+
+      {error && (
+        <p
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-800"
+        >
+          {error}
+        </p>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className={showDescription ? '' : 'sm:col-span-2'}>
+          <label htmlFor={nameId} className="block text-xs font-semibold text-slate-700">
+            Category Name
+          </label>
+          <input
+            id={nameId}
+            type="text"
+            value={name}
+            maxLength={40}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (error) setError('');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void handleSubmit();
+              }
+            }}
+            placeholder="e.g., Health & Fitness, Finance, Home"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-900 focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+          />
+        </div>
+
+        {showDescription && (
+          <div>
+            <label htmlFor={descId} className="block text-xs font-semibold text-slate-700">
+              Description <span className="font-normal text-slate-500">(optional)</span>
+            </label>
+            <input
+              id={descId}
+              type="text"
+              value={description}
+              maxLength={120}
+              onChange={(e) => setDescription(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  void handleSubmit();
+                }
+              }}
+              placeholder="What belongs in this category?"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+            />
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <span className="block text-[11px] font-semibold text-slate-700">
+            Accent Color
+          </span>
+          <div
+            role="radiogroup"
+            aria-label="Category accent color"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            {CLASS_PALETTE.map((hex) => {
+              const selected = colorHex.toUpperCase() === hex.toUpperCase();
+              const swatchName = COLOR_LABELS[hex] ?? hex;
+              return (
+                <button
+                  key={hex}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  aria-label={`${swatchName} color`}
+                  onClick={() => setColorHex(hex)}
+                  className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                    selected ? 'scale-105 ring-2 ring-indigo-600 ring-offset-2' : 'hover:scale-105'
+                  }`}
+                  style={{ backgroundColor: hex }}
+                >
+                  {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
+                </button>
+              );
+            })}
+            <label
+              htmlFor={customColorId}
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-slate-300 bg-white px-2 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <span>Custom</span>
+              <input
+                id={customColorId}
+                type="color"
+                aria-label="Custom category color"
+                value={colorHex}
+                onChange={(e) => setColorHex(e.target.value)}
+                className="h-4 w-4 cursor-pointer border-0 bg-transparent p-0"
+              />
+            </label>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            void handleSubmit();
+          }}
+          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+          {submitLabel}
+        </button>
+      </div>
+    </div>
+  );
+};

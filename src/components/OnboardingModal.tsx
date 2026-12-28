@@ -269,25 +269,38 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                 <Tag className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-                <span>Task Codes automatically set the Category</span>
+                <span>Organize routines with color-coded Categories</span>
               </div>
               <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-2.5 py-1 font-medium text-slate-800">
-                  <span className="rounded bg-indigo-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
-                    1A1
-                  </span>
-                  <span>→ Category 1 (4-week routines)</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-800">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: '#4F46E5' }}
+                    aria-hidden="true"
+                  />
+                  <span>Home Care</span>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/70 px-2.5 py-1 font-medium text-slate-800">
-                  <span className="rounded bg-teal-700 px-1.5 py-0.5 text-[11px] font-bold text-white">
-                    2A
-                  </span>
-                  <span>→ Category 2 (frequent checks)</span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-800">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: '#0F766E' }}
+                    aria-hidden="true"
+                  />
+                  <span>Health &amp; Fitness</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium text-slate-800">
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: '#B45309' }}
+                    aria-hidden="true"
+                  />
+                  <span>Finance</span>
                 </span>
               </div>
               <p className="mt-2 text-xs text-slate-600">
-                Open <strong>Task categories</strong> anytime to rename codes, edit notes,
-                pick allowed weekdays, or customize category colors.
+                Create or edit custom categories anytime in <strong>Tasks &amp; Categories</strong>{' '}
+                or right inside <strong>Add Task</strong>—each task shows its name first,
+                colored by its category.
               </p>
             </div>
 

@@ -9,7 +9,7 @@ import type {
 import { getTodayISO } from '../utils/dates';
 import { formatNthWeekdayRule } from '../utils/weekdayRules';
 
-const CLASS_PALETTE = [
+export const CLASS_PALETTE = [
   '#4F46E5', // Indigo 600 (6.3:1)
   '#0F766E', // Teal 700 (5.4:1)
   '#B45309', // Amber 700 (5.0:1)
@@ -18,18 +18,101 @@ const CLASS_PALETTE = [
   '#6D28D9', // Violet 700 (7.6:1)
   '#047857', // Emerald 700 (5.5:1)
   '#B91C1C', // Red 700 (6.5:1)
-];
+] as const;
 
 export function extractClassCode(taskCode: string): string {
   const normalized = taskCode.trim().toUpperCase();
   return normalized.length > 0 ? normalized[0] : '1';
 }
 
+/**
+ * Normalizes a category key (supports both legacy 1-char codes like '1'/'H'
+ * and multi-char keys like 'HEALTH' or 'WORK2', up to 16 chars).
+ */
+export function normalizeClassCode(raw: string, fallback = '1'): string {
+  const cleaned = raw
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 16);
+  return cleaned || fallback;
+}
+
+/**
+ * Generates a unique, readable category key from a human category name
+ * (e.g., "Health & Fitness" -> "HEALTH", avoiding collisions with existing keys).
+ */
+export function generateClassCodeFromName(
+  name: string,
+  existingCodes: Iterable<string>,
+): string {
+  const used = new Set(Array.from(existingCodes, (c) => c.trim().toUpperCase()));
+  const words = name
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+  let base = 'CAT';
+  if (words.length > 0) {
+    base = words[0].slice(0, 8);
+  }
+  base = normalizeClassCode(base, 'CAT');
+
+  if (!used.has(base)) return base;
+  for (let n = 2; n <= 999; n++) {
+    const candidate = `${base.slice(0, 12)}${n}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `CAT${Date.now().toString(36).slice(-4).toUpperCase()}`;
+}
+
 export function getDefaultClassColor(classCode: string): string {
   if (classCode === '1') return '#4F46E5';
   if (classCode === '2') return '#0F766E';
-  const charCode = classCode.charCodeAt(0) || 0;
-  return CLASS_PALETTE[charCode % CLASS_PALETTE.length];
+  let hash = 0;
+  for (let i = 0; i < classCode.length; i++) {
+    hash = (hash * 31 + classCode.charCodeAt(i)) >>> 0;
+  }
+  return CLASS_PALETTE[hash % CLASS_PALETTE.length];
+}
+
+export function pickNextCategoryColor(
+  existingClasses: Pick<ClassMetadata, 'colorHex'>[],
+): string {
+  const used = new Set(existingClasses.map((c) => c.colorHex.trim().toUpperCase()));
+  const unused = CLASS_PALETTE.find((hex) => !used.has(hex.toUpperCase()));
+  return unused ?? CLASS_PALETTE[existingClasses.length % CLASS_PALETTE.length];
+}
+
+/**
+ * Full human-readable category name (normalizes legacy "Class X" -> "Category X"
+ * without altering user-authored category names).
+ */
+export function formatCategoryDisplayName(
+  cls: Pick<ClassMetadata, 'name'> | undefined,
+  fallbackCode: string,
+): string {
+  const raw = cls?.name?.trim();
+  if (!raw) return `Category ${fallbackCode}`;
+  return raw.replace(/^Class\s+/i, 'Category ');
+}
+
+/**
+ * Concise category name for compact chips and task cards. Only strips the
+ * legacy seed subtitle ("Category 1 — Primary Periodic" -> "Category 1");
+ * user-defined names remain untouched.
+ */
+export function formatCategoryShortName(
+  cls: Pick<ClassMetadata, 'name'> | undefined,
+  fallbackCode: string,
+): string {
+  const full = formatCategoryDisplayName(cls, fallbackCode);
+  if (/^Category\s+[A-Z0-9_-]+\s*—/i.test(full)) {
+    return full.split('—')[0].trim();
+  }
+  return full;
 }
 
 /**
@@ -40,13 +123,14 @@ export function generateNextTaskCode(
   existingTasks: Pick<TaskDefinition, 'id'>[],
   classCode: string,
 ): string {
-  const prefix = extractClassCode(classCode || '1');
+  const cleaned = normalizeClassCode(classCode || '1', '1').replace(/[^A-Z0-9]/g, '');
+  const prefix = cleaned.length <= 2 ? cleaned : cleaned.slice(0, 2);
   const used = new Set(existingTasks.map((t) => t.id.trim().toUpperCase()));
   for (let n = 1; n <= 999; n++) {
-    const candidate = `${prefix}${n}`;
+    const candidate = `${prefix || 'T'}${n}`;
     if (!used.has(candidate)) return candidate;
   }
-  return `${prefix}${Date.now().toString(36).slice(-3).toUpperCase()}`;
+  return `${prefix || 'T'}${Date.now().toString(36).slice(-3).toUpperCase()}`;
 }
 
 export function defaultIntervalForCadence(cadence: CadenceType): number {
@@ -114,13 +198,13 @@ export function createSeedClasses(): ClassMetadata[] {
       classCode: '1',
       name: 'Category 1 — Primary Periodic',
       colorHex: '#4F46E5',
-      description: 'Tasks prefixed with 1 (deep/periodic 4-week inspections & items).',
+      description: 'Deep periodic 4-week inspections and maintenance routines.',
     },
     {
       classCode: '2',
       name: 'Category 2 — Operational Cadence',
       colorHex: '#0F766E',
-      description: 'Tasks prefixed with 2 (frequent 2-day, weekly, and C-series checks).',
+      description: 'Frequent multi-day and weekly recurring checks.',
     },
   ];
 }

@@ -2,6 +2,7 @@ import {
   extractClassCode,
   generateNextTaskCode,
   getDefaultClassColor,
+  normalizeClassCode,
 } from '../data/seedData';
 import type {
   CadenceType,
@@ -153,7 +154,7 @@ export function validateSanitizedRoutinePack(raw: unknown): SanitizedRoutinePack
     const id = typeof t.id === 'string' ? t.id.trim().toUpperCase() : `P${idx + 1}`;
     const classCode =
       typeof t.classCode === 'string' && t.classCode.trim()
-        ? t.classCode.trim().toUpperCase()[0]
+        ? normalizeClassCode(t.classCode, extractClassCode(id))
         : extractClassCode(id);
     const cadenceType = t.cadenceType as CadenceType;
     if (!VALID_CADENCES.has(cadenceType)) {
@@ -224,7 +225,7 @@ export function validateSanitizedRoutinePack(raw: unknown): SanitizedRoutinePack
         .map((c) => {
           const code =
             typeof c.classCode === 'string' && c.classCode.trim()
-              ? c.classCode.trim().toUpperCase()[0]
+              ? normalizeClassCode(c.classCode, '1')
               : '1';
           return {
             classCode: code,

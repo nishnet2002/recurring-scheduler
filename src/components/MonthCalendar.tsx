@@ -31,6 +31,7 @@ import {
 import { getLoadVisual } from '../utils/loadGradient';
 import type { TaskAttention } from '../utils/taskAttention';
 import { isDateInBlackout } from '../utils/weekdayRules';
+import { CategoryBadge } from './CategoryBadge';
 
 interface MonthCalendarProps {
   monthStart: string;
@@ -361,8 +362,8 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                           dayOccurrences.map((occurrence) => {
                             const task = taskMap.get(occurrence.taskId);
                             if (!task) return null;
-                            const classColor =
-                              classMap.get(task.classCode)?.colorHex ?? '#4F46E5';
+                            const cls = classMap.get(task.classCode);
+                            const classColor = cls?.colorHex ?? '#4F46E5';
                             const isCompleted = occurrence.status === 'completed';
                             const isSkipped = occurrence.status === 'skipped';
                             const isOverdue =
@@ -395,84 +396,86 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                 }`}
                                 style={{ borderLeftColor: classColor }}
                               >
-                                <div className="flex items-center justify-between gap-1">
-                                  <div className="flex min-w-0 items-center gap-1">
-                                    {onSelectTask ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => onSelectTask(task.id)}
-                                        className="inline-flex shrink-0 cursor-pointer items-center rounded px-1 py-0.5 text-[10px] font-bold leading-none text-white hover:opacity-90"
-                                        style={{ backgroundColor: classColor }}
-                                        title={`View history for ${task.id}`}
-                                        aria-label={`View history for ${task.id}`}
-                                      >
-                                        {task.id}
-                                      </button>
-                                    ) : (
-                                      <span
-                                        className="inline-flex shrink-0 items-center rounded px-1 py-0.5 text-[10px] font-bold leading-none text-white"
-                                        style={{ backgroundColor: classColor }}
-                                      >
-                                        {task.id}
-                                      </span>
-                                    )}
-                                    {is4W && (
-                                      <span className="shrink-0 rounded bg-violet-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-violet-800">
-                                        4W
-                                      </span>
-                                    )}
-                                    {task.recurrenceMode === 'floating' && (
-                                      <span
-                                        className="shrink-0 rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-sky-800"
-                                        title="Floating recurrence"
-                                      >
-                                        Float
-                                      </span>
-                                    )}
-                                    {task.checklist && task.checklist.length > 0 && (
-                                      <span
-                                        className="shrink-0 tabular-nums rounded bg-slate-100 px-1 py-0.5 text-[9px] font-medium leading-none text-slate-700"
-                                        title="Checklist progress"
-                                      >
-                                        {(occurrence.completedChecklistIds ?? []).filter((id) =>
-                                          task.checklist!.some((s) => s.id === id),
-                                        ).length}
-                                        /{task.checklist.length}
-                                      </span>
-                                    )}
-                                    {occurrence.isPinned && (
-                                      <Lock className="h-2.5 w-2.5 shrink-0 text-amber-700" />
-                                    )}
-                                    {isOverdue && (
-                                      <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-rose-800">
-                                        Due
-                                      </span>
-                                    )}
-                                    {occurrence.status === 'pending' && attention?.isAtRisk && (
-                                      <span
-                                        className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-amber-900"
-                                        title={`Missed or skipped ${attention.consecutiveMisses} times in a row`}
-                                      >
-                                        <AlertTriangle className="h-2.5 w-2.5" />
-                                        {attention.consecutiveMisses}×
-                                      </span>
-                                    )}
-                                  </div>
+                                <div className="flex items-start justify-between gap-1">
+                                  {onSelectTask ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onSelectTask(task.id)}
+                                      className={`min-w-0 flex-1 cursor-pointer truncate text-left text-[11px] font-bold hover:underline focus-visible:outline-2 focus-visible:outline-indigo-600 ${
+                                        isCompleted || isSkipped
+                                          ? 'text-slate-500 line-through'
+                                          : 'text-slate-900'
+                                      }`}
+                                      title={`View history for ${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)}`}
+                                      aria-label={`View history for ${task.label} (${task.id})`}
+                                    >
+                                      {task.label}
+                                    </button>
+                                  ) : (
+                                    <p
+                                      className={`min-w-0 flex-1 truncate text-[11px] font-bold ${
+                                        isCompleted || isSkipped
+                                          ? 'text-slate-500 line-through'
+                                          : 'text-slate-900'
+                                      }`}
+                                      title={`${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)}`}
+                                    >
+                                      {task.label}
+                                    </p>
+                                  )}
                                   <span className="shrink-0 tabular-nums text-[10px] text-slate-500">
                                     {task.effortWeight}p
                                   </span>
                                 </div>
 
-                                <p
-                                  className={`mt-1 truncate text-[11px] font-semibold ${
-                                    isCompleted || isSkipped
-                                      ? 'text-slate-500 line-through'
-                                      : 'text-slate-900'
-                                  }`}
-                                  title={`${task.id}: ${task.label} (${formatCadenceLabel(task.cadenceType, task.intervalDays)})`}
-                                >
-                                  {task.label}
-                                </p>
+                                <div className="mt-1 flex flex-wrap items-center gap-1">
+                                  <CategoryBadge
+                                    classMeta={cls}
+                                    classCode={task.classCode}
+                                    size="xs"
+                                  />
+                                  {is4W && (
+                                    <span className="shrink-0 rounded bg-violet-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-violet-800">
+                                      4W
+                                    </span>
+                                  )}
+                                  {task.recurrenceMode === 'floating' && (
+                                    <span
+                                      className="shrink-0 rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-sky-800"
+                                      title="Floating recurrence"
+                                    >
+                                      Float
+                                    </span>
+                                  )}
+                                  {task.checklist && task.checklist.length > 0 && (
+                                    <span
+                                      className="shrink-0 tabular-nums rounded bg-slate-100 px-1 py-0.5 text-[9px] font-medium leading-none text-slate-700"
+                                      title="Checklist progress"
+                                    >
+                                      {(occurrence.completedChecklistIds ?? []).filter((id) =>
+                                        task.checklist!.some((s) => s.id === id),
+                                      ).length}
+                                      /{task.checklist.length}
+                                    </span>
+                                  )}
+                                  {occurrence.isPinned && (
+                                    <Lock className="h-2.5 w-2.5 shrink-0 text-amber-700" />
+                                  )}
+                                  {isOverdue && (
+                                    <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-rose-800">
+                                      Due
+                                    </span>
+                                  )}
+                                  {occurrence.status === 'pending' && attention?.isAtRisk && (
+                                    <span
+                                      className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-amber-900"
+                                      title={`Missed or skipped ${attention.consecutiveMisses} times in a row`}
+                                    >
+                                      <AlertTriangle className="h-2.5 w-2.5" />
+                                      {attention.consecutiveMisses}×
+                                    </span>
+                                  )}
+                                </div>
 
                                 {isCompleted ? (
                                   <div className="mt-1 flex items-center justify-between border-t border-emerald-200/70 pt-1 text-[10px] font-medium text-emerald-800">

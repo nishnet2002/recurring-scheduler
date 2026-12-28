@@ -37,15 +37,15 @@ export type SkipPolicy = 'skip_cycle' | 'reschedule_soonest';
 export type OccurrenceStatus = 'pending' | 'completed' | 'skipped';
 
 export interface ClassMetadata {
-  classCode: string; // Single leading character derived from task code (e.g., '1', '2')
+  classCode: string; // Unique category identifier (e.g., '1', 'H', 'HEALTH')
   name: string;
   colorHex: string;
   description: string;
 }
 
 export interface TaskDefinition {
-  id: string; // Task code, e.g. '1A1', '2A'
-  classCode: string; // First character of id
+  id: string; // Unique short task code (e.g., '1A1', 'H1')
+  classCode: string; // Category identifier matching ClassMetadata.classCode
   label: string;
   notes: string;
   cadenceType: CadenceType;

@@ -17,6 +17,7 @@ import type {
 import { diffDays, formatShortDate } from '../utils/dates';
 import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
+import { CategoryBadge } from './CategoryBadge';
 
 interface TasksOverviewPanelProps {
   tasks: TaskDefinition[];
@@ -47,7 +48,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
   onOpenCatalog,
   onToggleComplete,
 }) => {
-  const [sortBy, setSortBy] = React.useState<'next' | 'code' | 'completed'>('next');
+  const [sortBy, setSortBy] = React.useState<'next' | 'name' | 'completed'>('next');
 
   const classMap = React.useMemo(
     () => new Map(classes.map((c) => [c.classCode, c])),
@@ -71,9 +72,17 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
         attention: taskAttentionMap.get(task.id),
       }))
       .sort((a, b) => {
-        if (sortBy === 'code') return a.task.id.localeCompare(b.task.id);
+        if (sortBy === 'name') {
+          return (
+            a.task.label.localeCompare(b.task.label) ||
+            a.task.id.localeCompare(b.task.id)
+          );
+        }
         if (sortBy === 'completed') {
-          return b.history.totalCompleted - a.history.totalCompleted || a.task.id.localeCompare(b.task.id);
+          return (
+            b.history.totalCompleted - a.history.totalCompleted ||
+            a.task.label.localeCompare(b.task.label)
+          );
         }
         const aDate =
           a.history.overdueOccurrences[0]?.scheduledDate ??
@@ -83,7 +92,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
           b.history.overdueOccurrences[0]?.scheduledDate ??
           b.history.nextScheduledOccurrence?.scheduledDate ??
           '9999-12-31';
-        return aDate.localeCompare(bDate) || a.task.id.localeCompare(b.task.id);
+        return aDate.localeCompare(bDate) || a.task.label.localeCompare(b.task.label);
       });
   }, [tasks, occurrences, todayIso, taskAttentionMap, searchQuery, classFilter, sortBy]);
 
@@ -118,11 +127,11 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
           <select
             aria-label="Sort tasks"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'next' | 'code' | 'completed')}
+            onChange={(e) => setSortBy(e.target.value as 'next' | 'name' | 'completed')}
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
           >
             <option value="next">Sort: Next due</option>
-            <option value="code">Sort: Task code</option>
+            <option value="name">Sort: Name (A–Z)</option>
             <option value="completed">Sort: Most completed</option>
           </select>
 
@@ -167,43 +176,36 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => onSelectTask(task.id)}
-                        className="cursor-pointer rounded px-2 py-0.5 text-xs font-bold text-white hover:opacity-90"
-                        style={{ backgroundColor: color }}
-                        aria-label={`Open history for ${task.id}`}
-                      >
-                        {task.id}
-                      </button>
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
-                        {formatCadenceLabel(task.cadenceType, task.intervalDays)}
-                      </span>
-                      {!task.isActive && (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
-                          Paused
-                        </span>
-                      )}
-                      {attention?.isAtRisk && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
-                          <AlertTriangle className="h-2.5 w-2.5" />
-                          {attention.consecutiveMisses}× missed
-                        </span>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onSelectTask(task.id)}
+                      aria-label={`Open history for ${task.label}`}
+                      className="min-w-0 flex-1 cursor-pointer text-left text-sm font-bold text-slate-900 hover:text-indigo-700 hover:underline"
+                    >
+                      {task.label}
+                    </button>
                     <span className="shrink-0 tabular-nums text-[11px] font-medium text-slate-500">
                       {task.effortWeight} pt
                     </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onSelectTask(task.id)}
-                    className="mt-1.5 block cursor-pointer text-left text-sm font-bold text-slate-900 hover:text-indigo-700"
-                  >
-                    {task.label}
-                  </button>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    <CategoryBadge classMeta={cls} classCode={task.classCode} />
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                      {formatCadenceLabel(task.cadenceType, task.intervalDays)}
+                    </span>
+                    {!task.isActive && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                        Paused
+                      </span>
+                    )}
+                    {attention?.isAtRisk && (
+                      <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
+                        <AlertTriangle className="h-2.5 w-2.5" />
+                        {attention.consecutiveMisses}× missed
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2 text-[11px]">

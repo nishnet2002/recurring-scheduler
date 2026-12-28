@@ -1,10 +1,14 @@
 import React from 'react';
-import { History, Layers, Plus, Save, Tag, Trash2, X } from 'lucide-react';
+import { Check, History, Layers, Plus, Save, Tag, Trash2, X } from 'lucide-react';
 import {
+  CLASS_PALETTE,
   defaultIntervalForCadence,
   extractClassCode,
   formatCadenceLabel,
+  formatCategoryDisplayName,
+  formatCategoryShortName,
   getDefaultClassColor,
+  normalizeClassCode,
 } from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
@@ -16,8 +20,10 @@ import type {
   SkipPolicy,
   TaskDefinition,
 } from '../types/schedule';
-import { ChecklistEditor } from './ChecklistEditor';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
+import { CategoryBadge } from './CategoryBadge';
+import { CategoryQuickCreate } from './CategoryQuickCreate';
+import { ChecklistEditor } from './ChecklistEditor';
 import { EffortWeightPicker } from './EffortWeightPicker';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
@@ -31,6 +37,12 @@ interface TaskCatalogDrawerProps {
   onSaveTask: (updated: TaskDefinition, rebalanceFuture: boolean) => void;
   onDeleteTask: (taskId: string) => void;
   onSaveClasses: (updatedClasses: ClassMetadata[]) => void;
+  onCreateCategory?: (input: {
+    name: string;
+    colorHex?: string;
+    description?: string;
+  }) => Promise<ClassMetadata | null>;
+  onDeleteCategory?: (classCode: string, reassignToClassCode?: string) => void;
   onOpenAddTask: () => void;
   onViewTaskHistory?: (taskId: string) => void;
   initialEditTaskId?: string | null;
@@ -45,6 +57,8 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   onSaveTask,
   onDeleteTask,
   onSaveClasses,
+  onCreateCategory,
+  onDeleteCategory,
   onOpenAddTask,
   onViewTaskHistory,
   initialEditTaskId,
@@ -71,7 +85,10 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     initialTask ? String(initialTask.intervalDays) : '14',
   );
   const [rebalanceOnSave, setRebalanceOnSave] = React.useState<boolean>(false);
+  const [showInlineNewCategory, setShowInlineNewCategory] = React.useState(false);
   const [draftClasses, setDraftClasses] = React.useState<ClassMetadata[]>(classes);
+  const [deletingClassCode, setDeletingClassCode] = React.useState<string | null>(null);
+  const [reassignTargetCode, setReassignTargetCode] = React.useState<string>('');
   const editFormRef = React.useRef<HTMLFormElement | null>(null);
   const appliedInitialEditRef = React.useRef<string | null>(null);
 
@@ -84,6 +101,8 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
       appliedInitialEditRef.current = null;
       setEditingTaskId(null);
       setDraftTask(null);
+      setShowInlineNewCategory(false);
+      setDeletingClassCode(null);
       return;
     }
     if (initialEditTaskId && appliedInitialEditRef.current !== initialEditTaskId) {
@@ -96,6 +115,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
         setDraftTask({ ...target });
         setDraftIntervalInput(String(target.intervalDays));
         setRebalanceOnSave(false);
+        setShowInlineNewCategory(false);
         if (typeof window !== 'undefined') {
           window.requestAnimationFrame(() => {
             editFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -113,19 +133,24 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
       ...classes.map((c) => c.classCode),
       ...tasks.map((t) => t.classCode || extractClassCode(t.id)),
     ]),
-  ).sort();
+  ).sort((a, b) =>
+    formatCategoryDisplayName(classMap.get(a), a).localeCompare(
+      formatCategoryDisplayName(classMap.get(b), b),
+    ),
+  );
 
   const filteredTasks = tasks
     .filter((t) =>
       selectedClassFilter === 'ALL' ? true : t.classCode === selectedClassFilter,
     )
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 
   const startEdit = (task: TaskDefinition) => {
     setEditingTaskId(task.id);
     setDraftTask({ ...task });
     setDraftIntervalInput(String(task.intervalDays));
     setRebalanceOnSave(false);
+    setShowInlineNewCategory(false);
   };
 
   const handleCadenceChange = (cadence: CadenceType) => {
@@ -150,8 +175,10 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     e.preventDefault();
     if (!draftTask) return;
     const normalizedId = draftTask.id.trim().toUpperCase();
-    const chosenClass =
-      draftTask.classCode.trim().toUpperCase()[0] || extractClassCode(normalizedId);
+    const chosenClass = normalizeClassCode(
+      draftTask.classCode,
+      extractClassCode(normalizedId),
+    );
     const parsedInterval =
       draftTask.cadenceType === 'every_n_days'
         ? Math.min(365, Math.max(1, Number(draftIntervalInput) || 1))
@@ -178,6 +205,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     onSaveTask(normalizedTask, rebalanceOnSave || structuralChange);
     setEditingTaskId(null);
     setDraftTask(null);
+    setShowInlineNewCategory(false);
   };
 
   const tabsBar = (
@@ -192,7 +220,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
               : 'border-transparent text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Tag className="h-4 w-4" />
+          <Tag className="h-4 w-4" aria-hidden="true" />
           Tasks ({tasks.length})
         </button>
         <button
@@ -204,7 +232,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
               : 'border-transparent text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Layers className="h-4 w-4" />
+          <Layers className="h-4 w-4" aria-hidden="true" />
           Categories ({distinctClasses.length})
         </button>
       </div>
@@ -218,7 +246,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
           }}
           className="mb-2 inline-flex cursor-pointer items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           New Task
         </button>
       )}
@@ -228,7 +256,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   const bodyContent =
     activeTab === 'tasks' ? (
       <div className="space-y-4">
-        {/* Class filter chips */}
+        {/* Category filter chips */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
@@ -261,8 +289,10 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                   style={{
                     backgroundColor: cls?.colorHex ?? getDefaultClassColor(code),
                   }}
+                  aria-hidden="true"
                 />
-                Category {code} ({count})
+                <span>{formatCategoryShortName(cls, code)}</span>
+                <span className="opacity-75">({count})</span>
               </button>
             );
           })}
@@ -276,6 +306,9 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
             const isEditing = editingTaskId === task.id && draftTask;
 
             if (isEditing && draftTask) {
+              const draftColor =
+                classMap.get(draftTask.classCode)?.colorHex ??
+                getDefaultClassColor(draftTask.classCode);
               return (
                 <form
                   key={task.id}
@@ -284,35 +317,9 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                   className="space-y-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/30 p-4"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="rounded px-2 py-0.5 font-mono text-xs font-bold text-white"
-                        style={{
-                          backgroundColor:
-                            classMap.get(draftTask.classCode)?.colorHex ??
-                            getDefaultClassColor(draftTask.classCode),
-                        }}
-                      >
-                        {draftTask.id}
-                      </span>
-                      <select
-                        aria-label="Task category"
-                        value={draftTask.classCode}
-                        onChange={(e) =>
-                          setDraftTask({ ...draftTask, classCode: e.target.value })
-                        }
-                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none"
-                      >
-                        {distinctClasses.map((code) => (
-                          <option key={code} value={code}>
-                            {(classMap.get(code)?.name ?? `Category ${code}`).replace(
-                              /^Class\s+/i,
-                              'Category ',
-                            )}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+                      Editing Task
+                    </span>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
                       <input
                         type="checkbox"
@@ -327,23 +334,80 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Label / Name
-                      </label>
-                      <input
-                        type="text"
-                        value={draftTask.label}
-                        onChange={(e) =>
-                          setDraftTask({ ...draftTask, label: e.target.value })
-                        }
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
-                        placeholder="Descriptive task label"
-                        required
-                      />
-                    </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Task Name
+                    </label>
+                    <input
+                      type="text"
+                      value={draftTask.label}
+                      onChange={(e) =>
+                        setDraftTask({ ...draftTask, label: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+                      placeholder="Descriptive task label"
+                      required
+                    />
+                  </div>
 
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Category
+                      </label>
+                      {onCreateCategory && !showInlineNewCategory && (
+                        <button
+                          type="button"
+                          onClick={() => setShowInlineNewCategory(true)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                        >
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                          New Category
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-5 w-5 shrink-0 rounded-full border border-slate-200"
+                        style={{ backgroundColor: draftColor }}
+                        aria-hidden="true"
+                      />
+                      <select
+                        aria-label="Task category"
+                        value={draftTask.classCode}
+                        onChange={(e) =>
+                          setDraftTask({ ...draftTask, classCode: e.target.value })
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-800 focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+                      >
+                        {distinctClasses.map((code) => (
+                          <option key={code} value={code}>
+                            {formatCategoryDisplayName(classMap.get(code), code)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {onCreateCategory && showInlineNewCategory && (
+                      <CategoryQuickCreate
+                        existingClasses={classes}
+                        heading="Create & assign category"
+                        submitLabel="Create"
+                        onCancel={() => setShowInlineNewCategory(false)}
+                        onCreate={async (input) => {
+                          const created = await onCreateCategory(input);
+                          if (created) {
+                            setDraftTask((prev) =>
+                              prev ? { ...prev, classCode: created.classCode } : prev,
+                            );
+                            setShowInlineNewCategory(false);
+                          }
+                          return created;
+                        }}
+                      />
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700">
                         How often?
@@ -425,7 +489,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
                       >
                         <option value="skip_cycle">
-                          Skip cycle & smooth future load
+                          Skip cycle &amp; smooth future load
                         </option>
                         <option value="reschedule_soonest">
                           Reschedule replacement soonest
@@ -564,6 +628,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                         onClick={() => {
                           setEditingTaskId(null);
                           setDraftTask(null);
+                          setShowInlineNewCategory(false);
                         }}
                         className="flex-1 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none sm:py-1.5"
                       >
@@ -573,7 +638,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                         type="submit"
                         className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 sm:flex-none sm:py-1.5"
                       >
-                        <Save className="h-3.5 w-3.5" />
+                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
                         Save Task
                       </button>
                     </div>
@@ -585,29 +650,17 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
             return (
               <div
                 key={task.id}
-                className={`flex flex-col gap-3 rounded-xl border p-3.5 transition-colors sm:flex-row sm:items-start sm:justify-between ${
+                className={`flex flex-col gap-3 rounded-xl border border-l-4 p-3.5 transition-colors sm:flex-row sm:items-start sm:justify-between ${
                   task.isActive
                     ? 'border-slate-200 bg-white hover:border-slate-300'
                     : 'border-slate-200 bg-slate-50 opacity-70'
                 }`}
+                style={{ borderLeftColor: color }}
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900">
-                      {task.label}
-                    </span>
-                    <span
-                      className="rounded px-1.5 py-0.5 font-mono text-[11px] font-bold text-white"
-                      style={{ backgroundColor: color }}
-                    >
-                      {task.id}
-                    </span>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                      {(cls?.name ?? `Category ${task.classCode}`)
-                        .split('—')[0]
-                        .replace(/^Class\s+/i, 'Category ')
-                        .trim()}
-                    </span>
+                    <span className="text-sm font-bold text-slate-900">{task.label}</span>
+                    <CategoryBadge classMeta={cls} classCode={task.classCode} />
                     {!task.isActive && (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
                         Paused
@@ -618,14 +671,25 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                     <p className="mt-1 text-xs text-slate-600">{task.notes}</p>
                   )}
                   <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                    <span>Frequency: {formatCadenceLabel(task.cadenceType, task.intervalDays)}</span>
-                    <span>Effort: {task.effortWeight} {task.effortWeight === 1 ? 'point' : 'points'}</span>
-                    <span>Starts: {task.startDate}</span>
-                    {task.allowedWeekdays && task.allowedWeekdays.length > 0 && task.allowedWeekdays.length < 7 && (
-                      <span className="font-medium text-indigo-700">
-                        {formatAllowedWeekdaysSummary(task.allowedWeekdays)}
-                      </span>
-                    )}
+                    <span>
+                      {formatCadenceLabel(
+                        task.cadenceType,
+                        task.intervalDays,
+                        task.nthWeekdayRule,
+                        task.recurrenceMode,
+                      )}
+                    </span>
+                    <span>
+                      {task.effortWeight} {task.effortWeight === 1 ? 'point' : 'points'}
+                    </span>
+                    <span>Starts {task.startDate}</span>
+                    {task.allowedWeekdays &&
+                      task.allowedWeekdays.length > 0 &&
+                      task.allowedWeekdays.length < 7 && (
+                        <span className="font-medium text-indigo-700">
+                          {formatAllowedWeekdaysSummary(task.allowedWeekdays)}
+                        </span>
+                      )}
                   </div>
                 </div>
 
@@ -638,9 +702,9 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                         onViewTaskHistory(task.id);
                       }}
                       className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      title={`View history for ${task.id}`}
+                      title={`View history for ${task.label}`}
                     >
-                      <History className="h-3.5 w-3.5 text-indigo-600" />
+                      <History className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
                       History
                     </button>
                   )}
@@ -655,10 +719,10 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                     type="button"
                     onClick={() => onDeleteTask(task.id)}
                     className="ml-auto inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 sm:ml-0"
-                    title={`Remove task ${task.id}`}
+                    title={`Remove task ${task.label}`}
                     aria-label={`Delete task ${task.id}`}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -669,76 +733,202 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     ) : (
       <div className="space-y-4">
         <p className="text-xs text-slate-600">
-          Customize display names and accent colors for each Category prefix derived
-          from the first character of task codes.
+          Create categories to group tasks by area of life (like Home, Health, or Work)
+          and pick an accent color for quick scanning across every calendar view.
         </p>
 
-        {distinctClasses.map((code) => {
-          const existing = draftClasses.find((c) => c.classCode === code) ?? {
-            classCode: code,
-            name: `Category ${code}`,
-            colorHex: getDefaultClassColor(code),
-            description: '',
-          };
+        {onCreateCategory && (
+          <CategoryQuickCreate
+            existingClasses={draftClasses}
+            showDescription
+            heading="Add a New Category"
+            submitLabel="Add Category"
+            onCreate={async (input) => {
+              const created = await onCreateCategory(input);
+              if (created) {
+                setDraftClasses((prev) =>
+                  prev.some((c) => c.classCode === created.classCode)
+                    ? prev
+                    : [...prev, created],
+                );
+              }
+              return created;
+            }}
+          />
+        )}
 
-          const updateCls = (patch: Partial<ClassMetadata>) => {
-            const next = draftClasses.some((c) => c.classCode === code)
-              ? draftClasses.map((c) =>
-                  c.classCode === code ? { ...c, ...patch } : c,
-                )
-              : [...draftClasses, { ...existing, ...patch }];
-            setDraftClasses(next);
-          };
+        <div className="space-y-3">
+          {distinctClasses.map((code) => {
+            const existing = draftClasses.find((c) => c.classCode === code) ?? {
+              classCode: code,
+              name: `Category ${code}`,
+              colorHex: getDefaultClassColor(code),
+              description: '',
+            };
+            const taskCount = tasks.filter((t) => t.classCode === code).length;
+            const otherCategories = distinctClasses.filter((c) => c !== code);
+            const canDelete =
+              Boolean(onDeleteCategory) &&
+              (taskCount === 0 || otherCategories.length > 0);
+            const isDeleting = deletingClassCode === code;
 
-          return (
-            <div
-              key={code}
-              className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 sm:bg-slate-50/50"
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"
-                  style={{ backgroundColor: existing.colorHex }}
-                >
-                  {code}
-                </span>
-                <div className="min-w-0 flex-1">
+            const updateCls = (patch: Partial<ClassMetadata>) => {
+              const next = draftClasses.some((c) => c.classCode === code)
+                ? draftClasses.map((c) =>
+                    c.classCode === code ? { ...c, ...patch } : c,
+                  )
+                : [...draftClasses, { ...existing, ...patch }];
+              setDraftClasses(next);
+            };
+
+            return (
+              <div
+                key={code}
+                className="space-y-3 rounded-xl border border-l-4 border-slate-200 bg-white p-4 sm:bg-slate-50/50"
+                style={{ borderLeftColor: existing.colorHex }}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <span
+                      className="h-4 w-4 shrink-0 rounded-full border border-slate-200"
+                      style={{ backgroundColor: existing.colorHex }}
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Category Name
+                      </label>
+                      <input
+                        type="text"
+                        aria-label={`Category name for ${formatCategoryDisplayName(existing, code)}`}
+                        value={existing.name}
+                        onChange={(e) => updateCls({ name: e.target.value })}
+                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium sm:py-1.5 sm:text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-5">
+                    <span className="tabular-nums rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                      {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
+                    </span>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (taskCount === 0) {
+                            onDeleteCategory?.(code);
+                            setDraftClasses((prev) =>
+                              prev.filter((c) => c.classCode !== code),
+                            );
+                          } else {
+                            setDeletingClassCode(isDeleting ? null : code);
+                            setReassignTargetCode(otherCategories[0] ?? '');
+                          }
+                        }}
+                        aria-label={`Delete category ${formatCategoryDisplayName(existing, code)}`}
+                        className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                        title="Delete category"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {isDeleting && taskCount > 0 && otherCategories.length > 0 && (
+                  <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs">
+                    <p className="font-semibold text-rose-900">
+                      Move {taskCount} {taskCount === 1 ? 'task' : 'tasks'} to another
+                      category before removing:
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label="Reassign tasks to category"
+                        value={reassignTargetCode}
+                        onChange={(e) => setReassignTargetCode(e.target.value)}
+                        className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800"
+                      >
+                        {otherCategories.map((targetCode) => (
+                          <option key={targetCode} value={targetCode}>
+                            {formatCategoryDisplayName(
+                              classMap.get(targetCode),
+                              targetCode,
+                            )}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onDeleteCategory?.(code, reassignTargetCode);
+                          setDraftClasses((prev) =>
+                            prev.filter((c) => c.classCode !== code),
+                          );
+                          setDeletingClassCode(null);
+                        }}
+                        className="inline-flex min-h-8 cursor-pointer items-center rounded-lg bg-rose-700 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-800"
+                      >
+                        Move &amp; Delete
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeletingClassCode(null)}
+                        className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {CLASS_PALETTE.map((hex) => {
+                    const selected =
+                      existing.colorHex.toUpperCase() === hex.toUpperCase();
+                    return (
+                      <button
+                        key={hex}
+                        type="button"
+                        onClick={() => updateCls({ colorHex: hex })}
+                        aria-label={`Set ${formatCategoryDisplayName(existing, code)} color to ${hex}`}
+                        aria-pressed={selected}
+                        className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-full text-white transition-transform ${
+                          selected
+                            ? 'scale-105 ring-2 ring-indigo-600 ring-offset-1'
+                            : 'hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: hex }}
+                      >
+                        {selected && <Check className="h-3 w-3" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                  <input
+                    type="color"
+                    aria-label={`Custom color for ${formatCategoryDisplayName(existing, code)}`}
+                    value={existing.colorHex}
+                    onChange={(e) => updateCls({ colorHex: e.target.value })}
+                    className="ml-1 h-7 w-9 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
+                  />
+                </div>
+
+                <div>
                   <label className="block text-xs font-semibold text-slate-700">
-                    Category {code} Name
+                    Description
                   </label>
                   <input
                     type="text"
-                    value={existing.name}
-                    onChange={(e) => updateCls({ name: e.target.value })}
+                    value={existing.description}
+                    onChange={(e) => updateCls({ description: e.target.value })}
+                    placeholder="Optional description..."
                     className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
                   />
                 </div>
-                <div className="shrink-0">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Color
-                  </label>
-                  <input
-                    type="color"
-                    value={existing.colorHex}
-                    onChange={(e) => updateCls({ colorHex: e.target.value })}
-                    className="mt-1 h-10 w-12 cursor-pointer rounded border border-slate-300 bg-white p-0.5 sm:h-9 sm:w-14"
-                  />
-                </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Description
-                </label>
-                <input
-                  type="text"
-                  value={existing.description}
-                  onChange={(e) => updateCls({ description: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
-                />
-              </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
 
         <div className="flex justify-end">
           <button
@@ -746,7 +936,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
             onClick={() => onSaveClasses(draftClasses)}
             className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 sm:w-auto sm:rounded-lg sm:py-2"
           >
-            <Save className="h-4 w-4" />
+            <Save className="h-4 w-4" aria-hidden="true" />
             Save Categories
           </button>
         </div>
@@ -757,7 +947,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     return (
       <MobilePageShell
         title="Tasks & Categories"
-        subtitle="1st char = Category (1A1 → 1)"
+        subtitle="Manage routines, names & colors"
         ariaLabel="Task Labels & Category Manager"
         onBack={onClose}
         noPadding
@@ -767,7 +957,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
             onClick={onOpenAddTask}
             className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white active:bg-indigo-700"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             New
           </button>
         }
@@ -791,11 +981,11 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
         <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
           <div>
             <h1 id={titleId} className="text-lg font-bold text-slate-900">
-              Task Labels &amp; Categories
+              Tasks &amp; Categories
             </h1>
             <p className="text-xs text-slate-600">
-              First character of every Task Code defines its Category (e.g., 1A1 → Category 1,
-              2A → Category 2).
+              Organize routines into custom categories, pick accent colors, and edit
+              schedules anytime.
             </p>
           </div>
           <button

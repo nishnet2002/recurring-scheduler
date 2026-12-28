@@ -18,6 +18,7 @@ import { formatFullDate } from '../utils/dates';
 import type { TaskAttention } from '../utils/taskAttention';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
+import { CategoryBadge } from './CategoryBadge';
 
 interface PastDueModalProps {
   isOpen: boolean;
@@ -108,23 +109,22 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
           </div>
           <div className="space-y-2">
             {atRiskTasks.map(({ task, attention }) => {
-              const color = classMap.get(task.classCode)?.colorHex ?? '#4F46E5';
+              const cls = classMap.get(task.classCode);
               return (
                 <div
                   key={task.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="truncate text-sm font-semibold text-slate-900">
                         {task.label}
                       </span>
-                      <span
-                        className="rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
-                        style={{ backgroundColor: color }}
-                      >
-                        {task.id}
-                      </span>
+                      <CategoryBadge
+                        classMeta={cls}
+                        classCode={task.classCode}
+                        size="xs"
+                      />
                     </div>
                     <p className="mt-1 text-xs text-slate-600">
                       {formatCadenceLabel(task.cadenceType, task.intervalDays)} ·{' '}
@@ -204,7 +204,8 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
             {overdueOccurrences.map((occ) => {
               const task = taskMap.get(occ.taskId);
               if (!task) return null;
-              const color = classMap.get(task.classCode)?.colorHex ?? '#4F46E5';
+              const cls = classMap.get(task.classCode);
+              const color = cls?.colorHex ?? '#4F46E5';
               const checked = selectedIds.has(occ.occurrenceId);
 
               return (
@@ -224,16 +225,15 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
                       />
                     )}
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-sm font-semibold text-slate-900">
                           {task.label}
                         </span>
-                        <span
-                          className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
-                          style={{ backgroundColor: color }}
-                        >
-                          {task.id}
-                        </span>
+                        <CategoryBadge
+                          classMeta={cls}
+                          classCode={task.classCode}
+                          size="xs"
+                        />
                       </div>
                       <p className="mt-0.5 text-xs text-rose-700">
                         Planned for {formatFullDate(occ.scheduledDate)}

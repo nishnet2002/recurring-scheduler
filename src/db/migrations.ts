@@ -34,8 +34,14 @@ export function upgradeTaskRecordV2ToV3(
 ): Record<string, unknown> {
   const rawId = typeof raw.id === 'string' ? raw.id.trim().toUpperCase() : '';
   const rawClass =
-    typeof raw.classCode === 'string' ? raw.classCode.trim().toUpperCase() : '';
-  const classCode = rawClass.length > 0 ? rawClass[0] : rawId.length > 0 ? rawId[0] : '1';
+    typeof raw.classCode === 'string'
+      ? raw.classCode
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9_-]/g, '')
+          .slice(0, 16)
+      : '';
+  const classCode = rawClass.length > 0 ? rawClass : rawId.length > 0 ? rawId[0] : '1';
   return {
     ...raw,
     classCode,

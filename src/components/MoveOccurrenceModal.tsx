@@ -270,9 +270,9 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
   if (isPageMode) {
     return (
       <MobilePageShell
-        title={`Move ${task.id}`}
+        title="Move Task"
         subtitle={task.label}
-        ariaLabel={`Move ${task.id}`}
+        ariaLabel={`Move ${task.label}`}
         onBack={onClose}
         footer={
           <div className="flex gap-2">
@@ -309,10 +309,10 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
       maxWidthClass="max-w-md"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
-        <div className="flex items-center gap-2">
-          <ArrowRightLeft className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-          <h1 id={titleId} className="text-base font-bold text-slate-900">
-            Move {task.id} — {task.label}
+        <div className="flex min-w-0 items-center gap-2">
+          <ArrowRightLeft className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />
+          <h1 id={titleId} className="truncate text-base font-bold text-slate-900">
+            Move {task.label}
           </h1>
         </div>
         <button
