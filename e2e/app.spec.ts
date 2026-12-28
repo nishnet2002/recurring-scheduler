@@ -183,12 +183,49 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close About Us' }).click();
     }
 
-    // Verify Dark Mode passes axe-core with zero critical/serious violations
-    const darkAxeResults = await new AxeBuilder({ page }).analyze();
-    const darkSevere = darkAxeResults.violations.filter(
-      (v) => v.impact === 'critical' || v.impact === 'serious',
-    );
-    expect(darkSevere).toEqual([]);
+    // Verify Dark Mode passes axe-core with zero critical/serious violations across all tabs
+    const assertZeroSevereAxe = async (label: string) => {
+      const results = await new AxeBuilder({ page }).analyze();
+      const severe = results.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious',
+      );
+      expect(severe, `axe-core violations on ${label}`).toEqual([]);
+    };
+
+    await assertZeroSevereAxe('Dark Mode Week');
+
+    // Switch to Month view and verify dark-mode surfaces (week headers & grid dividers) + contrast
+    await page.getByRole('tab', { name: 'Month' }).click();
+    await expect(page.getByRole('region', { name: 'Monthly schedule' })).toBeVisible();
+    const week1HeaderBg = await page
+      .locator('section[aria-label="Monthly schedule"] .bg-slate-50\\/90')
+      .first()
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(week1HeaderBg).toBe('rgb(30, 41, 59)');
+
+    const dayDividerColor = await page
+      .locator('section[aria-label="Monthly schedule"] .divide-slate-200 > div')
+      .nth(1)
+      .evaluate((el) => getComputedStyle(el).borderTopColor);
+    if (isMobile) {
+      expect(dayDividerColor).toBe('rgb(30, 41, 59)');
+    }
+    await assertZeroSevereAxe('Dark Mode Month');
+
+    // Also audit Today, Tasks, and Overview tabs in Dark Mode
+    await page.getByRole('tab', { name: 'Today' }).click();
+    await expect(page.getByText('Scheduled for today')).toBeVisible();
+    await assertZeroSevereAxe('Dark Mode Today');
+
+    await page.getByRole('tab', { name: 'Tasks' }).click();
+    await assertZeroSevereAxe('Dark Mode Tasks');
+
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await expect(page.getByRole('group', { name: 'Year activity tiles' })).toBeVisible();
+    await assertZeroSevereAxe('Dark Mode Overview');
+
+    // Return to Week view for keyboard shortcut check
+    await page.getByRole('tab', { name: 'Week' }).click();
 
     // Desktop keyboard shortcut "?" opens Keyboard Shortcuts guide
     if (!isMobile) {

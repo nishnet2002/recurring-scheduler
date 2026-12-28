@@ -293,7 +293,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         }}
                       >
                         <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                          <span className="text-[11px] font-semibold uppercase text-slate-500 lg:hidden">
+                          <span className="text-[11px] font-semibold uppercase text-slate-700 lg:hidden">
                             {formatWeekdayShort(date)}
                           </span>
                           <span className="tabular-nums">{Number(date.slice(-2))}</span>
@@ -340,7 +340,10 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         )}
 
                         {dayOccurrences.length === 0 ? (
-                          <div className="flex flex-1 items-center justify-center text-[11px] text-slate-300">
+                          <div
+                            aria-hidden="true"
+                            className="flex flex-1 items-center justify-center text-[11px] text-slate-300"
+                          >
                             —
                           </div>
                         ) : (

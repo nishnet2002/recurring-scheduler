@@ -207,7 +207,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleComplete(occ)}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Done
@@ -317,7 +317,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                         className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
                           isCompleted
                             ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
-                            : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            : 'bg-emerald-700 text-white hover:bg-emerald-800'
                         }`}
                       >
                         {isCompleted ? (

@@ -279,7 +279,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                   <span>→ Category 1 (4-week routines)</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/70 px-2.5 py-1 font-medium text-slate-800">
-                  <span className="rounded bg-teal-600 px-1.5 py-0.5 text-[11px] font-bold text-white">
+                  <span className="rounded bg-teal-700 px-1.5 py-0.5 text-[11px] font-bold text-white">
                     2A
                   </span>
                   <span>→ Category 2 (frequent checks)</span>
