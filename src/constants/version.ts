@@ -1,4 +1,4 @@
-export const CURRENT_SCHEMA_VERSION = 2;
+export const CURRENT_SCHEMA_VERSION = 3;
 export const BACKUP_FORMAT_ID = 'recurring-scheduler-backup';
 
 export const APP_VERSION =

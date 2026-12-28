@@ -29,6 +29,23 @@ export function getDefaultClassColor(classCode: string): string {
   return CLASS_PALETTE[charCode % CLASS_PALETTE.length];
 }
 
+/**
+ * Generates a unique short task code for the chosen category when a user prefers
+ * to lead with a human-readable task name instead of manually inventing a code.
+ */
+export function generateNextTaskCode(
+  existingTasks: Pick<TaskDefinition, 'id'>[],
+  classCode: string,
+): string {
+  const prefix = extractClassCode(classCode || '1');
+  const used = new Set(existingTasks.map((t) => t.id.trim().toUpperCase()));
+  for (let n = 1; n <= 999; n++) {
+    const candidate = `${prefix}${n}`;
+    if (!used.has(candidate)) return candidate;
+  }
+  return `${prefix}${Date.now().toString(36).slice(-3).toUpperCase()}`;
+}
+
 export function defaultIntervalForCadence(cadence: CadenceType): number {
   switch (cadence) {
     case 'every_n_days':

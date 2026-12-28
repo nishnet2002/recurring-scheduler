@@ -17,6 +17,7 @@ import type {
 import { addDays, formatFullDate, formatShortDate, getTodayISO } from '../utils/dates';
 import { findQuickRescheduleOptions } from '../utils/quickReschedule';
 import { MobilePageShell } from './MobilePageShell';
+import { MoveMiniCalendar } from './MoveMiniCalendar';
 import { NativeDialog } from './NativeDialog';
 
 interface MoveOccurrenceModalProps {
@@ -149,9 +150,23 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
         </div>
       )}
 
+      <MoveMiniCalendar
+        occurrence={occurrence}
+        task={task}
+        selectedDate={targetDate}
+        onSelectDate={(iso) => {
+          setTargetDate(iso);
+          setOverrideHard(false);
+        }}
+        tasks={tasks}
+        allOccurrences={allOccurrences}
+        settings={settings}
+        todayIso={effectiveToday}
+      />
+
       <div>
         <label className="block text-xs font-semibold text-slate-700">
-          Pick a specific date
+          Or enter a specific date
         </label>
         <input
           type="date"

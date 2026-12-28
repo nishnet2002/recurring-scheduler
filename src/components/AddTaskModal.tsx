@@ -3,6 +3,7 @@ import { CalendarPlus, Sparkles, X } from 'lucide-react';
 import {
   defaultIntervalForCadence,
   extractClassCode,
+  generateNextTaskCode,
   getDefaultClassColor,
 } from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -41,8 +42,10 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
 
-  const [code, setCode] = React.useState('');
+  const defaultClass = classes[0]?.classCode ?? '1';
   const [label, setLabel] = React.useState('');
+  const [selectedClassCode, setSelectedClassCode] = React.useState(defaultClass);
+  const [code, setCode] = React.useState('');
   const [notes, setNotes] = React.useState('');
   const [cadenceType, setCadenceType] = React.useState<CadenceType>('biweekly');
   const [intervalDaysInput, setIntervalDaysInput] = React.useState('14');
@@ -56,8 +59,9 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
   React.useEffect(() => {
     if (isOpen) {
-      setCode('');
       setLabel('');
+      setSelectedClassCode(classes[0]?.classCode ?? '1');
+      setCode('');
       setNotes('');
       setCadenceType('biweekly');
       setIntervalDaysInput('14');
@@ -67,20 +71,36 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       setStartDate(getTodayISO() >= horizonStartDate ? getTodayISO() : horizonStartDate);
       setError('');
     }
-  }, [isOpen, horizonStartDate]);
+  }, [isOpen, horizonStartDate, classes]);
 
   if (!isOpen) return null;
 
-  const normalizedCode = code.trim().toUpperCase();
-  const derivedClass = extractClassCode(normalizedCode || '1');
+  const trimmedLabel = label.trim();
+  const autoCode = generateNextTaskCode(existingTasks, selectedClassCode);
+  const normalizedCode = (code.trim() || autoCode).toUpperCase();
+  const derivedClass = extractClassCode(selectedClassCode || normalizedCode || '1');
   const existingClass = classes.find((c) => c.classCode === derivedClass);
   const classColor = existingClass?.colorHex ?? getDefaultClassColor(derivedClass);
   const formId = 'add-task-form';
 
+  const categoryChoices = Array.from(
+    new Map(
+      [
+        ...classes,
+        ...existingTasks.map((t) => ({
+          classCode: t.classCode,
+          name: `Category ${t.classCode}`,
+          colorHex: getDefaultClassColor(t.classCode),
+          description: '',
+        })),
+      ].map((c) => [c.classCode, c]),
+    ).values(),
+  ).sort((a, b) => a.classCode.localeCompare(b.classCode));
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!normalizedCode) {
-      setError('Task code is required (e.g., 1F1 or 2EB).');
+    if (!trimmedLabel && !code.trim()) {
+      setError('Enter a task name (e.g., Replace HVAC Filter).');
       return;
     }
     if (existingTasks.some((t) => t.id === normalizedCode)) {
@@ -92,7 +112,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
     onAddTask({
       id: normalizedCode,
       classCode: derivedClass,
-      label: label.trim() || `Task ${normalizedCode}`,
+      label: trimmedLabel || `Task ${normalizedCode}`,
       notes: notes.trim(),
       cadenceType,
       intervalDays:
@@ -117,43 +137,63 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
         </div>
       )}
 
+      <div>
+        <label className="block text-xs font-semibold text-slate-700">
+          Task Name
+        </label>
+        <input
+          type="text"
+          data-autofocus="true"
+          value={label}
+          onChange={(e) => {
+            setLabel(e.target.value);
+            setError('');
+          }}
+          placeholder="e.g., Replace HVAC air filter"
+          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium focus:border-indigo-500 focus:outline-none sm:text-sm"
+          required
+        />
+      </div>
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label className="block text-xs font-semibold text-slate-700">
-            Task Code (First char = Category)
+            Category
           </label>
           <div className="mt-1 flex items-center gap-2">
-            <input
-              type="text"
-              value={code}
-              onChange={(e) => {
-                setCode(e.target.value.toUpperCase());
-                setError('');
-              }}
-              placeholder="e.g., 1F1, 2E1"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-semibold uppercase focus:border-indigo-500 focus:outline-none sm:text-sm"
-              required
-            />
-            <span
-              className="shrink-0 rounded-md px-2 py-1.5 text-xs font-bold text-white"
-              style={{ backgroundColor: classColor }}
-              title="Auto-derived category from first character"
+            <select
+              aria-label="Task category"
+              value={selectedClassCode}
+              onChange={(e) => setSelectedClassCode(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:text-sm"
             >
-              Category {derivedClass}
-            </span>
+              {categoryChoices.map((c) => (
+                <option key={c.classCode} value={c.classCode}>
+                  {c.name.replace(/^Class\s+/i, 'Category ')}
+                </option>
+              ))}
+            </select>
+            <span
+              className="h-6 w-6 shrink-0 rounded-md"
+              style={{ backgroundColor: classColor }}
+              aria-hidden="true"
+            />
           </div>
         </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700">
-            Task Label / Name
+            Short Code <span className="font-normal text-slate-500">(optional)</span>
           </label>
           <input
             type="text"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="e.g., Biweekly Sensor Calibration"
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:text-sm"
+            value={code}
+            onChange={(e) => {
+              setCode(e.target.value.toUpperCase());
+              setError('');
+            }}
+            placeholder={`Auto: ${autoCode}`}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-base font-semibold uppercase focus:border-indigo-500 focus:outline-none sm:text-sm"
           />
         </div>
       </div>

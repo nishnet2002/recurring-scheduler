@@ -28,6 +28,8 @@ interface PastDueModalProps {
   classes: ClassMetadata[];
   todayIso: string;
   onMarkDone: (occurrence: TaskOccurrence) => void;
+  onBulkMarkDone?: (occurrences: TaskOccurrence[]) => void;
+  onBulkSkipAll?: (occurrences: TaskOccurrence[]) => void;
   onMoveToDate: (occurrence: TaskOccurrence, suggestedDate: string) => void;
   onRequestSkip: (occurrence: TaskOccurrence) => void;
   asPage?: boolean;
@@ -42,6 +44,8 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
   classes,
   todayIso,
   onMarkDone,
+  onBulkMarkDone,
+  onBulkSkipAll,
   onMoveToDate,
   onRequestSkip,
   asPage,
@@ -49,11 +53,49 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
+
+  React.useEffect(() => {
+    if (!isOpen) {
+      setSelectedIds(new Set());
+      return;
+    }
+    const valid = new Set(overdueOccurrences.map((o) => o.occurrenceId));
+    setSelectedIds((prev) => {
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (valid.has(id)) next.add(id);
+      }
+      return next;
+    });
+  }, [isOpen, overdueOccurrences]);
 
   if (!isOpen) return null;
 
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
   const classMap = new Map(classes.map((c) => [c.classCode, c]));
+  const allSelected =
+    overdueOccurrences.length > 0 && selectedIds.size === overdueOccurrences.length;
+  const selectedOccurrences = overdueOccurrences.filter((o) =>
+    selectedIds.has(o.occurrenceId),
+  );
+
+  const toggleSelect = (occurrenceId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(occurrenceId)) next.delete(occurrenceId);
+      else next.add(occurrenceId);
+      return next;
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(overdueOccurrences.map((o) => o.occurrenceId)));
+    }
+  };
 
   const body = (
     <div className="space-y-5">
@@ -74,14 +116,14 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold text-slate-900">
+                        {task.label}
+                      </span>
                       <span
-                        className="rounded px-1.5 py-0.5 text-[11px] font-bold text-white"
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
                         style={{ backgroundColor: color }}
                       >
                         {task.id}
-                      </span>
-                      <span className="truncate text-sm font-semibold text-slate-900">
-                        {task.label}
                       </span>
                     </div>
                     <p className="mt-1 text-xs text-slate-600">
@@ -103,11 +145,55 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
 
       {/* Past-Due Pending Occurrences */}
       <section aria-label="Past-due pending tasks" className="space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-bold uppercase tracking-wide text-slate-700">
             Past-due pending tasks ({overdueOccurrences.length})
           </h3>
+          {overdueOccurrences.length > 0 && (onBulkMarkDone || onBulkSkipAll) && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={allSelected}
+                onChange={toggleSelectAll}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+              />
+              Select all
+            </label>
+          )}
         </div>
+
+        {overdueOccurrences.length > 0 && (onBulkMarkDone || onBulkSkipAll) && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+            {onBulkMarkDone && (
+              <button
+                type="button"
+                disabled={selectedOccurrences.length === 0}
+                onClick={() => {
+                  onBulkMarkDone(selectedOccurrences);
+                  setSelectedIds(new Set());
+                }}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Mark selected done ({selectedOccurrences.length})
+              </button>
+            )}
+            {onBulkSkipAll && (
+              <button
+                type="button"
+                onClick={() => {
+                  onBulkSkipAll(overdueOccurrences);
+                  setSelectedIds(new Set());
+                  onClose();
+                }}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+              >
+                <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                Skip all &amp; rebalance
+              </button>
+            )}
+          </div>
+        )}
 
         {overdueOccurrences.length === 0 ? (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-center text-xs font-medium text-emerald-900">
@@ -119,6 +205,7 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
               const task = taskMap.get(occ.taskId);
               if (!task) return null;
               const color = classMap.get(task.classCode)?.colorHex ?? '#4F46E5';
+              const checked = selectedIds.has(occ.occurrenceId);
 
               return (
                 <div
@@ -126,21 +213,32 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
                   className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
                   style={{ borderLeftWidth: '4px', borderLeftColor: color }}
                 >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="rounded px-1.5 py-0.5 text-[11px] font-bold text-white"
-                        style={{ backgroundColor: color }}
-                      >
-                        {task.id}
-                      </span>
-                      <span className="truncate text-sm font-semibold text-slate-900">
-                        {task.label}
-                      </span>
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    {onBulkMarkDone && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${task.label} on ${occ.scheduledDate}`}
+                        checked={checked}
+                        onChange={() => toggleSelect(occ.occurrenceId)}
+                        className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-indigo-600"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-slate-900">
+                          {task.label}
+                        </span>
+                        <span
+                          className="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold text-white"
+                          style={{ backgroundColor: color }}
+                        >
+                          {task.id}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-rose-700">
+                        Planned for {formatFullDate(occ.scheduledDate)}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs text-rose-700">
-                      Planned for {formatFullDate(occ.scheduledDate)}
-                    </p>
                   </div>
 
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
