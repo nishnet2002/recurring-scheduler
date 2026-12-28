@@ -93,15 +93,140 @@ function migrateV2ToV3(bundle: Record<string, unknown>): Record<string, unknown>
   };
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const VALID_NTH = new Set([1, 2, 3, 4, -1]);
+
+/**
+ * Pure task-level normalizer shared by Dexie v3 -> v4 upgrades and JSON v3 -> v4 imports.
+ * Normalizes recurrenceMode, nthWeekdayRule, and checklist (capped at 8 items).
+ */
+export function upgradeTaskRecordV3ToV4(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const recurrenceMode = raw.recurrenceMode === 'floating' ? 'floating' : 'fixed';
+
+  let nthWeekdayRule: { nth: 1 | 2 | 3 | 4 | -1; weekday: number } | undefined;
+  if (raw.nthWeekdayRule && typeof raw.nthWeekdayRule === 'object' && !Array.isArray(raw.nthWeekdayRule)) {
+    const r = raw.nthWeekdayRule as Record<string, unknown>;
+    const nth = Number(r.nth);
+    const weekday = Number(r.weekday);
+    if (VALID_NTH.has(nth) && Number.isInteger(weekday) && weekday >= 0 && weekday <= 6) {
+      nthWeekdayRule = { nth: nth as 1 | 2 | 3 | 4 | -1, weekday };
+    }
+  }
+
+  let checklist: Array<{ id: string; text: string }> | undefined;
+  if (Array.isArray(raw.checklist)) {
+    const cleaned = raw.checklist
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object' && !Array.isArray(entry)))
+      .map((entry, idx) => ({
+        id:
+          typeof entry.id === 'string' && entry.id.trim()
+            ? entry.id.trim()
+            : `step-${idx + 1}`,
+        text: typeof entry.text === 'string' ? entry.text.trim() : '',
+      }))
+      .filter((entry) => entry.text.length > 0)
+      .slice(0, 8);
+    if (cleaned.length > 0) checklist = cleaned;
+  }
+
+  const next: Record<string, unknown> = {
+    ...raw,
+    recurrenceMode,
+  };
+  if (nthWeekdayRule) next.nthWeekdayRule = nthWeekdayRule;
+  else delete next.nthWeekdayRule;
+
+  if (checklist) next.checklist = checklist;
+  else delete next.checklist;
+
+  return next;
+}
+
+/**
+ * Pure settings-level normalizer shared by Dexie v3 -> v4 upgrades and JSON v3 -> v4 imports.
+ * Preserves valid blackoutWindows (where startDate <= endDate) and reminder settings.
+ */
+export function upgradeSettingsV3ToV4(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const next: Record<string, unknown> = { ...raw };
+
+  if (Array.isArray(raw.blackoutWindows)) {
+    const cleaned = raw.blackoutWindows
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry && typeof entry === 'object' && !Array.isArray(entry)))
+      .map((entry, idx) => {
+        const startDate = typeof entry.startDate === 'string' ? entry.startDate.trim() : '';
+        const endDate = typeof entry.endDate === 'string' ? entry.endDate.trim() : '';
+        const label =
+          typeof entry.label === 'string' && entry.label.trim()
+            ? entry.label.trim()
+            : 'Away';
+        const id =
+          typeof entry.id === 'string' && entry.id.trim()
+            ? entry.id.trim()
+            : `blackout-${idx + 1}`;
+        return { id, startDate, endDate, label };
+      })
+      .filter(
+        (w) =>
+          ISO_DATE_RE.test(w.startDate) &&
+          ISO_DATE_RE.test(w.endDate) &&
+          w.startDate <= w.endDate,
+      );
+    next.blackoutWindows = cleaned;
+  }
+
+  if (raw.reminders && typeof raw.reminders === 'object' && !Array.isArray(raw.reminders)) {
+    const rem = raw.reminders as Record<string, unknown>;
+    const time =
+      typeof rem.time === 'string' && TIME_HHMM_RE.test(rem.time.trim())
+        ? rem.time.trim()
+        : '08:30';
+    next.reminders = {
+      enabled: Boolean(rem.enabled),
+      time,
+    };
+  }
+
+  return next;
+}
+
+function migrateV3ToV4(bundle: Record<string, unknown>): Record<string, unknown> {
+  const upgradedTasks = Array.isArray(bundle.tasks)
+    ? bundle.tasks.map((entry) =>
+        entry && typeof entry === 'object' && !Array.isArray(entry)
+          ? upgradeTaskRecordV3ToV4(entry as Record<string, unknown>)
+          : entry,
+      )
+    : bundle.tasks;
+
+  const upgradedSettings =
+    bundle.settings && typeof bundle.settings === 'object' && !Array.isArray(bundle.settings)
+      ? upgradeSettingsV3ToV4(bundle.settings as Record<string, unknown>)
+      : bundle.settings;
+
+  return {
+    ...bundle,
+    format: typeof bundle.format === 'string' ? bundle.format : BACKUP_FORMAT_ID,
+    schemaVersion: 4,
+    tasks: upgradedTasks,
+    settings: upgradedSettings,
+  };
+}
+
 type BundleMigrator = (bundle: Record<string, unknown>) => Record<string, unknown>;
 
 /**
  * Ordered step-by-step schema migrators keyed by source version (v -> v + 1).
- * Add future migrations (e.g., `3: migrateV3ToV4`) here when bumping CURRENT_SCHEMA_VERSION.
+ * Add future migrations (e.g., `4: migrateV4ToV5`) here when bumping CURRENT_SCHEMA_VERSION.
  */
 const BUNDLE_MIGRATORS: Record<number, BundleMigrator> = {
   1: migrateV1ToV2,
   2: migrateV2ToV3,
+  3: migrateV3ToV4,
 };
 
 /**

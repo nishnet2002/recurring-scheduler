@@ -30,6 +30,7 @@ interface TodayFocusViewProps {
   settings: ScheduleSettings;
   taskAttentionMap?: Map<string, TaskAttention>;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
+  onToggleChecklistItem?: (occurrence: TaskOccurrence, itemId: string) => void;
   onRequestSkip: (occurrence: TaskOccurrence) => void;
   onOpenMoveModal: (occurrence: TaskOccurrence) => void;
   onSelectTask: (taskId: string) => void;
@@ -49,6 +50,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
   settings,
   taskAttentionMap,
   onToggleComplete,
+  onToggleChecklistItem,
   onRequestSkip,
   onOpenMoveModal,
   onSelectTask,
@@ -288,8 +290,13 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                         {task.id}
                       </span>
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                        {formatCadenceLabel(task.cadenceType, task.intervalDays)} ·{' '}
-                        {task.effortWeight} pt{task.effortWeight === 1 ? '' : 's'}
+                        {formatCadenceLabel(
+                          task.cadenceType,
+                          task.intervalDays,
+                          task.nthWeekdayRule,
+                          task.recurrenceMode,
+                        )}{' '}
+                        · {task.effortWeight} pt{task.effortWeight === 1 ? '' : 's'}
                       </span>
                       {attention?.isAtRisk && (
                         <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
@@ -298,6 +305,29 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                         </span>
                       )}
                     </div>
+                    {task.checklist && task.checklist.length > 0 && !isSkipped && (
+                      <ul className="mt-2 space-y-1 rounded-lg border border-slate-200/80 bg-slate-50/70 p-2">
+                        {task.checklist.map((step) => {
+                          const checked = (occ.completedChecklistIds ?? []).includes(step.id);
+                          return (
+                            <li key={step.id}>
+                              <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs text-slate-800">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  disabled={!onToggleChecklistItem}
+                                  onChange={() => onToggleChecklistItem?.(occ, step.id)}
+                                  className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600"
+                                />
+                                <span className={checked ? 'text-slate-500 line-through' : ''}>
+                                  {step.text}
+                                </span>
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                     {occ.note && (
                       <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-slate-600">
                         <StickyNote

@@ -9,11 +9,15 @@ import {
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   CadenceType,
+  ChecklistItem,
   ClassMetadata,
+  NthWeekdayRule,
+  RecurrenceMode,
   SkipPolicy,
   TaskDefinition,
 } from '../types/schedule';
 import { getTodayISO } from '../utils/dates';
+import { ChecklistEditor } from './ChecklistEditor';
 import { EffortWeightPicker } from './EffortWeightPicker';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
@@ -54,6 +58,11 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const [allowedWeekdays, setAllowedWeekdays] = React.useState<number[] | undefined>(
     undefined,
   );
+  const [recurrenceMode, setRecurrenceMode] = React.useState<RecurrenceMode>('fixed');
+  const [nthEnabled, setNthEnabled] = React.useState(false);
+  const [nthValue, setNthValue] = React.useState<NthWeekdayRule['nth']>(1);
+  const [nthWeekday, setNthWeekday] = React.useState<number>(6);
+  const [checklist, setChecklist] = React.useState<ChecklistItem[]>([]);
   const [startDate, setStartDate] = React.useState(getTodayISO());
   const [error, setError] = React.useState('');
 
@@ -68,6 +77,11 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       setEffortWeight(1);
       setSkipPolicy('skip_cycle');
       setAllowedWeekdays(undefined);
+      setRecurrenceMode('fixed');
+      setNthEnabled(false);
+      setNthValue(1);
+      setNthWeekday(6);
+      setChecklist([]);
       setStartDate(getTodayISO() >= horizonStartDate ? getTodayISO() : horizonStartDate);
       setError('');
     }
@@ -82,6 +96,12 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const existingClass = classes.find((c) => c.classCode === derivedClass);
   const classColor = existingClass?.colorHex ?? getDefaultClassColor(derivedClass);
   const formId = 'add-task-form';
+
+  const supportsNthWeekday =
+    cadenceType === 'monthly' ||
+    cadenceType === 'quarterly' ||
+    cadenceType === 'semi_annual' ||
+    cadenceType === 'annual';
 
   const categoryChoices = Array.from(
     new Map(
@@ -108,7 +128,11 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       return;
     }
 
-    const parsedInterval = Math.min(90, Math.max(1, Number(intervalDaysInput) || 1));
+    const parsedInterval = Math.min(365, Math.max(1, Number(intervalDaysInput) || 1));
+    const cleanedChecklist = checklist
+      .map((i) => ({ ...i, text: i.text.trim() }))
+      .filter((i) => i.text.length > 0)
+      .slice(0, 8);
     onAddTask({
       id: normalizedCode,
       classCode: derivedClass,
@@ -122,6 +146,11 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       effortWeight: Math.min(5, Math.max(1, effortWeight)),
       skipPolicy,
       allowedWeekdays,
+      recurrenceMode,
+      ...(supportsNthWeekday && nthEnabled
+        ? { nthWeekdayRule: { nth: nthValue, weekday: nthWeekday } }
+        : {}),
+      ...(cleanedChecklist.length > 0 ? { checklist: cleanedChecklist } : {}),
       startDate,
       isActive: true,
       createdAt: new Date().toISOString(),
@@ -216,6 +245,9 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
             <option value="weekly">Weekly</option>
             <option value="every_4_weeks">Every 4 Weeks (28 days)</option>
             <option value="monthly">Calendar Monthly</option>
+            <option value="quarterly">Quarterly (3 Months)</option>
+            <option value="semi_annual">Semi-Annual (6 Months)</option>
+            <option value="annual">Annual (Yearly)</option>
             <option value="every_n_days">Every N Days</option>
           </select>
         </div>
@@ -243,17 +275,31 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
               type="number"
               inputMode="numeric"
               min={1}
-              max={90}
+              max={365}
               value={intervalDaysInput}
               onChange={(e) => setIntervalDaysInput(e.target.value)}
               onBlur={() => {
-                const parsed = Math.min(90, Math.max(1, Number(intervalDaysInput) || 1));
+                const parsed = Math.min(365, Math.max(1, Number(intervalDaysInput) || 1));
                 setIntervalDaysInput(String(parsed));
               }}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
             />
           </div>
         )}
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-700">
+            Schedule Mode
+          </label>
+          <select
+            value={recurrenceMode}
+            onChange={(e) => setRecurrenceMode(e.target.value as RecurrenceMode)}
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
+          >
+            <option value="fixed">Fixed schedule</option>
+            <option value="floating">Floating (after completion)</option>
+          </select>
+        </div>
 
         <div>
           <label className="block text-xs font-semibold text-slate-700">
@@ -270,9 +316,55 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
         </div>
       </div>
 
+      {supportsNthWeekday && (
+        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+            <input
+              type="checkbox"
+              checked={nthEnabled}
+              onChange={(e) => setNthEnabled(e.target.checked)}
+              className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+            />
+            Pin to Nth weekday of month (e.g., 1st Saturday)
+          </label>
+          {nthEnabled && (
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <select
+                aria-label="Which occurrence in month"
+                value={nthValue}
+                onChange={(e) => setNthValue(Number(e.target.value) as NthWeekdayRule['nth'])}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                <option value={1}>1st</option>
+                <option value={2}>2nd</option>
+                <option value={3}>3rd</option>
+                <option value={4}>4th</option>
+                <option value={-1}>Last</option>
+              </select>
+              <select
+                aria-label="Weekday of month"
+                value={nthWeekday}
+                onChange={(e) => setNthWeekday(Number(e.target.value))}
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+              >
+                <option value={0}>Sunday</option>
+                <option value={1}>Monday</option>
+                <option value={2}>Tuesday</option>
+                <option value={3}>Wednesday</option>
+                <option value={4}>Thursday</option>
+                <option value={5}>Friday</option>
+                <option value={6}>Saturday</option>
+              </select>
+            </div>
+          )}
+        </div>
+      )}
+
       <EffortWeightPicker value={effortWeight} onChange={setEffortWeight} />
 
       <WeekdayRulePicker value={allowedWeekdays} onChange={setAllowedWeekdays} />
+
+      <ChecklistEditor items={checklist} onChange={setChecklist} />
 
       <div>
         <label className="block text-xs font-semibold text-slate-700">Notes</label>
@@ -280,7 +372,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           rows={2}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Optional checklist or instructions..."
+          placeholder="Optional details or instructions..."
           className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:text-sm"
         />
       </div>

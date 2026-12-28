@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
 import { GITHUB_BUG_REPORT_URL } from '../../constants/links';
 import {
@@ -11,7 +12,16 @@ import {
   createSeedTasks,
 } from '../../data/seedData';
 import { generateInitialSchedule } from '../../engine/scheduler';
-import { createExportBundle, parseAndMigrateImportBundle } from '../database';
+import {
+  RecurringSchedulerDB,
+  createExportBundle,
+  getChangesSinceBackup,
+  incrementChangesSinceBackup,
+  initializeOrLoadState,
+  parseAndMigrateImportBundle,
+  resetChangesSinceBackup,
+  saveFullState,
+} from '../database';
 import { migrateExportBundle } from '../migrations';
 
 describe('JSON schema versioning, migrations, and build metadata', () => {
@@ -31,19 +41,20 @@ describe('JSON schema versioning, migrations, and build metadata', () => {
     expect(bundle.format).toBe(BACKUP_FORMAT_ID);
     expect(bundle.appVersion).toBe(APP_VERSION);
     expect(bundle.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(CURRENT_SCHEMA_VERSION).toBe(4);
 
     const decodedBugUrl = decodeURIComponent(GITHUB_BUG_REPORT_URL);
     expect(decodedBugUrl).toContain(`v${APP_VERSION}`);
     expect(decodedBugUrl).toContain(`Data Schema: v${CURRENT_SCHEMA_VERSION}`);
   });
 
-  it('migrates legacy v1 backups (with or without schemaVersion) cleanly to v2', () => {
+  it('migrates legacy v1, v2, and v3 backups cleanly to v4', () => {
     const start = '2026-12-14';
     const tasks = createSeedTasks(start);
     const settings = createSeedSettings(start);
     const { occurrences } = generateInitialSchedule(tasks, settings);
 
-    // Strip v2-era fields to simulate a minimal legacy v1 export
+    // v1 -> v4 (explicit schemaVersion)
     const legacyV1Explicit = {
       schemaVersion: 1,
       exportedAt: '2026-01-01T00:00:00.000Z',
@@ -63,8 +74,9 @@ describe('JSON schema versioning, migrations, and build metadata', () => {
     const explicitResult = parseAndMigrateImportBundle(legacyV1Explicit);
     expect(explicitResult.migrated).toBe(true);
     expect(explicitResult.fromVersion).toBe(1);
-    expect(explicitResult.toVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(explicitResult.toVersion).toBe(4);
     expect(explicitResult.state.settings.horizonDays).toBe(365);
+    expect(explicitResult.state.settings.blackoutWindows).toBeUndefined();
     expect(explicitResult.state.occurrences[0].originalDate).toBe(
       explicitResult.state.occurrences[0].scheduledDate,
     );
@@ -76,9 +88,9 @@ describe('JSON schema versioning, migrations, and build metadata', () => {
     const implicitResult = parseAndMigrateImportBundle(legacyNoVersion);
     expect(implicitResult.migrated).toBe(true);
     expect(implicitResult.fromVersion).toBe(1);
-    expect(implicitResult.toVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(implicitResult.toVersion).toBe(4);
 
-    // v2 -> v3 migration preserves explicit decoupled classCode
+    // v2 -> v4 preserves explicit decoupled classCode
     const v2Bundle = {
       schemaVersion: 2,
       exportedAt: '2026-06-01T00:00:00.000Z',
@@ -100,8 +112,95 @@ describe('JSON schema versioning, migrations, and build metadata', () => {
     const v2Result = parseAndMigrateImportBundle(v2Bundle);
     expect(v2Result.migrated).toBe(true);
     expect(v2Result.fromVersion).toBe(2);
-    expect(v2Result.toVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(v2Result.toVersion).toBe(4);
     expect(v2Result.state.tasks[0].classCode).toBe('H');
+    expect(v2Result.state.tasks[0].recurrenceMode).toBe('fixed');
+
+    // v3 -> v4 upgrades tasks & settings with v4 defaults
+    const v3Bundle = {
+      schemaVersion: 3,
+      exportedAt: '2026-10-01T00:00:00.000Z',
+      classes: createSeedClasses(),
+      tasks: [tasks[0]],
+      occurrences: occurrences.filter((o) => o.taskId === tasks[0].id),
+      settings: {
+        horizonStartDate: settings.horizonStartDate,
+        horizonDays: 365,
+        weekStartsOn: 1,
+        dailyCapacityPoints: 3,
+        weeklyCapacityPoints: 12,
+      },
+    };
+    const v3Result = parseAndMigrateImportBundle(v3Bundle);
+    expect(v3Result.migrated).toBe(true);
+    expect(v3Result.fromVersion).toBe(3);
+    expect(v3Result.toVersion).toBe(4);
+    expect(v3Result.state.tasks[0].recurrenceMode).toBe('fixed');
+    expect(v3Result.state.settings.blackoutWindows).toBeUndefined();
+  });
+
+  it('persists v4 fields and backup change counter in Dexie v4', async () => {
+    const testDb = new RecurringSchedulerDB(`test_v4_db_${Date.now()}`);
+    try {
+      const start = '2026-12-14';
+      const classes = createSeedClasses();
+      const tasks = [
+        {
+          id: 'Q1',
+          classCode: '1',
+          label: 'Smoke Alarm Check',
+          cadenceType: 'quarterly' as const,
+          intervalDays: 90,
+          effortWeight: 2,
+          notes: 'Check all floors',
+          startDate: start,
+          isActive: true,
+          skipPolicy: 'skip_cycle' as const,
+          recurrenceMode: 'floating' as const,
+          nthWeekdayRule: { nth: 1 as const, weekday: 6 },
+          checklist: [{ id: 's1', text: 'Test kitchen alarm' }],
+          createdAt: '2026-12-14T10:00:00.000Z',
+          updatedAt: '2026-12-14T10:00:00.000Z',
+        },
+      ];
+      const settings = {
+        ...createSeedSettings(start),
+        blackoutWindows: [
+          { id: 'bw1', startDate: '2026-12-24', endDate: '2026-12-28', label: 'Holiday' },
+        ],
+        reminders: { enabled: true, time: '08:15' },
+      };
+      const occurrences = [
+        {
+          occurrenceId: 'Q1-1',
+          taskId: 'Q1',
+          scheduledDate: '2027-01-02',
+          originalDate: '2027-01-02',
+          status: 'pending' as const,
+          isPinned: false,
+          completedChecklistIds: ['s1'],
+          updatedAt: '2026-12-14T10:05:00.000Z',
+        },
+      ];
+
+      await saveFullState({ classes, tasks, occurrences, settings }, testDb);
+      const loaded = await initializeOrLoadState(testDb);
+      expect(loaded.tasks[0].recurrenceMode).toBe('floating');
+      expect(loaded.tasks[0].nthWeekdayRule).toEqual({ nth: 1, weekday: 6 });
+      expect(loaded.tasks[0].checklist).toEqual([{ id: 's1', text: 'Test kitchen alarm' }]);
+      expect(loaded.occurrences[0].completedChecklistIds).toEqual(['s1']);
+      expect(loaded.settings.blackoutWindows).toHaveLength(1);
+      expect(loaded.settings.reminders).toEqual({ enabled: true, time: '08:15' });
+
+      expect(await getChangesSinceBackup(testDb)).toBe(0);
+      expect(await incrementChangesSinceBackup(1, testDb)).toBe(1);
+      expect(await incrementChangesSinceBackup(19, testDb)).toBe(20);
+      expect(await getChangesSinceBackup(testDb)).toBe(20);
+      await resetChangesSinceBackup(testDb);
+      expect(await getChangesSinceBackup(testDb)).toBe(0);
+    } finally {
+      await testDb.delete();
+    }
   });
 
   it('does not mark current-schema bundles as migrated', () => {

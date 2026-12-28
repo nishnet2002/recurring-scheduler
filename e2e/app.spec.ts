@@ -236,4 +236,104 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close keyboard shortcuts' }).click();
     }
   });
+
+  test('supports Phase 4 features: blackout windows, ICS/QR sync, overview insights, and shareable routine packs', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+
+    // Open Settings & verify Phase 4 sections
+    await page.getByRole('button', { name: /Settings and backup/ }).click();
+    await expect(page.getByText('Vacation & Blackout Windows')).toBeVisible();
+    await expect(page.getByText('Calendar Export (.ics)')).toBeVisible();
+    await expect(page.getByText('Daily Digest Notification (Opt-in)')).toBeVisible();
+    await expect(page.getByText('QR & Sync Code Transfer (Zero Server)')).toBeVisible();
+
+    // Add a blackout window
+    await page.getByLabel('Label (optional)').fill('Summer Trip');
+    await page.getByRole('button', { name: 'Add blackout window' }).click();
+    await expect(page.getByText('Summer Trip')).toBeVisible();
+
+    // Generate compact sync code & scannable QR SVG
+    await page.getByRole('button', { name: 'Generate Code / QR' }).click();
+    const syncCodeTextarea = page.getByLabel('Generated sync code');
+    await expect(syncCodeTextarea).toBeVisible();
+    await expect(syncCodeTextarea).toHaveValue(/^RS4Q\./);
+    await expect(
+      page.getByRole('img', { name: 'QR code for schedule transfer' }),
+    ).toBeVisible();
+
+    // Save Settings (saves blackout window & closes Settings)
+    await page.getByRole('button', { name: 'Save Settings' }).click();
+    await expect(page.getByText('Vacation & Blackout Windows')).toHaveCount(0);
+
+    // Switch to Overview tab and verify Advisor, Trend Charts, and Share Packs
+    await page.getByRole('tab', { name: 'Overview' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Smart Bottleneck Advisor' }),
+    ).toBeVisible();
+    await expect(page.getByText('Monthly Completion Consistency')).toBeVisible();
+    await expect(page.getByText('Day-of-Week Workload')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Shareable Routine Packs' }),
+    ).toBeVisible();
+    await expect(page.locator('figure')).toHaveCount(2);
+
+    // Open a shared routine pack link via hashchange
+    const sharedPack = {
+      format: 'recurring-scheduler-pack',
+      version: 1,
+      name: 'Playwright Shared Pack',
+      description: 'Quarterly safety checks shared cleanly.',
+      classes: [{ classCode: 'S', name: 'Safety', colorHex: '#0F766E', description: '' }],
+      tasks: [
+        {
+          id: 'SP1',
+          classCode: 'S',
+          label: 'Check Smoke Detectors',
+          notes: '',
+          cadenceType: 'quarterly',
+          intervalDays: 90,
+          effortWeight: 2,
+          skipPolicy: 'skip_cycle',
+          recurrenceMode: 'floating',
+          checklist: [{ id: 's1', text: 'Test alarm button' }],
+        },
+      ],
+    };
+    const encodedPack = Buffer.from(JSON.stringify(sharedPack), 'utf8').toString(
+      'base64url',
+    );
+    await page.evaluate((hash) => {
+      window.location.hash = hash;
+    }, `#/import-pack?pack=${encodedPack}`);
+
+    await expect(page.getByText('Playwright Shared Pack')).toBeVisible();
+    await expect(page.getByText('Check Smoke Detectors')).toBeVisible();
+    if (isMobile) {
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+      await expect(
+        page.getByRole('region', { name: 'Preview shared routine pack' }),
+      ).toBeVisible();
+    } else {
+      await expect(page.locator('dialog[open]')).toHaveCount(1);
+    }
+
+    await page.getByRole('button', { name: 'Merge into Schedule' }).click();
+    await expect(page.getByText('Playwright Shared Pack')).toHaveCount(0);
+
+    // Verify merged task appears in Tasks tab
+    await page.getByRole('tab', { name: 'Tasks' }).click();
+    await expect(page.getByText('Check Smoke Detectors')).toBeVisible();
+
+    // Verify zero critical/serious axe-core violations
+    const axeResults = await new AxeBuilder({ page }).analyze();
+    const severeViolations = axeResults.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
+    expect(severeViolations).toEqual([]);
+  });
 });
