@@ -133,7 +133,7 @@ export function App() {
   const [selectedMonthStart, setSelectedMonthStart] = React.useState<string>(
     getMonthStart(getTodayISO()),
   );
-  const [calendarView, setCalendarView] = React.useState<CalendarViewId>('week');
+  const [calendarView, setCalendarView] = React.useState<CalendarViewId>('today');
   const [scrollToTodaySignal, setScrollToTodaySignal] = React.useState(0);
   const [isShortcutsOpen, setIsShortcutsOpen] = React.useState(false);
   const [isRebalanceDiffOpen, setIsRebalanceDiffOpen] = React.useState(false);
@@ -575,22 +575,41 @@ export function App() {
   const weekEnd = addDays(selectedWeekStart, 6);
   const activeSnapshot =
     calendarView === 'week' ? currentWeekSnapshot : currentMonthSnapshot;
+  const todayFilteredOccs = filteredOccurrences.filter(
+    (occ) => occ.scheduledDate === todayIso && occ.status !== 'skipped',
+  );
+  const todayPoints = todayFilteredOccs.reduce(
+    (sum, occ) => sum + (tasks.find((t) => t.id === occ.taskId)?.effortWeight ?? 1),
+    0,
+  );
+  const todayFourWeekCount = todayFilteredOccs.filter((occ) => {
+    const t = tasks.find((task) => task.id === occ.taskId);
+    return t ? t.cadenceType === 'every_4_weeks' || t.cadenceType === 'monthly' : false;
+  }).length;
   const activeWorkload =
-    calendarView === 'week'
+    calendarView === 'today'
       ? {
-          title: "This week's workload",
-          count: currentWeekSnapshot.total,
-          points: currentWeekSnapshot.points,
-          targetPoints: currentWeekSnapshot.targetPoints,
-          fourWeekCount: currentWeekSnapshot.fourWeekTotal,
+          title: "Today's workload",
+          count: todayFilteredOccs.length,
+          points: todayPoints,
+          targetPoints: settings.dailyCapacityPoints,
+          fourWeekCount: todayFourWeekCount,
         }
-      : {
-          title: "This month's workload",
-          count: currentMonthSnapshot.total,
-          points: currentMonthSnapshot.points,
-          targetPoints: currentMonthSnapshot.targetPoints,
-          fourWeekCount: currentMonthSnapshot.fourWeekTotal,
-        };
+      : calendarView === 'week'
+        ? {
+            title: "This week's workload",
+            count: currentWeekSnapshot.total,
+            points: currentWeekSnapshot.points,
+            targetPoints: currentWeekSnapshot.targetPoints,
+            fourWeekCount: currentWeekSnapshot.fourWeekTotal,
+          }
+        : {
+            title: "This month's workload",
+            count: currentMonthSnapshot.total,
+            points: currentMonthSnapshot.points,
+            targetPoints: currentMonthSnapshot.targetPoints,
+            fourWeekCount: currentMonthSnapshot.fourWeekTotal,
+          };
   const weekVisual = getLoadVisual(activeWorkload.points, activeWorkload.targetPoints);
   const weekFillPct = Math.min(
     100,

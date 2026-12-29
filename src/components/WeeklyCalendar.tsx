@@ -65,7 +65,6 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
   const [expandedOccId, setExpandedOccId] = React.useState<string | null>(null);
   const todayCardRef = React.useRef<HTMLDivElement | null>(null);
-  const hasAutoScrolledRef = React.useRef(false);
 
   const today = todayIso ?? getTodayISO();
   const weekDates = React.useMemo(() => getWeekDates(weekStart), [weekStart]);
@@ -73,11 +72,10 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   React.useEffect(() => {
     if (typeof window === 'undefined' || window.innerWidth >= 768) return;
     if (!weekDates.includes(today) || !todayCardRef.current) return;
-    if (!hasAutoScrolledRef.current || scrollToTodaySignal > 0) {
-      hasAutoScrolledRef.current = true;
+    if (scrollToTodaySignal > 0) {
       todayCardRef.current.scrollIntoView({
         block: 'start',
-        behavior: scrollToTodaySignal > 0 ? 'smooth' : 'auto',
+        behavior: 'smooth',
       });
     }
   }, [today, weekDates, scrollToTodaySignal]);

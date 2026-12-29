@@ -64,6 +64,12 @@ test.describe('Recurring Schedule E2E', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Skip tour' }).click();
     await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+    // Default landing view is Today; switch to Week to test Week card actions
+    await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.getByRole('tab', { name: 'Week' }).click();
 
     // Mark the first pending task done
     const firstDoneBtn = page.locator('button[aria-label^="Mark "][aria-label*=" done "]').first();
