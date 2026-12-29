@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarPlus,
   CheckCircle2,
+  ChevronDown,
   ExternalLink,
   FastForward,
   History,
@@ -37,9 +38,12 @@ import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
 import { CategoryBadge } from './CategoryBadge';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
+import { TaskEditForm } from './TaskEditForm';
 
 interface TaskDetailDrawerProps {
   task: TaskDefinition | null;
+  tasks?: TaskDefinition[];
+  classes?: ClassMetadata[];
   classMeta?: ClassMetadata;
   occurrences: TaskOccurrence[];
   todayIso: string;
@@ -49,12 +53,20 @@ interface TaskDetailDrawerProps {
   onToggleChecklistItem?: (occurrence: TaskOccurrence, itemId: string) => void;
   onOpenMoveModal: (occurrence: TaskOccurrence) => void;
   onUpdateOccurrenceNote?: (occurrence: TaskOccurrence, note: string) => void;
-  onEditTask?: (taskId: string) => void;
+  onSaveTask?: (updated: TaskDefinition, rebalanceFuture: boolean) => void;
+  onDeleteTask?: (taskId: string) => void;
+  onCreateCategory?: (input: {
+    name: string;
+    colorHex?: string;
+    description?: string;
+  }) => Promise<ClassMetadata | null>;
   asPage?: boolean;
 }
 
 export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   task,
+  tasks,
+  classes,
   classMeta,
   occurrences,
   todayIso,
@@ -64,7 +76,9 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   onToggleChecklistItem,
   onOpenMoveModal,
   onUpdateOccurrenceNote,
-  onEditTask,
+  onSaveTask,
+  onDeleteTask,
+  onCreateCategory,
   asPage,
 }) => {
   const detectedMobile = useIsMobile();
@@ -74,15 +88,38 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const [historyTab, setHistoryTab] = React.useState<'completed' | 'skipped' | 'upcoming'>(
     'completed',
   );
+  const [isEditing, setIsEditing] = React.useState(false);
   const [editingNoteOccId, setEditingNoteOccId] = React.useState<string | null>(null);
   const [noteDraft, setNoteDraft] = React.useState('');
   const desktopScrollRef = React.useRef<HTMLDivElement | null>(null);
+  const calendarMenuRef = React.useRef<HTMLDetailsElement | null>(null);
 
   React.useEffect(() => {
     setHistoryTab('completed');
+    setIsEditing(false);
     setEditingNoteOccId(null);
     setNoteDraft('');
   }, [task?.id]);
+
+  React.useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      const detailsEl = calendarMenuRef.current;
+      if (detailsEl?.open && !detailsEl.contains(event.target as Node)) {
+        detailsEl.open = false;
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && calendarMenuRef.current?.open) {
+        calendarMenuRef.current.open = false;
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const switchHistoryTab = (tab: 'completed' | 'skipped' | 'upcoming') => {
     setHistoryTab(tab);
@@ -258,65 +295,61 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     </div>
   );
 
-  const quickActions = (
+  const quickActions = nextOcc ? (
     <div className="flex flex-wrap items-center gap-2">
-      {nextOcc && (
-        <>
-          <button
-            type="button"
-            onClick={() => onToggleComplete(nextOcc)}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Mark next done ({formatShortDate(nextOcc.scheduledDate)})
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenMoveModal(nextOcc)}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <ArrowRightLeft className="h-3.5 w-3.5" />
-            Move
-          </button>
+      <button
+        type="button"
+        onClick={() => onToggleComplete(nextOcc)}
+        className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+      >
+        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+        Mark next done ({formatShortDate(nextOcc.scheduledDate)})
+      </button>
+      <button
+        type="button"
+        onClick={() => onOpenMoveModal(nextOcc)}
+        className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+      >
+        <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        Move
+      </button>
+      <details ref={calendarMenuRef} className="relative">
+        <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 [&::-webkit-details-marker]:hidden">
+          <CalendarPlus className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+          Add to calendar
+          <ChevronDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+        </summary>
+        <div className="absolute right-0 z-30 mt-1.5 w-48 rounded-xl border border-slate-200 bg-white p-1 shadow-lg sm:left-0 sm:right-auto">
           <a
             href={buildGoogleCalendarUrl(nextOcc, task, classMeta)}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            onClick={() => {
+              if (calendarMenuRef.current) calendarMenuRef.current.open = false;
+            }}
+            className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             <ExternalLink className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-            Google Cal
+            Google Calendar
           </a>
           <button
             type="button"
-            onClick={() =>
+            onClick={() => {
               downloadIcsFile(
                 generateSingleEventIcs(nextOcc, task, classMeta),
                 `${task.id}-${nextOcc.scheduledDate}.ics`,
-              )
-            }
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              );
+              if (calendarMenuRef.current) calendarMenuRef.current.open = false;
+            }}
+            className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
             <CalendarPlus className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-            .ics
+            Download .ics
           </button>
-        </>
-      )}
-      {onEditTask && !isPageMode && (
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onEditTask(task.id);
-          }}
-          className="ml-auto inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          <Pencil className="h-3.5 w-3.5" />
-          Manage Task
-        </button>
-      )}
+        </div>
+      </details>
     </div>
-  );
+  ) : null;
 
   const tabsBar = (
     <div className="flex gap-4 border-b border-slate-200 bg-white px-4 pt-2 sm:px-5">
@@ -580,10 +613,33 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     </>
   );
 
+  const editFormContent = onSaveTask ? (
+    <TaskEditForm
+      task={task}
+      tasks={tasks ?? [task]}
+      classes={classes ?? (classMeta ? [classMeta] : [])}
+      onSave={(updated, rebalance) => {
+        onSaveTask(updated, rebalance);
+        setIsEditing(false);
+      }}
+      onCancel={() => setIsEditing(false)}
+      onDelete={
+        onDeleteTask
+          ? (taskId) => {
+              onDeleteTask(taskId);
+              setIsEditing(false);
+              onClose();
+            }
+          : undefined
+      }
+      onCreateCategory={onCreateCategory}
+    />
+  ) : null;
+
   if (isPageMode) {
     return (
       <MobilePageShell
-        title="Task history"
+        title={isEditing ? 'Edit task' : 'Task details'}
         subtitle={formatCategoryShortName(classMeta, task.classCode)}
         badge={
           <span
@@ -593,32 +649,40 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           />
         }
         headerRight={
-          onEditTask ? (
+          onSaveTask && !isEditing ? (
             <button
               type="button"
-              onClick={() => onEditTask(task.id)}
+              onClick={() => setIsEditing(true)}
               className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 active:bg-slate-50"
             >
-              <Pencil className="h-3.5 w-3.5" />
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               Edit
             </button>
           ) : undefined
         }
-        ariaLabel={`Task history for ${task.label} (${task.id})`}
-        onBack={onClose}
-        noPadding
+        ariaLabel={`Task details for ${task.label} (${task.id})`}
+        onBack={isEditing ? () => setIsEditing(false) : onClose}
+        noPadding={!isEditing}
       >
-        <div className="border-b border-slate-200 bg-white px-4 py-3.5">
-          {metaSection}
-        </div>
-        <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3.5">
-          {summaryCards}
-        </div>
-        <div className="border-b border-slate-200 bg-white px-4 py-2.5">
-          {quickActions}
-        </div>
-        <div className="sticky top-14 z-20">{tabsBar}</div>
-        <div className="px-4 py-4">{listContent}</div>
+        {isEditing && editFormContent ? (
+          editFormContent
+        ) : (
+          <>
+            <div className="border-b border-slate-200 bg-white px-4 py-3.5">
+              {metaSection}
+            </div>
+            <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3.5">
+              {summaryCards}
+            </div>
+            {quickActions && (
+              <div className="border-b border-slate-200 bg-white px-4 py-2.5">
+                {quickActions}
+              </div>
+            )}
+            <div className="sticky top-14 z-20">{tabsBar}</div>
+            <div className="px-4 py-4">{listContent}</div>
+          </>
+        )}
       </MobilePageShell>
     );
   }
@@ -636,40 +700,66 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div className="min-w-0">
             <h1 id={titleId} className="sr-only">
-              Task history for {task.label} ({task.id})
+              Task details for {task.label} ({task.id})
             </h1>
-            {metaSection}
+            {isEditing ? (
+              <h2 className="text-lg font-bold text-slate-900">Edit task</h2>
+            ) : (
+              metaSection
+            )}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="cursor-pointer rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
-            aria-label="Close task details"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onSaveTask && !isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Edit
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="cursor-pointer rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              aria-label="Close task details"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        {/* Summary Cards */}
-        <div className="shrink-0 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5">
-          {summaryCards}
-        </div>
+        {isEditing && editFormContent ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
+            {editFormContent}
+          </div>
+        ) : (
+          <>
+            {/* Summary Cards */}
+            <div className="shrink-0 border-b border-slate-200 bg-slate-50/70 px-5 py-3.5">
+              {summaryCards}
+            </div>
 
-        {/* Quick Actions for Next / Overdue */}
-        <div className="shrink-0 border-b border-slate-200 px-5 py-2.5">
-          {quickActions}
-        </div>
+            {/* Quick Actions for Next / Overdue */}
+            {quickActions && (
+              <div className="shrink-0 border-b border-slate-200 px-5 py-2.5">
+                {quickActions}
+              </div>
+            )}
 
-        {/* History Tabs */}
-        <div className="shrink-0">{tabsBar}</div>
+            {/* History Tabs */}
+            <div className="shrink-0">{tabsBar}</div>
 
-        {/* Scrollable History Lists */}
-        <div
-          ref={desktopScrollRef}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
-        >
-          {listContent}
-        </div>
+            {/* Scrollable History Lists */}
+            <div
+              ref={desktopScrollRef}
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+            >
+              {listContent}
+            </div>
+          </>
+        )}
       </div>
     </NativeDialog>
   );

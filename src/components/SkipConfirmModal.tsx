@@ -116,22 +116,13 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
         ariaLabel={`Skip ${task.label}`}
         onBack={onClose}
         footer={
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 active:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={confirmAndClose}
-              className="flex-1 cursor-pointer rounded-xl bg-amber-700 px-4 py-3 text-sm font-semibold text-white active:bg-amber-800"
-            >
-              Skip and adjust
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={confirmAndClose}
+            className="w-full cursor-pointer rounded-xl bg-amber-700 px-4 py-3 text-sm font-semibold text-white active:bg-amber-800"
+          >
+            Skip and adjust
+          </button>
         }
       >
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">

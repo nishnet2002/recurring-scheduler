@@ -498,16 +498,27 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                 ) : (
                                   <div className="mt-1 border-t border-slate-100 pt-1">
                                     <div className="flex items-center justify-between gap-1">
-                                      <button
-                                        type="button"
-                                        onClick={() => onToggleComplete(occurrence)}
-                                        title="Mark done"
-                                        aria-label={`Mark ${task.id} done`}
-                                        className="inline-flex h-6 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
-                                      >
-                                        <CheckCircle2 className="h-3 w-3" />
-                                        Done
-                                      </button>
+                                      <div className="flex items-center gap-0.5">
+                                        <button
+                                          type="button"
+                                          onClick={() => onToggleComplete(occurrence)}
+                                          title="Mark done"
+                                          aria-label={`Mark ${task.id} done`}
+                                          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                                        >
+                                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                          Done
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => onRequestSkip(occurrence)}
+                                          title="Skip this task"
+                                          aria-label={`Skip ${task.id}`}
+                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-amber-50 hover:text-amber-800"
+                                        >
+                                          <FastForward className="h-3 w-3" aria-hidden="true" />
+                                        </button>
+                                      </div>
                                       <button
                                         type="button"
                                         onClick={() =>
@@ -519,10 +530,10 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                         }
                                         aria-expanded={expandedOccId === occurrence.occurrenceId}
                                         aria-label={`More actions for ${task.id}`}
-                                        title="Move, pin, or skip"
-                                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                        title="Move or pin"
+                                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                                       >
-                                        <MoreHorizontal className="h-3.5 w-3.5" />
+                                        <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                                       </button>
                                     </div>
 
@@ -538,7 +549,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                           aria-label={`Move ${task.id}`}
                                           className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                                         >
-                                          <ArrowRightLeft className="h-3 w-3" />
+                                          <ArrowRightLeft className="h-3 w-3" aria-hidden="true" />
                                         </button>
                                         <button
                                           type="button"
@@ -555,22 +566,10 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                           }`}
                                         >
                                           {occurrence.isPinned ? (
-                                            <Lock className="h-3 w-3" />
+                                            <Lock className="h-3 w-3" aria-hidden="true" />
                                           ) : (
-                                            <LockOpen className="h-3 w-3" />
+                                            <LockOpen className="h-3 w-3" aria-hidden="true" />
                                           )}
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setExpandedOccId(null);
-                                            onRequestSkip(occurrence);
-                                          }}
-                                          title="Skip this task"
-                                          aria-label={`Skip ${task.id}`}
-                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-amber-50 hover:text-amber-800"
-                                        >
-                                          <FastForward className="h-3 w-3" />
                                         </button>
                                       </div>
                                     )}

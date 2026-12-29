@@ -6,6 +6,7 @@ import {
   FastForward,
   Lock,
   LockOpen,
+  MoreHorizontal,
   RotateCcw,
   ShieldAlert,
   StickyNote,
@@ -62,6 +63,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
 }) => {
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
+  const [expandedOccId, setExpandedOccId] = React.useState<string | null>(null);
   const todayCardRef = React.useRef<HTMLDivElement | null>(null);
   const hasAutoScrolledRef = React.useRef(false);
 
@@ -266,7 +268,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
               )}
 
               {dayOccs.length === 0 ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200/80 p-3 text-center text-xs text-slate-400">
+                <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-slate-200/80 p-3 text-center text-xs text-slate-500">
                   No tasks scheduled
                 </div>
               ) : (
@@ -439,61 +441,88 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                       )}
 
                       {occ.status === 'pending' && (
-                        <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onToggleComplete(occ)}
-                            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-emerald-600"
-                            title="Mark done"
-                            aria-label={`Mark ${task.id} done on ${dateIso}`}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            <span>Done</span>
-                          </button>
+                        <div className="mt-2 border-t border-slate-100 pt-1.5">
+                          <div className="flex min-w-0 items-center justify-between gap-1">
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => onToggleComplete(occ)}
+                                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 focus-visible:outline-2 focus-visible:outline-emerald-600"
+                                title="Mark done"
+                                aria-label={`Mark ${task.id} done on ${dateIso}`}
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Done</span>
+                              </button>
 
-                          <div className="flex shrink-0 items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => onRequestSkip(occ)}
+                                className="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-slate-600 transition-colors hover:bg-amber-50 hover:text-amber-800 focus-visible:outline-2 focus-visible:outline-amber-600 lg:h-6 lg:w-6"
+                                title="Skip this task and adjust the schedule"
+                                aria-label={`Skip ${task.id} on ${dateIso}`}
+                              >
+                                <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+
                             <button
                               type="button"
-                              onClick={() => onOpenMoveModal(occ)}
-                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 lg:h-6 lg:w-6"
-                              title="Move task to another date"
-                              aria-label={`Move ${task.id} from ${dateIso}`}
-                            >
-                              <ArrowRightLeft className="h-3.5 w-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onTogglePin(occ)}
-                              className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-indigo-600 lg:h-6 lg:w-6 ${
-                                occ.isPinned
-                                  ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                  : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
-                              }`}
-                              title={
-                                occ.isPinned
-                                  ? 'Unpin from date (allow rebalancing)'
-                                  : 'Pin to date (freeze during rebalancing)'
+                              onClick={() =>
+                                setExpandedOccId((cur) =>
+                                  cur === occ.occurrenceId ? null : occ.occurrenceId,
+                                )
                               }
-                              aria-label={`${occ.isPinned ? 'Unpin' : 'Pin'} ${task.id} on ${dateIso}`}
+                              aria-expanded={expandedOccId === occ.occurrenceId}
+                              aria-label={`More actions for ${task.id}`}
+                              title="Move or pin"
+                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 lg:h-6 lg:w-6"
                             >
-                              {occ.isPinned ? (
-                                <Lock className="h-3.5 w-3.5" />
-                              ) : (
-                                <LockOpen className="h-3.5 w-3.5" />
-                              )}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onRequestSkip(occ)}
-                              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-slate-600 transition-colors hover:bg-amber-50 hover:text-amber-800 focus-visible:outline-2 focus-visible:outline-amber-600 lg:h-6 lg:w-6"
-                              title="Skip this task and adjust the schedule"
-                              aria-label={`Skip ${task.id} on ${dateIso}`}
-                            >
-                              <FastForward className="h-3.5 w-3.5" />
+                              <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           </div>
+
+                          {expandedOccId === occ.occurrenceId && (
+                            <div className="mt-1.5 flex items-center justify-end gap-0.5 border-t border-slate-100 pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExpandedOccId(null);
+                                  onOpenMoveModal(occ);
+                                }}
+                                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-indigo-600 lg:h-6 lg:w-6"
+                                title="Move task to another date"
+                                aria-label={`Move ${task.id} from ${dateIso}`}
+                              >
+                                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setExpandedOccId(null);
+                                  onTogglePin(occ);
+                                }}
+                                className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-indigo-600 lg:h-6 lg:w-6 ${
+                                  occ.isPinned
+                                    ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                                    : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+                                }`}
+                                title={
+                                  occ.isPinned
+                                    ? 'Unpin from date (allow rebalancing)'
+                                    : 'Pin to date (freeze during rebalancing)'
+                                }
+                                aria-label={`${occ.isPinned ? 'Unpin' : 'Pin'} ${task.id} on ${dateIso}`}
+                              >
+                                {occ.isPinned ? (
+                                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                ) : (
+                                  <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                                )}
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </article>

@@ -30,6 +30,7 @@ import { SettingsBackupModal } from '../SettingsBackupModal';
 import { SkipConfirmModal } from '../SkipConfirmModal';
 import { TaskCatalogDrawer } from '../TaskCatalogDrawer';
 import { TaskDetailDrawer } from '../TaskDetailDrawer';
+import { TaskEditForm } from '../TaskEditForm';
 import { TasksOverviewPanel } from '../TasksOverviewPanel';
 import { WeeklyCalendar } from '../WeeklyCalendar';
 import { YearHeatmap } from '../YearHeatmap';
@@ -59,7 +60,7 @@ const sampleOccurrences: TaskOccurrence[] = [
 ];
 
 describe('UI fixes regression checks', () => {
-  it('renders WeeklyCalendar days in chronological Mon-Sun order with wrapping task actions', () => {
+  it('renders WeeklyCalendar days in chronological Mon-Sun order with compact task actions', () => {
     const html = renderToStaticMarkup(
       <WeeklyCalendar
         weekStart="2026-12-14"
@@ -82,8 +83,9 @@ describe('UI fixes regression checks', () => {
     expect(dayOrder).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
     expect(html).not.toContain('order-1');
     expect(html).toContain('overflow-hidden rounded-lg');
-    expect(html).toContain('flex-wrap items-center justify-between');
+    expect(html).toContain('aria-label="Mark 2A done on 2026-12-17"');
     expect(html).toContain('aria-label="Skip 2A on 2026-12-17"');
+    expect(html).toContain('aria-label="More actions for 2A"');
   });
 
   it('renders MonthCalendar grouped into distinct week rows with task actions', () => {
@@ -105,6 +107,7 @@ describe('UI fixes regression checks', () => {
     expect(html).toContain('Week 1');
     expect(html).toContain('Week 5');
     expect(html).toContain('aria-label="Mark 2A done"');
+    expect(html).toContain('aria-label="Skip 2A"');
     expect(html).toContain('aria-label="More actions for 2A"');
   });
 
@@ -140,10 +143,9 @@ describe('UI fixes regression checks', () => {
         onClose={vi.fn()}
         tasks={tasks}
         classes={classes}
-        onSaveTask={vi.fn()}
-        onDeleteTask={vi.fn()}
         onSaveClasses={vi.fn()}
         onOpenAddTask={vi.fn()}
+        onViewTaskHistory={vi.fn()}
       />,
     );
     const moveHtml = renderToStaticMarkup(
@@ -227,7 +229,7 @@ describe('UI fixes regression checks', () => {
     expect(html).toContain('max-h-[calc(100dvh-1rem)]');
   });
 
-  it('renders PeriodNavBar, PeriodSnapshotStrip, and TaskDetailDrawer with history and next date', () => {
+  it('renders PeriodNavBar, PeriodSnapshotStrip, and TaskDetailDrawer with history, Edit, and Add to calendar menu', () => {
     const navHtml = renderToStaticMarkup(
       <PeriodNavBar
         mode="month"
@@ -274,6 +276,8 @@ describe('UI fixes regression checks', () => {
     const detailHtml = renderToStaticMarkup(
       <TaskDetailDrawer
         task={task}
+        tasks={tasks}
+        classes={classes}
         classMeta={classes.find((c) => c.classCode === task.classCode)}
         occurrences={[
           {
@@ -298,7 +302,8 @@ describe('UI fixes regression checks', () => {
         onClose={vi.fn()}
         onToggleComplete={vi.fn()}
         onOpenMoveModal={vi.fn()}
-        onEditTask={vi.fn()}
+        onSaveTask={vi.fn()}
+        onDeleteTask={vi.fn()}
       />,
     );
     expect(detailHtml).toContain('Next Scheduled');
@@ -306,6 +311,8 @@ describe('UI fixes regression checks', () => {
     expect(detailHtml).toContain('Last Done');
     expect(detailHtml).toContain('Dec 10');
     expect(detailHtml).toContain('Completed (1)');
+    expect(detailHtml).toContain('Add to calendar');
+    expect(detailHtml).toContain('>Edit</button>');
   });
 
   it('enables drag-and-drop and week drill-in on MonthCalendar and renders TasksOverviewPanel', () => {
@@ -337,20 +344,18 @@ describe('UI fixes regression checks', () => {
         taskAttentionMap={new Map()}
         searchQuery=""
         classFilter="ALL"
-        onSearchChange={vi.fn()}
         onSelectTask={vi.fn()}
-        onOpenAddTask={vi.fn()}
-        onOpenCatalog={vi.fn()}
         onToggleComplete={vi.fn()}
       />,
     );
     expect(overviewHtml).toContain('All Tasks (15)');
     expect(overviewHtml).toContain('Next scheduled');
     expect(overviewHtml).toContain('Last done');
-    expect(overviewHtml).toContain('History');
+    expect(overviewHtml).toContain('Open details for');
+    expect(overviewHtml).not.toContain('>History</button>');
   });
 
-  it('renders 1-5 point options in AddTaskModal and renames Edit Label to Edit', () => {
+  it('renders 1-5 point options in AddTaskModal and clickable task cards in TaskCatalogDrawer', () => {
     const addHtml = renderToStaticMarkup(
       <AddTaskModal
         isOpen
@@ -372,14 +377,14 @@ describe('UI fixes regression checks', () => {
         onClose={vi.fn()}
         tasks={tasks}
         classes={classes}
-        onSaveTask={vi.fn()}
-        onDeleteTask={vi.fn()}
         onSaveClasses={vi.fn()}
         onOpenAddTask={vi.fn()}
+        onViewTaskHistory={vi.fn()}
       />,
     );
-    expect(catalogHtml).toContain('>Edit</button>');
-    expect(catalogHtml).not.toContain('>Edit Label</button>');
+    expect(catalogHtml).toContain('title="View history for Task 2A"');
+    expect(catalogHtml).not.toContain('>Edit</button>');
+    expect(catalogHtml).not.toContain('>History</button>');
   });
 
   it('renders mobile full-page views without fixed overlay backdrops and hardens desktop drawer scroll', () => {
@@ -400,12 +405,14 @@ describe('UI fixes regression checks', () => {
       renderToStaticMarkup(
         <TaskDetailDrawer
           task={task}
+          tasks={tasks}
+          classes={classes}
           occurrences={sampleOccurrences}
           todayIso="2026-12-19"
           onClose={vi.fn()}
           onToggleComplete={vi.fn()}
           onOpenMoveModal={vi.fn()}
-          onEditTask={vi.fn()}
+          onSaveTask={vi.fn()}
           asPage
         />,
       ),
@@ -415,10 +422,9 @@ describe('UI fixes regression checks', () => {
           onClose={vi.fn()}
           tasks={tasks}
           classes={classes}
-          onSaveTask={vi.fn()}
-          onDeleteTask={vi.fn()}
           onSaveClasses={vi.fn()}
           onOpenAddTask={vi.fn()}
+          onViewTaskHistory={vi.fn()}
           asPage
         />,
       ),
@@ -605,7 +611,7 @@ describe('UI fixes regression checks', () => {
     expect(step3Html).toContain('Start Scheduling');
   });
 
-  it('surfaces IndexedDB vs browsing history note and Help & About actions in SettingsBackupModal', () => {
+  it('surfaces IndexedDB vs browsing history note and Help & About link in SettingsBackupModal', () => {
     const html = renderToStaticMarkup(
       <SettingsBackupModal
         isOpen
@@ -616,14 +622,13 @@ describe('UI fixes regression checks', () => {
         onImportJson={vi.fn()}
         onResetSeed={vi.fn()}
         onOpenAbout={vi.fn()}
-        onReplayTour={vi.fn()}
       />,
     );
     expect(html).toContain('IndexedDB');
     expect(html).toContain('browsing history alone');
     expect(html).toContain('cookies &amp; site data');
     expect(html).toContain('About Us &amp; GitHub Feedback');
-    expect(html).toContain('Replay Quick Tour');
+    expect(html).not.toContain('Replay Quick Tour');
   });
 
   it('renders OnboardingModal as full-page view on mobile and block-scroll NativeDialog on desktop', () => {
@@ -661,22 +666,21 @@ describe('UI fixes regression checks', () => {
     expect(desktopHtml).toContain('data-autofocus="true"');
   });
 
-  it('opens TaskCatalogDrawer directly into edit mode when initialEditTaskId is provided', () => {
+  it('renders TaskEditForm with Save Task, label value, and Delete action for inline Task Details editing', () => {
+    const task = tasks.find((t) => t.id === '2A')!;
     const html = renderToStaticMarkup(
-      <TaskCatalogDrawer
-        isOpen
-        onClose={vi.fn()}
+      <TaskEditForm
+        task={task}
         tasks={tasks}
         classes={classes}
-        onSaveTask={vi.fn()}
-        onDeleteTask={vi.fn()}
-        onSaveClasses={vi.fn()}
-        onOpenAddTask={vi.fn()}
-        initialEditTaskId="2A"
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+        onDelete={vi.fn()}
       />,
     );
     expect(html).toContain('Save Task');
     expect(html).toContain('value="Task 2A"');
+    expect(html).toContain('Delete');
   });
 
   it('renders Quick reschedule shortcuts inside MoveOccurrenceModal', () => {
@@ -729,10 +733,9 @@ describe('UI fixes regression checks', () => {
         onClose={vi.fn()}
         tasks={tasks}
         classes={classes}
-        onSaveTask={vi.fn()}
-        onDeleteTask={vi.fn()}
         onSaveClasses={vi.fn()}
         onOpenAddTask={vi.fn()}
+        onViewTaskHistory={vi.fn()}
         asPage={false}
       />,
     );

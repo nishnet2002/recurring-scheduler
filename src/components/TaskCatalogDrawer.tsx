@@ -1,41 +1,26 @@
 import React from 'react';
-import { Check, History, Layers, Plus, Save, Tag, Trash2, X } from 'lucide-react';
+import { Check, ChevronRight, Layers, Plus, Save, Tag, Trash2, X } from 'lucide-react';
 import {
   CLASS_PALETTE,
-  defaultIntervalForCadence,
   extractClassCode,
   formatCadenceLabel,
   formatCategoryDisplayName,
   formatCategoryShortName,
   getDefaultClassColor,
-  normalizeClassCode,
 } from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
-import type {
-  CadenceType,
-  ChecklistItem,
-  ClassMetadata,
-  NthWeekdayRule,
-  RecurrenceMode,
-  SkipPolicy,
-  TaskDefinition,
-} from '../types/schedule';
+import type { ClassMetadata, TaskDefinition } from '../types/schedule';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
 import { CategoryBadge } from './CategoryBadge';
 import { CategoryQuickCreate } from './CategoryQuickCreate';
-import { ChecklistEditor } from './ChecklistEditor';
-import { EffortWeightPicker } from './EffortWeightPicker';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
-import { WeekdayRulePicker } from './WeekdayRulePicker';
 
 interface TaskCatalogDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   tasks: TaskDefinition[];
   classes: ClassMetadata[];
-  onSaveTask: (updated: TaskDefinition, rebalanceFuture: boolean) => void;
-  onDeleteTask: (taskId: string) => void;
   onSaveClasses: (updatedClasses: ClassMetadata[]) => void;
   onCreateCategory?: (input: {
     name: string;
@@ -44,8 +29,9 @@ interface TaskCatalogDrawerProps {
   }) => Promise<ClassMetadata | null>;
   onDeleteCategory?: (classCode: string, reassignToClassCode?: string) => void;
   onOpenAddTask: () => void;
+  /** Opens Task Details, where the task can be viewed, edited or deleted. */
   onViewTaskHistory?: (taskId: string) => void;
-  initialEditTaskId?: string | null;
+  initialTab?: 'tasks' | 'classes';
   asPage?: boolean;
 }
 
@@ -54,76 +40,35 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   onClose,
   tasks,
   classes,
-  onSaveTask,
-  onDeleteTask,
   onSaveClasses,
   onCreateCategory,
   onDeleteCategory,
   onOpenAddTask,
   onViewTaskHistory,
-  initialEditTaskId,
+  initialTab = 'tasks',
   asPage,
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
 
-  const initialTask =
-    isOpen && initialEditTaskId
-      ? tasks.find((t) => t.id === initialEditTaskId) ?? null
-      : null;
-
-  const [activeTab, setActiveTab] = React.useState<'tasks' | 'classes'>('tasks');
+  const [activeTab, setActiveTab] = React.useState<'tasks' | 'classes'>(initialTab);
   const [selectedClassFilter, setSelectedClassFilter] = React.useState<string>('ALL');
-  const [editingTaskId, setEditingTaskId] = React.useState<string | null>(
-    initialTask?.id ?? null,
-  );
-  const [draftTask, setDraftTask] = React.useState<TaskDefinition | null>(
-    initialTask ? { ...initialTask } : null,
-  );
-  const [draftIntervalInput, setDraftIntervalInput] = React.useState(
-    initialTask ? String(initialTask.intervalDays) : '14',
-  );
-  const [rebalanceOnSave, setRebalanceOnSave] = React.useState<boolean>(false);
-  const [showInlineNewCategory, setShowInlineNewCategory] = React.useState(false);
   const [draftClasses, setDraftClasses] = React.useState<ClassMetadata[]>(classes);
   const [deletingClassCode, setDeletingClassCode] = React.useState<string | null>(null);
   const [reassignTargetCode, setReassignTargetCode] = React.useState<string>('');
-  const editFormRef = React.useRef<HTMLFormElement | null>(null);
-  const appliedInitialEditRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     setDraftClasses(classes);
   }, [classes, isOpen]);
 
   React.useEffect(() => {
-    if (!isOpen) {
-      appliedInitialEditRef.current = null;
-      setEditingTaskId(null);
-      setDraftTask(null);
-      setShowInlineNewCategory(false);
+    if (isOpen) {
+      setActiveTab(initialTab);
+    } else {
       setDeletingClassCode(null);
-      return;
     }
-    if (initialEditTaskId && appliedInitialEditRef.current !== initialEditTaskId) {
-      const target = tasks.find((t) => t.id === initialEditTaskId);
-      if (target) {
-        appliedInitialEditRef.current = initialEditTaskId;
-        setActiveTab('tasks');
-        setSelectedClassFilter('ALL');
-        setEditingTaskId(target.id);
-        setDraftTask({ ...target });
-        setDraftIntervalInput(String(target.intervalDays));
-        setRebalanceOnSave(false);
-        setShowInlineNewCategory(false);
-        if (typeof window !== 'undefined') {
-          window.requestAnimationFrame(() => {
-            editFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          });
-        }
-      }
-    }
-  }, [isOpen, initialEditTaskId, tasks]);
+  }, [isOpen, initialTab]);
 
   if (!isOpen) return null;
 
@@ -145,68 +90,12 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     )
     .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 
-  const startEdit = (task: TaskDefinition) => {
-    setEditingTaskId(task.id);
-    setDraftTask({ ...task });
-    setDraftIntervalInput(String(task.intervalDays));
-    setRebalanceOnSave(false);
-    setShowInlineNewCategory(false);
+  const openTask = (taskId: string) => {
+    if (!onViewTaskHistory) return;
+    if (!isPageMode) onClose();
+    onViewTaskHistory(taskId);
   };
 
-  const handleCadenceChange = (cadence: CadenceType) => {
-    if (!draftTask) return;
-    const nextInterval = defaultIntervalForCadence(cadence);
-    const supportsNth =
-      cadence === 'monthly' ||
-      cadence === 'quarterly' ||
-      cadence === 'semi_annual' ||
-      cadence === 'annual';
-    setDraftTask({
-      ...draftTask,
-      cadenceType: cadence,
-      intervalDays: nextInterval,
-      ...(supportsNth ? {} : { nthWeekdayRule: undefined }),
-    });
-    setDraftIntervalInput(String(nextInterval));
-    setRebalanceOnSave(true);
-  };
-
-  const commitTaskEdit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!draftTask) return;
-    const normalizedId = draftTask.id.trim().toUpperCase();
-    const chosenClass = normalizeClassCode(
-      draftTask.classCode,
-      extractClassCode(normalizedId),
-    );
-    const parsedInterval =
-      draftTask.cadenceType === 'every_n_days'
-        ? Math.min(365, Math.max(1, Number(draftIntervalInput) || 1))
-        : defaultIntervalForCadence(draftTask.cadenceType);
-    const normalizedTask: TaskDefinition = {
-      ...draftTask,
-      id: normalizedId,
-      classCode: chosenClass,
-      intervalDays: parsedInterval,
-      effortWeight: Math.min(5, Math.max(1, draftTask.effortWeight)),
-      label: draftTask.label.trim() || `Task ${normalizedId}`,
-    };
-    const original = tasks.find((t) => t.id === editingTaskId);
-    const structuralChange =
-      !original ||
-      original.cadenceType !== normalizedTask.cadenceType ||
-      original.intervalDays !== normalizedTask.intervalDays ||
-      original.effortWeight !== normalizedTask.effortWeight ||
-      original.isActive !== normalizedTask.isActive ||
-      original.startDate !== normalizedTask.startDate ||
-      JSON.stringify(original.allowedWeekdays ?? []) !==
-        JSON.stringify(normalizedTask.allowedWeekdays ?? []);
-
-    onSaveTask(normalizedTask, rebalanceOnSave || structuralChange);
-    setEditingTaskId(null);
-    setDraftTask(null);
-    setShowInlineNewCategory(false);
-  };
 
   const tabsBar = (
     <div className="flex items-center justify-between border-b border-slate-200 bg-white px-4 pt-2 sm:px-5">
@@ -298,437 +187,71 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
           })}
         </div>
 
-        {/* Task Rows */}
-        <div className="space-y-2.5">
+        {/* Task Rows: tap a card to open Task Details (view history, edit, delete) */}
+        <ul className="space-y-2.5">
           {filteredTasks.map((task) => {
             const cls = classMap.get(task.classCode);
             const color = cls?.colorHex ?? getDefaultClassColor(task.classCode);
-            const isEditing = editingTaskId === task.id && draftTask;
-
-            if (isEditing && draftTask) {
-              const draftColor =
-                classMap.get(draftTask.classCode)?.colorHex ??
-                getDefaultClassColor(draftTask.classCode);
-              return (
-                <form
-                  key={task.id}
-                  ref={editFormRef}
-                  onSubmit={commitTaskEdit}
-                  className="space-y-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/30 p-4"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
-                      Editing Task
-                    </span>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={draftTask.isActive}
-                        onChange={(e) => {
-                          setDraftTask({ ...draftTask, isActive: e.target.checked });
-                          setRebalanceOnSave(true);
-                        }}
-                        className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                      />
-                      Active
-                    </label>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">
-                      Task Name
-                    </label>
-                    <input
-                      type="text"
-                      value={draftTask.label}
-                      onChange={(e) =>
-                        setDraftTask({ ...draftTask, label: e.target.value })
-                      }
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
-                      placeholder="Descriptive task label"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Category
-                      </label>
-                      {onCreateCategory && !showInlineNewCategory && (
-                        <button
-                          type="button"
-                          onClick={() => setShowInlineNewCategory(true)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
-                        >
-                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                          New Category
-                        </button>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="h-5 w-5 shrink-0 rounded-full border border-slate-200"
-                        style={{ backgroundColor: draftColor }}
-                        aria-hidden="true"
-                      />
-                      <select
-                        aria-label="Task category"
-                        value={draftTask.classCode}
-                        onChange={(e) =>
-                          setDraftTask({ ...draftTask, classCode: e.target.value })
-                        }
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-800 focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
-                      >
-                        {distinctClasses.map((code) => (
-                          <option key={code} value={code}>
-                            {formatCategoryDisplayName(classMap.get(code), code)}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {onCreateCategory && showInlineNewCategory && (
-                      <CategoryQuickCreate
-                        existingClasses={classes}
-                        heading="Create & assign category"
-                        submitLabel="Create"
-                        onCancel={() => setShowInlineNewCategory(false)}
-                        onCreate={async (input) => {
-                          const created = await onCreateCategory(input);
-                          if (created) {
-                            setDraftTask((prev) =>
-                              prev ? { ...prev, classCode: created.classCode } : prev,
-                            );
-                            setShowInlineNewCategory(false);
-                          }
-                          return created;
-                        }}
-                      />
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">
-                        How often?
-                      </label>
-                      <select
-                        value={draftTask.cadenceType}
-                        onChange={(e) =>
-                          handleCadenceChange(e.target.value as CadenceType)
-                        }
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
-                      >
-                        <option value="every_4_weeks">Every 4 Weeks (28d)</option>
-                        <option value="monthly">Calendar Monthly</option>
-                        <option value="quarterly">Quarterly (3 Mos)</option>
-                        <option value="semi_annual">Semi-Annual (6 Mos)</option>
-                        <option value="annual">Annual (Yearly)</option>
-                        <option value="biweekly">Biweekly (14d)</option>
-                        <option value="weekly">Weekly (7d)</option>
-                        <option value="every_n_days">Every N Days</option>
-                      </select>
-                    </div>
-
-                    {draftTask.cadenceType === 'every_n_days' && (
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700">
-                          Interval Days
-                        </label>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          min={1}
-                          max={365}
-                          value={draftIntervalInput}
-                          onChange={(e) => {
-                            setDraftIntervalInput(e.target.value);
-                            setRebalanceOnSave(true);
-                          }}
-                          onBlur={() => {
-                            const parsed = Math.min(365, Math.max(1, Number(draftIntervalInput) || 1));
-                            setDraftIntervalInput(String(parsed));
-                          }}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
-                        />
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Schedule Mode
-                      </label>
-                      <select
-                        value={draftTask.recurrenceMode ?? 'fixed'}
-                        onChange={(e) => {
-                          setDraftTask({
-                            ...draftTask,
-                            recurrenceMode: e.target.value as RecurrenceMode,
-                          });
-                          setRebalanceOnSave(true);
-                        }}
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
-                      >
-                        <option value="fixed">Fixed schedule</option>
-                        <option value="floating">Floating (after completion)</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700">
-                        Default Skip Policy
-                      </label>
-                      <select
-                        value={draftTask.skipPolicy}
-                        onChange={(e) =>
-                          setDraftTask({
-                            ...draftTask,
-                            skipPolicy: e.target.value as SkipPolicy,
-                          })
-                        }
-                        className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
-                      >
-                        <option value="skip_cycle">
-                          Skip cycle &amp; smooth future load
-                        </option>
-                        <option value="reschedule_soonest">
-                          Reschedule replacement soonest
-                        </option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {(draftTask.cadenceType === 'monthly' ||
-                    draftTask.cadenceType === 'quarterly' ||
-                    draftTask.cadenceType === 'semi_annual' ||
-                    draftTask.cadenceType === 'annual') && (
-                    <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(draftTask.nthWeekdayRule)}
-                          onChange={(e) => {
-                            setDraftTask({
-                              ...draftTask,
-                              nthWeekdayRule: e.target.checked
-                                ? { nth: 1, weekday: 6 }
-                                : undefined,
-                            });
-                            setRebalanceOnSave(true);
-                          }}
-                          className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                        />
-                        Pin to Nth weekday of month (e.g., 1st Saturday)
-                      </label>
-                      {draftTask.nthWeekdayRule && (
-                        <div className="mt-2 grid grid-cols-2 gap-2">
-                          <select
-                            aria-label="Which occurrence in month"
-                            value={draftTask.nthWeekdayRule.nth}
-                            onChange={(e) => {
-                              setDraftTask({
-                                ...draftTask,
-                                nthWeekdayRule: {
-                                  ...draftTask.nthWeekdayRule!,
-                                  nth: Number(e.target.value) as NthWeekdayRule['nth'],
-                                },
-                              });
-                              setRebalanceOnSave(true);
-                            }}
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                          >
-                            <option value={1}>1st</option>
-                            <option value={2}>2nd</option>
-                            <option value={3}>3rd</option>
-                            <option value={4}>4th</option>
-                            <option value={-1}>Last</option>
-                          </select>
-                          <select
-                            aria-label="Weekday of month"
-                            value={draftTask.nthWeekdayRule.weekday}
-                            onChange={(e) => {
-                              setDraftTask({
-                                ...draftTask,
-                                nthWeekdayRule: {
-                                  ...draftTask.nthWeekdayRule!,
-                                  weekday: Number(e.target.value),
-                                },
-                              });
-                              setRebalanceOnSave(true);
-                            }}
-                            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                          >
-                            <option value={0}>Sunday</option>
-                            <option value={1}>Monday</option>
-                            <option value={2}>Tuesday</option>
-                            <option value={3}>Wednesday</option>
-                            <option value={4}>Thursday</option>
-                            <option value={5}>Friday</option>
-                            <option value={6}>Saturday</option>
-                          </select>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  <EffortWeightPicker
-                    value={draftTask.effortWeight}
-                    onChange={(weight) => {
-                      setDraftTask({ ...draftTask, effortWeight: weight });
-                      setRebalanceOnSave(true);
-                    }}
-                  />
-
-                  <WeekdayRulePicker
-                    value={draftTask.allowedWeekdays}
-                    onChange={(next) => {
-                      setDraftTask({ ...draftTask, allowedWeekdays: next });
-                      setRebalanceOnSave(true);
-                    }}
-                  />
-
-                  <ChecklistEditor
-                    items={draftTask.checklist ?? []}
-                    onChange={(next: ChecklistItem[]) =>
-                      setDraftTask({
-                        ...draftTask,
-                        checklist: next.length > 0 ? next : undefined,
-                      })
-                    }
-                  />
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">
-                      Notes
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={draftTask.notes}
-                      onChange={(e) =>
-                        setDraftTask({ ...draftTask, notes: e.target.value })
-                      }
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
-                    />
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700">
-                      <input
-                        type="checkbox"
-                        checked={rebalanceOnSave}
-                        onChange={(e) => setRebalanceOnSave(e.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                      />
-                      Adjust upcoming tasks to keep days balanced
-                    </label>
-
-                    <div className="flex w-full items-center gap-2 sm:w-auto">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingTaskId(null);
-                          setDraftTask(null);
-                          setShowInlineNewCategory(false);
-                        }}
-                        className="flex-1 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none sm:py-1.5"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 sm:flex-none sm:py-1.5"
-                      >
-                        <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                        Save Task
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              );
-            }
-
             return (
-              <div
-                key={task.id}
-                className={`flex flex-col gap-3 rounded-xl border border-l-4 p-3.5 transition-colors sm:flex-row sm:items-start sm:justify-between ${
-                  task.isActive
-                    ? 'border-slate-200 bg-white hover:border-slate-300'
-                    : 'border-slate-200 bg-slate-50 opacity-70'
-                }`}
-                style={{ borderLeftColor: color }}
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-bold text-slate-900">{task.label}</span>
-                    <CategoryBadge classMeta={cls} classCode={task.classCode} />
-                    {!task.isActive && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
-                        Paused
-                      </span>
-                    )}
-                  </div>
-                  {task.notes && (
-                    <p className="mt-1 text-xs text-slate-600">{task.notes}</p>
-                  )}
-                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
-                    <span>
-                      {formatCadenceLabel(
-                        task.cadenceType,
-                        task.intervalDays,
-                        task.nthWeekdayRule,
-                        task.recurrenceMode,
-                      )}
-                    </span>
-                    <span>
-                      {task.effortWeight} {task.effortWeight === 1 ? 'point' : 'points'}
-                    </span>
-                    <span>Starts {task.startDate}</span>
-                    {task.allowedWeekdays &&
-                      task.allowedWeekdays.length > 0 &&
-                      task.allowedWeekdays.length < 7 && (
-                        <span className="font-medium text-indigo-700">
-                          {formatAllowedWeekdaysSummary(task.allowedWeekdays)}
+              <li key={task.id}>
+                <button
+                  type="button"
+                  onClick={() => openTask(task.id)}
+                  disabled={!onViewTaskHistory}
+                  title={`View history for ${task.label}`}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border border-l-4 p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:cursor-default ${
+                    task.isActive
+                      ? 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'
+                      : 'border-slate-200 bg-slate-50 opacity-70'
+                  }`}
+                  style={{ borderLeftColor: color }}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-slate-900">{task.label}</span>
+                      <CategoryBadge classMeta={cls} classCode={task.classCode} />
+                      {!task.isActive && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                          Paused
                         </span>
                       )}
-                  </div>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 sm:border-t-0 sm:pt-0">
+                    </span>
+                    {task.notes && (
+                      <span className="mt-1 block text-xs text-slate-600">{task.notes}</span>
+                    )}
+                    <span className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                      <span>
+                        {formatCadenceLabel(
+                          task.cadenceType,
+                          task.intervalDays,
+                          task.nthWeekdayRule,
+                          task.recurrenceMode,
+                        )}
+                      </span>
+                      <span>
+                        {task.effortWeight} {task.effortWeight === 1 ? 'point' : 'points'}
+                      </span>
+                      <span>Starts {task.startDate}</span>
+                      {task.allowedWeekdays &&
+                        task.allowedWeekdays.length > 0 &&
+                        task.allowedWeekdays.length < 7 && (
+                          <span className="font-medium text-indigo-700">
+                            {formatAllowedWeekdaysSummary(task.allowedWeekdays)}
+                          </span>
+                        )}
+                    </span>
+                  </span>
                   {onViewTaskHistory && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!isPageMode) onClose();
-                        onViewTaskHistory(task.id);
-                      }}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                      title={`View history for ${task.label}`}
-                    >
-                      <History className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                      History
-                    </button>
+                    <ChevronRight
+                      className="h-5 w-5 shrink-0 text-slate-400"
+                      aria-hidden="true"
+                    />
                   )}
-                  <button
-                    type="button"
-                    onClick={() => startEdit(task)}
-                    className="min-h-9 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteTask(task.id)}
-                    className="ml-auto inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700 sm:ml-0"
-                    title={`Remove task ${task.label}`}
-                    aria-label={`Delete task ${task.id}`}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
+                </button>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </div>
     ) : (
       <div className="space-y-4">

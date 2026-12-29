@@ -218,10 +218,20 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onOpenMoveModal(occ)}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      onClick={() => onRequestSkip(occ)}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
                     >
-                      Move
+                      <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                      Skip
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenMoveModal(occ)}
+                      title={`Move ${task.label}`}
+                      aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
+                      className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -364,19 +374,20 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                       <>
                         <button
                           type="button"
-                          onClick={() => onOpenMoveModal(occ)}
-                          className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                        >
-                          <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                          Move
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => onRequestSkip(occ)}
                           className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
                         >
                           <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
                           Skip
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onOpenMoveModal(occ)}
+                          title={`Move ${task.label}`}
+                          aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
+                          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                        >
+                          <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
                       </>
                     )}
