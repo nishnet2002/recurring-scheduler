@@ -1005,4 +1005,33 @@ describe('UI fixes regression checks', () => {
     expect(monthHtml).toContain('data-today-cell="true"');
     expect(monthHtml).toContain('scroll-mt-24');
   });
+
+  it('uses outward-arrow icon for Export actions and inward-arrow icon for Import actions in Settings & Backup', () => {
+    const html = renderToStaticMarkup(
+      <SettingsBackupModal
+        isOpen
+        onClose={vi.fn()}
+        settings={settings}
+        onUpdateSettings={vi.fn()}
+        onExportJson={vi.fn()}
+        onImportJson={vi.fn()}
+        onResetSeed={vi.fn()}
+        classes={classes}
+        tasks={tasks}
+        occurrences={sampleOccurrences}
+        onImportState={vi.fn()}
+        onMarkBackupCompleted={vi.fn()}
+        onLinkAutoBackupFile={vi.fn()}
+        onReconnectAutoBackupFile={vi.fn()}
+        onUnlinkAutoBackupFile={vi.fn()}
+      />,
+    );
+
+    expect(html).toMatch(/lucide-upload[^>]*>[\s\S]*?<\/svg>Export JSON Backup/);
+    expect(html).toMatch(/lucide-download[^>]*>[\s\S]*?<\/svg>Import JSON Backup/);
+    expect(html).toMatch(/lucide-upload[^>]*>[\s\S]*?<\/svg>Export \.ics/);
+    expect(html).toMatch(/lucide-upload[^>]*>[\s\S]*?<\/svg>Export Encrypted/);
+    expect(html).toMatch(/lucide-download[^>]*>[\s\S]*?<\/svg>Import &amp; Merge Encrypted/);
+  });
 });
+

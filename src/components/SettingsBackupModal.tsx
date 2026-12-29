@@ -604,7 +604,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             onClick={onExportJson}
             className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <Download className="h-4 w-4" />
+            <Upload className="h-4 w-4" aria-hidden="true" />
             Export JSON Backup
           </button>
 
@@ -613,7 +613,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             onClick={() => fileInputRef.current?.click()}
             className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
-            <Upload className="h-4 w-4" />
+            <Download className="h-4 w-4" aria-hidden="true" />
             Import JSON Backup
           </button>
           <input
@@ -636,7 +636,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               onClick={() => setConfirmReset(true)}
               className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
             >
-              <RefreshCw className="h-4 w-4" />
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Reset to Default Seed
             </button>
           ) : (
@@ -723,7 +723,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               onClick={handleExportIcs}
               className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 sm:min-h-8 sm:py-1.5"
             >
-              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               Export .ics
             </button>
           </div>
