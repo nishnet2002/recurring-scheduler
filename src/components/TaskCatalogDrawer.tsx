@@ -118,18 +118,17 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
           return (
             <div
               key={code}
-              className="space-y-3 rounded-xl border border-l-4 border-slate-200 bg-white p-4 sm:bg-slate-50/50"
-              style={{ borderLeftColor: existing.colorHex }}
+              className="space-y-3 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <span
-                    className="h-4 w-4 shrink-0 rounded-full border border-slate-200"
+                    className="mt-5 h-4 w-4 shrink-0 rounded-full ring-1 ring-black/15"
                     style={{ backgroundColor: existing.colorHex }}
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1">
-                    <label className="block text-xs font-semibold text-slate-700">
+                    <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
                       Name
                     </label>
                     <input
@@ -137,13 +136,13 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                       aria-label={`Category name for ${formatCategoryDisplayName(existing, code)}`}
                       value={existing.name}
                       onChange={(e) => updateCls({ name: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium sm:py-1.5 sm:text-sm"
+                      className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base font-medium sm:py-1.5 sm:text-sm"
                     />
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 pt-5">
-                  <span className="tabular-nums rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                <div className="flex items-center gap-2 pt-6">
+                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
                     {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
                   </span>
                   {canDelete && (
@@ -161,7 +160,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                         }
                       }}
                       aria-label={`Delete category ${formatCategoryDisplayName(existing, code)}`}
-                      className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                      className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg p-1.5 text-[var(--rs-ink-muted)] hover:bg-[var(--rs-danger-bg)] hover:text-[var(--rs-danger-ink)]"
                       title="Delete category"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -171,8 +170,8 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
               </div>
 
               {isDeleting && taskCount > 0 && otherCategories.length > 0 && (
-                <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs">
-                  <p className="font-semibold text-rose-900">
+                <div className="space-y-2 rounded-lg border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] p-3 text-xs">
+                  <p className="font-semibold text-[var(--rs-danger-ink)]">
                     Move {taskCount} {taskCount === 1 ? 'task' : 'tasks'} to another
                     category before removing:
                   </p>
@@ -181,7 +180,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                       aria-label="Reassign tasks to category"
                       value={reassignTargetCode}
                       onChange={(e) => setReassignTargetCode(e.target.value)}
-                      className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base font-medium text-slate-800 sm:py-1.5 sm:text-xs"
+                      className="rs-input flex-1 rounded-lg px-2.5 py-2 text-base font-medium sm:py-1.5 sm:text-xs"
                     >
                       {otherCategories.map((targetCode) => (
                         <option key={targetCode} value={targetCode}>
@@ -201,14 +200,14 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                         );
                         setDeletingClassCode(null);
                       }}
-                      className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-rose-700 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-800 sm:min-h-8"
+                      className="rs-btn-danger inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1 text-xs font-semibold sm:min-h-8"
                     >
                       Move &amp; Delete
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeletingClassCode(null)}
-                      className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:min-h-8"
+                      className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1 text-xs font-semibold sm:min-h-8"
                     >
                       Cancel
                     </button>
@@ -229,7 +228,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                       aria-pressed={selected}
                       className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white transition-transform sm:h-6 sm:w-6 ${
                         selected
-                          ? 'scale-105 ring-2 ring-indigo-600 ring-offset-1'
+                          ? 'scale-105 ring-2 ring-[var(--rs-focus-ring)] ring-offset-2 ring-offset-[var(--rs-surface)]'
                           : 'hover:scale-105'
                       }`}
                       style={{ backgroundColor: hex }}
@@ -243,12 +242,12 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                   aria-label={`Custom color for ${formatCategoryDisplayName(existing, code)}`}
                   value={existing.colorHex}
                   onChange={(e) => updateCls({ colorHex: e.target.value })}
-                  className="ml-1 h-7 w-9 cursor-pointer rounded border border-slate-300 bg-white p-0.5"
+                  className="ml-1 h-7 w-9 cursor-pointer rounded border border-[var(--rs-border-strong)] bg-[var(--rs-surface)] p-0.5"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
                   Description
                 </label>
                 <input
@@ -256,7 +255,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                   value={existing.description}
                   onChange={(e) => updateCls({ description: e.target.value })}
                   placeholder="Optional description..."
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
+                  className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-sm"
                 />
               </div>
             </div>
@@ -268,7 +267,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
         <button
           type="button"
           onClick={() => onSaveClasses(draftClasses)}
-          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 sm:w-auto sm:rounded-lg sm:py-2"
+          className="rs-btn-primary inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold sm:w-auto sm:rounded-lg sm:py-2"
         >
           <Save className="h-4 w-4" aria-hidden="true" />
           Save Categories
@@ -298,21 +297,21 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
       variant="drawer"
       maxWidthClass="max-w-2xl"
     >
-      <div className="flex h-dvh flex-col bg-white">
+      <div className="flex h-dvh flex-col bg-[var(--rs-surface)]">
         {/* Drawer Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--rs-border)] px-5 py-4">
           <div>
-            <h1 id={titleId} className="text-lg font-bold text-slate-900">
+            <h1 id={titleId} className="text-lg font-semibold text-[var(--rs-ink)]">
               Categories ({distinctClasses.length})
             </h1>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[var(--rs-ink-muted)]">
               Group tasks by color across every calendar view.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className="rs-btn-ghost cursor-pointer rounded-lg p-2"
             aria-label="Close Categories"
           >
             <X className="h-5 w-5" aria-hidden="true" />

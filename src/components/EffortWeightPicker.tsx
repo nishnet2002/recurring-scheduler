@@ -24,10 +24,10 @@ export const EffortWeightPicker: React.FC<EffortWeightPickerProps> = ({
   return (
     <div id={id} data-no-swipe="true">
       <div className="flex items-center justify-between gap-2">
-        <span className="block text-xs font-semibold text-slate-700">
+        <span className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
           Effort Weight (1–5 points)
         </span>
-        <span className="tabular-nums text-[11px] font-semibold text-indigo-700">
+        <span className="tabular-nums text-[11px] font-semibold text-[var(--rs-accent-text)]">
           {clamped} {clamped === 1 ? 'pt' : 'pts'} ·{' '}
           {WEIGHT_OPTIONS.find((o) => o.value === clamped)?.hint}
         </span>
@@ -47,18 +47,18 @@ export const EffortWeightPicker: React.FC<EffortWeightPickerProps> = ({
               aria-checked={selected}
               aria-label={`${option.value} ${option.value === 1 ? 'point' : 'points'} (${option.hint})`}
               onClick={() => onChange(option.value)}
-              className={`flex min-h-11 cursor-pointer flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+              className={`flex min-h-12 cursor-pointer flex-col items-center justify-center rounded-lg border px-1 py-1.5 text-center ${
                 selected
-                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-2xs'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                  ? 'border-[var(--rs-accent)] bg-[var(--rs-accent)] text-[var(--rs-accent-ink)] shadow-[var(--rs-shadow-xs)]'
+                  : 'border-[var(--rs-border-strong)] bg-[var(--rs-surface)] text-[var(--rs-ink)] hover:bg-[var(--rs-surface-subtle)]'
               }`}
             >
-              <span className="tabular-nums text-sm font-bold leading-none">
+              <span className="tabular-nums text-sm font-semibold leading-none">
                 {option.value}
               </span>
               <span
-                className={`mt-1 text-[10px] font-medium leading-none ${
-                  selected ? 'text-indigo-100' : 'text-slate-500'
+                className={`mt-1 text-[11px] font-medium leading-none ${
+                  selected ? 'opacity-90' : 'text-[var(--rs-ink-muted)]'
                 }`}
               >
                 {option.hint}

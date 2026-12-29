@@ -20,22 +20,17 @@ function rgb(r: number, g: number, b: number): string {
 }
 
 /**
- * Smooth multi-stop color interpolation across:
- * 0.0 -> Slate (#F1F5F9)
- * 0.3 -> Emerald (#10B981)
- * 0.65 -> Sky/Blue (#0EA5E9)
- * 0.9 -> Amber (#F59E0B)
- * 1.2+ -> Rose/Coral (#E11D48)
+ * Smooth multi-stop color interpolation for heatmaps and compatibility helpers.
  */
 export function interpolateHeatColor(ratio: number): string {
-  if (ratio <= 0) return '#F1F5F9';
+  if (ratio <= 0) return '#E5EAE8';
 
   const stops: Array<{ at: number; c: [number, number, number] }> = [
-    { at: 0.0, c: [209, 250, 229] }, // soft emerald
-    { at: 0.35, c: [52, 211, 153] }, // emerald-400
-    { at: 0.68, c: [56, 189, 248] }, // sky-400
-    { at: 0.95, c: [251, 191, 36] }, // amber-400
-    { at: 1.3, c: [244, 63, 94] },   // rose-500
+    { at: 0.0, c: [189, 234, 217] },
+    { at: 0.35, c: [114, 207, 167] },
+    { at: 0.68, c: [61, 168, 200] },
+    { at: 0.95, c: [227, 168, 53] },
+    { at: 1.3, c: [214, 81, 105] },
   ];
 
   const clamped = Math.min(Math.max(ratio, 0), 1.35);
@@ -63,15 +58,14 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
     return {
       label: 'Free',
       ratio: 0,
-      accentColor: '#94A3B8',
-      badgeBg: 'bg-slate-100',
-      badgeText: 'text-slate-600',
-      badgeBorder: 'border-slate-200',
-      headerGradient:
-        'var(--rs-load-free-grad, linear-gradient(135deg, #F8FAFC 0%, #F1F5F9 100%))',
-      barGradient: 'linear-gradient(90deg, #E2E8F0 0%, #CBD5E1 100%)',
-      heatCellBg: '#F1F5F9',
-      heatCellText: '#475569',
+      accentColor: 'var(--rs-border-strong)',
+      badgeBg: 'bg-[var(--rs-surface-subtle)]',
+      badgeText: 'text-[var(--rs-ink-muted)]',
+      badgeBorder: 'border-[var(--rs-border)]',
+      headerGradient: 'var(--rs-load-free-tint)',
+      barGradient: 'var(--rs-border-strong)',
+      heatCellBg: 'var(--rs-heat-0)',
+      heatCellText: 'var(--rs-ink-secondary)',
     };
   }
 
@@ -79,15 +73,14 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
     return {
       label: 'Light',
       ratio,
-      accentColor: '#10B981',
-      badgeBg: 'bg-emerald-50',
-      badgeText: 'text-emerald-800',
-      badgeBorder: 'border-emerald-200',
-      headerGradient:
-        'var(--rs-load-light-grad, linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%))',
-      barGradient: 'linear-gradient(90deg, #34D399 0%, #10B981 100%)',
+      accentColor: 'var(--rs-load-light-fill)',
+      badgeBg: 'bg-[var(--rs-success-bg)]',
+      badgeText: 'text-[var(--rs-success-ink)]',
+      badgeBorder: 'border-[var(--rs-success-border)]',
+      headerGradient: 'var(--rs-load-light-tint)',
+      barGradient: 'var(--rs-load-light-fill)',
       heatCellBg: interpolateHeatColor(ratio),
-      heatCellText: '#064E3B',
+      heatCellText: '#09463D',
     };
   }
 
@@ -95,15 +88,14 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
     return {
       label: 'Balanced',
       ratio,
-      accentColor: '#0EA5E9',
-      badgeBg: 'bg-sky-50',
-      badgeText: 'text-sky-800',
-      badgeBorder: 'border-sky-200',
-      headerGradient:
-        'var(--rs-load-balanced-grad, linear-gradient(135deg, #F0F9FF 0%, #DBEAFE 100%))',
-      barGradient: 'linear-gradient(90deg, #34D399 0%, #0EA5E9 100%)',
+      accentColor: 'var(--rs-load-balanced-fill)',
+      badgeBg: 'bg-[var(--rs-info-bg)]',
+      badgeText: 'text-[var(--rs-info-ink)]',
+      badgeBorder: 'border-[var(--rs-info-border)]',
+      headerGradient: 'var(--rs-load-balanced-tint)',
+      barGradient: 'var(--rs-load-balanced-fill)',
       heatCellBg: interpolateHeatColor(ratio),
-      heatCellText: '#0C4A6E',
+      heatCellText: '#124F78',
     };
   }
 
@@ -111,29 +103,27 @@ export function getLoadVisual(points: number, capacity: number): LoadVisual {
     return {
       label: 'Elevated',
       ratio,
-      accentColor: '#F59E0B',
-      badgeBg: 'bg-amber-50',
-      badgeText: 'text-amber-900',
-      badgeBorder: 'border-amber-200',
-      headerGradient:
-        'var(--rs-load-elevated-grad, linear-gradient(135deg, #FFFBEB 0%, #FDE68A 100%))',
-      barGradient: 'linear-gradient(90deg, #38BDF8 0%, #F59E0B 100%)',
+      accentColor: 'var(--rs-load-elevated-fill)',
+      badgeBg: 'bg-[var(--rs-warning-bg)]',
+      badgeText: 'text-[var(--rs-warning-ink)]',
+      badgeBorder: 'border-[var(--rs-warning-border)]',
+      headerGradient: 'var(--rs-load-elevated-tint)',
+      barGradient: 'var(--rs-load-elevated-fill)',
       heatCellBg: interpolateHeatColor(ratio),
-      heatCellText: '#78350F',
+      heatCellText: '#7C3F08',
     };
   }
 
   return {
     label: 'Heavy',
     ratio,
-    accentColor: '#E11D48',
-    badgeBg: 'bg-rose-50',
-    badgeText: 'text-rose-900',
-    badgeBorder: 'border-rose-200',
-    headerGradient:
-      'var(--rs-load-heavy-grad, linear-gradient(135deg, #FFF1F2 0%, #FECDD3 100%))',
-    barGradient: 'linear-gradient(90deg, #F59E0B 0%, #E11D48 100%)',
+    accentColor: 'var(--rs-load-heavy-fill)',
+    badgeBg: 'bg-[var(--rs-danger-bg)]',
+    badgeText: 'text-[var(--rs-danger-ink)]',
+    badgeBorder: 'border-[var(--rs-danger-border)]',
+    headerGradient: 'var(--rs-load-heavy-tint)',
+    barGradient: 'var(--rs-load-heavy-fill)',
     heatCellBg: interpolateHeatColor(ratio),
-    heatCellText: '#881337',
+    heatCellText: '#9C1736',
   };
 }

@@ -43,26 +43,26 @@ export const WeekdayRulePicker: React.FC<WeekdayRulePickerProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-700">Allowed days</span>
-        <div className="flex items-center gap-2 text-[11px] font-semibold">
+        <span className="text-xs font-semibold text-[var(--rs-ink-secondary)]">Allowed days</span>
+        <div className="flex items-center gap-2.5 text-[11px] font-semibold">
           <button
             type="button"
             onClick={() => onChange(undefined)}
-            className="cursor-pointer text-indigo-600 hover:underline"
+            className="cursor-pointer text-[var(--rs-accent-text)] hover:underline"
           >
             Any
           </button>
           <button
             type="button"
             onClick={() => onChange([1, 2, 3, 4, 5])}
-            className="cursor-pointer text-indigo-600 hover:underline"
+            className="cursor-pointer text-[var(--rs-accent-text)] hover:underline"
           >
             Weekdays
           </button>
           <button
             type="button"
             onClick={() => onChange([0, 6])}
-            className="cursor-pointer text-indigo-600 hover:underline"
+            className="cursor-pointer text-[var(--rs-accent-text)] hover:underline"
           >
             Weekends
           </button>
@@ -80,10 +80,10 @@ export const WeekdayRulePicker: React.FC<WeekdayRulePickerProps> = ({
               aria-pressed={active}
               aria-label={item.label}
               title={item.label}
-              className={`h-9 cursor-pointer rounded-lg border text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-indigo-600 ${
+              className={`h-9 cursor-pointer rounded-lg border text-xs font-semibold ${
                 active
-                  ? 'border-indigo-600 bg-indigo-600 text-white'
-                  : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-50'
+                  ? 'border-[var(--rs-accent)] bg-[var(--rs-accent)] text-[var(--rs-accent-ink)]'
+                  : 'border-[var(--rs-border-strong)] bg-[var(--rs-surface)] text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]'
               }`}
             >
               {item.short}
@@ -93,10 +93,13 @@ export const WeekdayRulePicker: React.FC<WeekdayRulePickerProps> = ({
       </div>
 
       <p
-        className="truncate text-[11px] text-slate-600"
+        className="truncate text-[11px] text-[var(--rs-ink-muted)]"
         title={formatAllowedWeekdaysSummary(value)}
       >
-        Rule: <span className="font-medium text-slate-800">{formatAllowedWeekdaysSummary(value)}</span>
+        Rule:{' '}
+        <span className="font-medium text-[var(--rs-ink-secondary)]">
+          {formatAllowedWeekdaysSummary(value)}
+        </span>
       </p>
     </div>
   );

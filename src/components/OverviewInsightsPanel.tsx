@@ -88,6 +88,10 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
     ...trends.weekdays.map((w) => w.avgPoints),
     1,
   );
+  const targetLinePct = Math.min(
+    100,
+    Math.round((settings.dailyCapacityPoints / maxWeekdayPts) * 100),
+  );
 
   const announceCopy = (ok: boolean) => {
     if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
@@ -125,10 +129,11 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
   const handleDownloadPack = () => {
     setShareError('');
     const pack = buildCurrentPack();
-    const slug = pack.name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || 'routine-pack';
+    const slug =
+      pack.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'routine-pack';
     const blob = new Blob([JSON.stringify(pack, null, 2)], {
       type: 'application/json',
     });
@@ -171,14 +176,16 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
       {/* Smart Bottleneck Advisor */}
       <section
         aria-label="Smart Bottleneck Advisor"
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs"
+        className="rs-panel rs-surface-card rounded-2xl p-4 sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Lightbulb className="h-4 w-4 text-amber-600" aria-hidden="true" />
-            <h2 className="text-sm font-bold text-slate-900">Smart Bottleneck Advisor</h2>
+            <Lightbulb className="h-4 w-4 text-[var(--rs-warning-ink)]" aria-hidden="true" />
+            <h2 className="text-sm font-semibold text-[var(--rs-ink)]">
+              Smart Bottleneck Advisor
+            </h2>
           </div>
-          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+          <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
             {trends.currentStreakWeeks > 0
               ? `${trends.currentStreakWeeks}-week streak`
               : `${trends.overallCompletionPct}% overall`}
@@ -186,36 +193,42 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
         </div>
 
         {suggestions.length === 0 ? (
-          <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-xs text-emerald-900">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" aria-hidden="true" />
+          <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-3.5 py-3 text-xs text-[var(--rs-success-ink)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
               No recurring bottlenecks detected right now. Keep completing tasks and
               suggestions will appear automatically if friction builds up.
             </span>
           </div>
         ) : (
-          <ul className="mt-3 space-y-2.5">
+          <ul className="mt-3 divide-y divide-[var(--rs-border)] overflow-hidden rounded-xl border border-[var(--rs-border)]">
             {suggestions.map((s) => (
               <li
                 key={s.id}
-                className={`flex flex-col gap-2 rounded-xl border p-3 sm:flex-row sm:items-center sm:justify-between ${
+                className={`flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between ${
                   s.severity === 'warning'
-                    ? 'border-amber-200 bg-amber-50/70'
-                    : 'border-indigo-200 bg-indigo-50/50'
+                    ? 'bg-[var(--rs-warning-bg)]'
+                    : 'bg-[var(--rs-accent-soft)]'
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink)]">
                     {s.severity === 'warning' ? (
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" aria-hidden="true" />
+                      <AlertTriangle
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--rs-warning-ink)]"
+                        aria-hidden="true"
+                      />
                     ) : (
-                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-600" aria-hidden="true" />
+                      <Sparkles
+                        className="h-3.5 w-3.5 shrink-0 text-[var(--rs-accent-text)]"
+                        aria-hidden="true"
+                      />
                     )}
                     {s.taskId ? (
                       <button
                         type="button"
                         onClick={() => onSelectTask(s.taskId!)}
-                        className="cursor-pointer text-left hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                        className="cursor-pointer text-left hover:text-[var(--rs-accent-text)] hover:underline"
                       >
                         {s.title}
                       </button>
@@ -223,14 +236,14 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
                       <span>{s.title}</span>
                     )}
                   </div>
-                  <p className="mt-0.5 text-[11px] text-slate-700">{s.detail}</p>
+                  <p className="mt-0.5 text-xs text-[var(--rs-ink-secondary)]">{s.detail}</p>
                 </div>
                 {s.applyPatch && s.actionLabel && (
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => onApplyAdvisorPatch(s.applyPatch!)}
-                      className="inline-flex min-h-8 cursor-pointer items-center rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-indigo-700"
+                      className="rs-btn-primary inline-flex min-h-8 cursor-pointer items-center rounded-lg px-3 py-1 text-xs font-semibold"
                     >
                       {s.actionLabel}
                     </button>
@@ -245,68 +258,68 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
       {/* Trend Charts */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Monthly Completion Consistency */}
-        <figure className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <figure className="rs-panel rs-surface-card rounded-2xl p-4 sm:p-5">
           <figcaption className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
-              <BarChart3 className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--rs-ink)]">
+              <BarChart3 className="h-4 w-4 text-[var(--rs-accent-text)]" aria-hidden="true" />
               Monthly Completion Consistency
             </span>
-            <span className="text-[11px] text-slate-600">Last 6 months</span>
+            <span className="text-[11px] text-[var(--rs-ink-muted)]">Last 6 months</span>
           </figcaption>
 
           <div
-            className="mt-4 grid h-36 grid-cols-6 items-end gap-2"
+            className="mt-4 grid h-40 grid-cols-6 items-end gap-2.5"
             aria-hidden="true"
           >
             {trends.months.map((m) => (
-              <div key={m.monthKey} className="flex h-full flex-col items-center justify-end gap-1">
-                <span className="tabular-nums text-[10px] font-semibold text-slate-700">
+              <div key={m.monthKey} className="flex h-full flex-col items-center justify-end gap-1.5">
+                <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-secondary)]">
                   {m.totalDue > 0 ? `${m.ratePct}%` : '—'}
                 </span>
-                <div className="flex h-24 w-full items-end rounded-md bg-slate-100 p-0.5">
+                <div className="flex h-24 w-full items-end rounded-md bg-[var(--rs-surface-subtle)] p-0.5">
                   <div
-                    className={`w-full rounded-sm transition-all ${
-                      m.totalDue === 0
-                        ? 'bg-slate-300'
-                        : m.ratePct >= 80
-                          ? 'bg-emerald-600'
-                          : m.ratePct >= 50
-                            ? 'bg-indigo-600'
-                            : 'bg-amber-600'
-                    }`}
+                    className="w-full rounded-[4px] transition-all"
                     style={{
                       height: `${m.totalDue > 0 ? Math.max(8, m.ratePct) : 4}%`,
+                      backgroundColor:
+                        m.totalDue === 0
+                          ? 'var(--rs-border-strong)'
+                          : m.ratePct >= 80
+                            ? 'var(--rs-load-light-fill)'
+                            : m.ratePct >= 50
+                              ? 'var(--rs-load-balanced-fill)'
+                              : 'var(--rs-load-elevated-fill)',
                     }}
                   />
                 </div>
-                <span className="text-[10px] font-medium text-slate-600">{m.label}</span>
+                <span className="text-[11px] font-medium text-[var(--rs-ink-muted)]">{m.label}</span>
               </div>
             ))}
           </div>
 
-          <details className="mt-3 text-xs">
-            <summary className="cursor-pointer font-semibold text-slate-600 hover:text-slate-900">
+          <details className="mt-3.5 border-t border-[var(--rs-border)] pt-2.5 text-xs">
+            <summary className="cursor-pointer font-semibold text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]">
               View monthly data table
             </summary>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-left text-[11px]">
+              <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600">
-                    <th className="py-1 pr-2 font-semibold">Month</th>
-                    <th className="py-1 pr-2 font-semibold">Done</th>
-                    <th className="py-1 pr-2 font-semibold">Skipped</th>
-                    <th className="py-1 pr-2 font-semibold">Overdue</th>
-                    <th className="py-1 font-semibold">Rate</th>
+                  <tr className="border-b border-[var(--rs-border)] text-[var(--rs-ink-muted)]">
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Month</th>
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Done</th>
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Skipped</th>
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Overdue</th>
+                    <th scope="col" className="py-1.5 font-semibold">Rate</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 tabular-nums">
+                <tbody className="divide-y divide-[var(--rs-border)] tabular-nums">
                   {trends.months.map((m) => (
                     <tr key={m.monthKey}>
-                      <td className="py-1 pr-2 font-medium text-slate-800">{m.label}</td>
-                      <td className="py-1 pr-2 text-slate-700">{m.completed}</td>
-                      <td className="py-1 pr-2 text-slate-700">{m.skipped}</td>
-                      <td className="py-1 pr-2 text-slate-700">{m.overdue}</td>
-                      <td className="py-1 font-semibold text-slate-900">
+                      <td className="py-1.5 pr-2 font-medium text-[var(--rs-ink)]">{m.label}</td>
+                      <td className="py-1.5 pr-2 text-[var(--rs-ink-secondary)]">{m.completed}</td>
+                      <td className="py-1.5 pr-2 text-[var(--rs-ink-secondary)]">{m.skipped}</td>
+                      <td className="py-1.5 pr-2 text-[var(--rs-ink-secondary)]">{m.overdue}</td>
+                      <td className="py-1.5 font-semibold text-[var(--rs-ink)]">
                         {m.totalDue > 0 ? `${m.ratePct}%` : '—'}
                       </td>
                     </tr>
@@ -318,19 +331,19 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
         </figure>
 
         {/* Day-of-Week Workload */}
-        <figure className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
+        <figure className="rs-panel rs-surface-card rounded-2xl p-4 sm:p-5">
           <figcaption className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
-              <BarChart3 className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--rs-ink)]">
+              <BarChart3 className="h-4 w-4 text-[var(--rs-accent-text)]" aria-hidden="true" />
               Day-of-Week Workload
             </span>
-            <span className="text-[11px] text-slate-600">
+            <span className="tabular-nums text-[11px] text-[var(--rs-ink-muted)]">
               Target: {settings.dailyCapacityPoints} pts/day
             </span>
           </figcaption>
 
           <div
-            className="mt-4 grid h-36 grid-cols-7 items-end gap-1.5"
+            className="mt-4 grid h-40 grid-cols-7 items-end gap-2"
             aria-hidden="true"
           >
             {trends.weekdays.map((w) => {
@@ -339,46 +352,57 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
               return (
                 <div
                   key={w.weekday}
-                  className="flex h-full flex-col items-center justify-end gap-1"
+                  className="flex h-full flex-col items-center justify-end gap-1.5"
                 >
-                  <span className="tabular-nums text-[10px] font-semibold text-slate-700">
+                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-secondary)]">
                     {w.avgPoints.toFixed(1)}
                   </span>
-                  <div className="flex h-24 w-full items-end rounded-md bg-slate-100 p-0.5">
+                  <div className="relative flex h-24 w-full items-end rounded-md bg-[var(--rs-surface-subtle)] p-0.5">
+                    <span
+                      className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--rs-ink-muted)]/55"
+                      style={{ bottom: `${targetLinePct}%` }}
+                    />
                     <div
-                      className={`w-full rounded-sm transition-all ${
-                        isOver ? 'bg-amber-600' : 'bg-indigo-600'
-                      }`}
-                      style={{ height: `${w.avgPoints > 0 ? Math.max(8, pct) : 4}%` }}
+                      className="relative z-10 w-full rounded-[4px] transition-all"
+                      style={{
+                        height: `${w.avgPoints > 0 ? Math.max(8, pct) : 4}%`,
+                        backgroundColor: isOver
+                          ? 'var(--rs-load-elevated-fill)'
+                          : 'var(--rs-accent)',
+                      }}
                     />
                   </div>
-                  <span className="text-[10px] font-medium text-slate-600">{w.label}</span>
+                  <span className="text-[11px] font-medium text-[var(--rs-ink-muted)]">{w.label}</span>
                 </div>
               );
             })}
           </div>
 
-          <details className="mt-3 text-xs">
-            <summary className="cursor-pointer font-semibold text-slate-600 hover:text-slate-900">
+          <details className="mt-3.5 border-t border-[var(--rs-border)] pt-2.5 text-xs">
+            <summary className="cursor-pointer font-semibold text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]">
               View weekday workload table
             </summary>
             <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-left text-[11px]">
+              <table className="w-full text-left text-xs">
                 <thead>
-                  <tr className="border-b border-slate-200 text-slate-600">
-                    <th className="py-1 pr-2 font-semibold">Day</th>
-                    <th className="py-1 pr-2 font-semibold">Avg pts</th>
-                    <th className="py-1 pr-2 font-semibold">Avg tasks</th>
-                    <th className="py-1 font-semibold">Total pts</th>
+                  <tr className="border-b border-[var(--rs-border)] text-[var(--rs-ink-muted)]">
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Day</th>
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Avg pts</th>
+                    <th scope="col" className="py-1.5 pr-2 font-semibold">Avg tasks</th>
+                    <th scope="col" className="py-1.5 font-semibold">Total pts</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 tabular-nums">
+                <tbody className="divide-y divide-[var(--rs-border)] tabular-nums">
                   {trends.weekdays.map((w) => (
                     <tr key={w.weekday}>
-                      <td className="py-1 pr-2 font-medium text-slate-800">{w.label}</td>
-                      <td className="py-1 pr-2 text-slate-700">{w.avgPoints.toFixed(1)}</td>
-                      <td className="py-1 pr-2 text-slate-700">{w.avgTasks.toFixed(1)}</td>
-                      <td className="py-1 font-semibold text-slate-900">{w.totalPoints}</td>
+                      <td className="py-1.5 pr-2 font-medium text-[var(--rs-ink)]">{w.label}</td>
+                      <td className="py-1.5 pr-2 text-[var(--rs-ink-secondary)]">
+                        {w.avgPoints.toFixed(1)}
+                      </td>
+                      <td className="py-1.5 pr-2 text-[var(--rs-ink-secondary)]">
+                        {w.avgTasks.toFixed(1)}
+                      </td>
+                      <td className="py-1.5 font-semibold text-[var(--rs-ink)]">{w.totalPoints}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -391,23 +415,23 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
       {/* Shareable Routine Packs */}
       <section
         aria-label="Shareable Routine Packs"
-        className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-2xs"
+        className="rs-panel rs-surface-card space-y-3.5 rounded-2xl p-4 sm:p-5"
       >
         <div className="flex items-center gap-2">
-          <Share2 className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-          <h2 className="text-sm font-bold text-slate-900">Shareable Routine Packs</h2>
+          <Share2 className="h-4 w-4 text-[var(--rs-accent-text)]" aria-hidden="true" />
+          <h2 className="text-sm font-semibold text-[var(--rs-ink)]">Shareable Routine Packs</h2>
         </div>
-        <p className="text-xs text-slate-600">
+        <p className="max-w-2xl text-xs text-[var(--rs-ink-secondary)]">
           Share your task definitions, rules, and checklists as a clean preset link or
           JSON file. Personal completion history, notes, and vacation dates are{' '}
-          <strong>always stripped</strong>.
+          <strong className="text-[var(--rs-ink)]">always stripped</strong>.
         </p>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label
               htmlFor={packNameId}
-              className="block text-[11px] font-semibold text-slate-700"
+              className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
             >
               Pack name
             </label>
@@ -416,13 +440,13 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
               type="text"
               value={packName}
               onChange={(e) => setPackName(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-xs"
             />
           </div>
           <div>
             <label
               htmlFor={packDescId}
-              className="block text-[11px] font-semibold text-slate-700"
+              className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
             >
               Short description
             </label>
@@ -431,7 +455,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
               type="text"
               value={packDescription}
               onChange={(e) => setPackDescription(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-xs"
             />
           </div>
         </div>
@@ -441,7 +465,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
             type="button"
             disabled={tasks.filter((t) => t.isActive).length === 0}
             onClick={() => void handleCopyShareLink()}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
+            className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
             {copyOk ? (
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
@@ -453,7 +477,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
           <span
             role="status"
             className={`text-xs font-semibold transition-opacity ${
-              copyFeedback ? 'opacity-100 text-slate-700' : 'opacity-0'
+              copyFeedback ? 'text-[var(--rs-ink-secondary)] opacity-100' : 'opacity-0'
             }`}
           >
             {copyFeedback}
@@ -462,17 +486,17 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
             type="button"
             disabled={tasks.filter((t) => t.isActive).length === 0}
             onClick={handleDownloadPack}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+            className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
             Download Preset (.json)
           </button>
         </div>
 
-        <div className="space-y-2 border-t border-slate-200 pt-3">
+        <div className="space-y-2 border-t border-[var(--rs-border)] pt-3.5">
           <label
             htmlFor={pasteInputId}
-            className="block text-[11px] font-semibold text-slate-700"
+            className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
           >
             Import someone else&apos;s pack (paste share link or preset JSON)
           </label>
@@ -483,21 +507,21 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
               value={pasteInput}
               onChange={(e) => setPasteInput(e.target.value)}
               placeholder="https://.../#/import-pack?pack=..."
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900"
+              className="rs-input min-w-0 flex-1 rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-xs"
             />
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 disabled={!pasteInput.trim()}
                 onClick={handleOpenPastedPack}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
+                className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
               >
                 Preview Link
               </button>
               <button
                 type="button"
                 onClick={() => packFileInputRef.current?.click()}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
               >
                 <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 Preset JSON
@@ -516,7 +540,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
             </div>
           </div>
           {shareError && (
-            <p role="status" className="text-xs font-medium text-rose-700">
+            <p role="status" className="text-xs font-medium text-[var(--rs-danger-ink)]">
               {shareError}
             </p>
           )}

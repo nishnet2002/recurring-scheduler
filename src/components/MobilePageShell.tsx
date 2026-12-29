@@ -122,7 +122,6 @@ export const MobilePageShell: React.FC<MobilePageShellProps> = ({
 
     if (!g.decided) {
       if (absDx < SWIPE_ACTIVATE_PX && absDy < SWIPE_ACTIVATE_PX) return;
-      // Only activate swipe-back when moving clearly right, especially when not starting at edge
       const ratio = g.fromEdge ? 1.2 : 2.2;
       if (dx > 0 && absDx > absDy * ratio) {
         g.decided = true;
@@ -154,7 +153,9 @@ export const MobilePageShell: React.FC<MobilePageShellProps> = ({
     const dx = Math.max(0, g.lastX - g.startX);
     const dt = Math.max(1, g.lastTime - g.startTime);
     const velocity = dx / dt;
-    const width = containerRef.current?.offsetWidth || (typeof window !== 'undefined' ? window.innerWidth : 390);
+    const width =
+      containerRef.current?.offsetWidth ||
+      (typeof window !== 'undefined' ? window.innerWidth : 390);
     const threshold = Math.max(SWIPE_MIN_THRESHOLD_PX, width * SWIPE_THRESHOLD_RATIO);
 
     g.active = false;
@@ -191,13 +192,13 @@ export const MobilePageShell: React.FC<MobilePageShellProps> = ({
             }
           : undefined
       }
-      className="mobile-page-enter relative flex min-h-svh w-full flex-col bg-slate-50 text-slate-900"
+      className="mobile-page-enter relative flex min-h-svh w-full flex-col bg-[var(--rs-canvas)] text-[var(--rs-ink)]"
     >
       {/* Visual swipe-back edge indicator */}
       {dragOffset > 8 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed top-1/2 left-2 z-50 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-slate-900/80 text-white shadow-lg"
+          className="pointer-events-none fixed top-1/2 left-2 z-50 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--rs-accent)] text-[var(--rs-accent-ink)] shadow-[var(--rs-shadow-lg)]"
           style={{
             opacity: progress,
             transform: `translate3d(${Math.min(dragOffset * 0.25, 24)}px, -50%, 0) scale(${0.8 + progress * 0.2})`,
@@ -211,30 +212,33 @@ export const MobilePageShell: React.FC<MobilePageShellProps> = ({
       {dragOffset > 0 && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-y-0 -left-6 w-6 bg-gradient-to-l from-slate-900/15 to-transparent"
+          className="pointer-events-none fixed inset-y-0 -left-6 w-6 bg-gradient-to-l from-black/15 to-transparent"
         />
       )}
 
       {/* Sticky mobile page header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
+      <header
+        className="sticky top-0 z-30 border-b border-[var(--rs-border)] backdrop-blur-xs"
+        style={{ backgroundColor: 'var(--rs-header-glass)' }}
+      >
         <div className="flex min-h-14 items-center gap-2 px-2 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
           <button
             type="button"
             onClick={onBack}
             aria-label="Go back"
-            className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-sm font-semibold text-indigo-700 active:bg-indigo-50"
+            className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2.5 text-sm font-semibold text-[var(--rs-accent-text)] hover:bg-[var(--rs-accent-soft)] active:bg-[var(--rs-accent-soft-hover)]"
           >
-            <ArrowLeft className="h-5 w-5" />
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
             <span>Back</span>
           </button>
 
           <div className="min-w-0 flex-1 pr-1">
             <div className="flex items-center gap-1.5">
               {badge}
-              <h1 className="truncate text-base font-bold text-slate-900">{title}</h1>
+              <h1 className="truncate text-base font-semibold text-[var(--rs-ink)]">{title}</h1>
             </div>
             {subtitle && (
-              <p className="truncate text-[11px] text-slate-500">{subtitle}</p>
+              <p className="truncate text-[11px] text-[var(--rs-ink-muted)]">{subtitle}</p>
             )}
           </div>
 
@@ -253,7 +257,10 @@ export const MobilePageShell: React.FC<MobilePageShellProps> = ({
 
       {/* Optional sticky bottom action bar */}
       {footer && (
-        <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs">
+        <div
+          className="sticky bottom-0 z-20 border-t border-[var(--rs-border)] px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs"
+          style={{ backgroundColor: 'var(--rs-header-glass)' }}
+        >
           {footer}
         </div>
       )}

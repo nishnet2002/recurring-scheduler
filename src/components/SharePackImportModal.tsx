@@ -30,11 +30,11 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
   const body = (
     <div className="space-y-4">
       <div>
-        <h2 className="text-base font-bold text-slate-900">{pack.name}</h2>
+        <h2 className="text-base font-semibold text-[var(--rs-ink)]">{pack.name}</h2>
         {pack.description && (
-          <p className="mt-1 text-xs text-slate-600">{pack.description}</p>
+          <p className="mt-1 text-xs text-[var(--rs-ink-secondary)]">{pack.description}</p>
         )}
-        <p className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900">
+        <p className="mt-2 rounded-lg border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-3 py-2 text-[11px] text-[var(--rs-success-ink)]">
           Sanitized routine preset — contains {pack.tasks.length}{' '}
           {pack.tasks.length === 1 ? 'task' : 'tasks'} with zero personal completion
           history or vacation dates.
@@ -46,7 +46,7 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
           {pack.classes.map((cls) => (
             <span
               key={cls.classCode}
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
             >
               <span
                 className="h-2 w-2 rounded-full"
@@ -59,7 +59,7 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
         </div>
       )}
 
-      <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white">
+      <ul className="max-h-72 divide-y divide-[var(--rs-border)] overflow-y-auto rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)]">
         {pack.tasks.map((t) => {
           const color =
             classMap.get(t.classCode)?.colorHex ?? getDefaultClassColor(t.classCode);
@@ -68,14 +68,18 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold text-white"
+                    className="h-2.5 w-2.5 shrink-0 rounded-full"
                     style={{ backgroundColor: color }}
-                  >
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono text-[11px] font-medium text-[var(--rs-ink-muted)]">
                     {t.id}
                   </span>
-                  <span className="text-xs font-bold text-slate-900">{t.label}</span>
+                  <span className="text-xs font-semibold text-[var(--rs-ink)]">
+                    {t.label}
+                  </span>
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-600">
+                <p className="mt-0.5 pl-4 text-[11px] text-[var(--rs-ink-muted)]">
                   {formatCadenceLabel(
                     t.cadenceType,
                     t.intervalDays,
@@ -110,7 +114,7 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
                 onApply(pack, 'replace');
                 onClose();
               }}
-              className="flex-1 cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-3 text-xs font-semibold text-slate-700 active:bg-slate-50"
+              className="rs-btn-secondary flex-1 cursor-pointer rounded-xl px-3 py-3 text-xs font-semibold"
             >
               Replace Schedule
             </button>
@@ -120,16 +124,14 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
                 onApply(pack, 'merge');
                 onClose();
               }}
-              className="flex-1 cursor-pointer rounded-xl bg-indigo-600 px-3 py-3 text-xs font-semibold text-white active:bg-indigo-700"
+              className="rs-btn-primary flex-1 cursor-pointer rounded-xl px-3 py-3 text-xs font-semibold"
             >
               Merge into Schedule
             </button>
           </div>
         }
       >
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          {body}
-        </div>
+        <div className="rs-panel rounded-xl p-4">{body}</div>
       </MobilePageShell>
     );
   }
@@ -141,17 +143,23 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
       ariaLabelledBy={titleId}
       maxWidthClass="max-w-lg"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
+      <div
+        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4"
+        style={{ backgroundColor: 'var(--rs-header-glass)' }}
+      >
         <div className="flex items-center gap-2">
-          <PackagePlus className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-          <h1 id={titleId} className="text-base font-bold text-slate-900">
+          <PackagePlus
+            className="h-5 w-5 text-[var(--rs-accent-text)]"
+            aria-hidden="true"
+          />
+          <h1 id={titleId} className="text-base font-semibold text-[var(--rs-ink)]">
             Import Shared Routine Pack
           </h1>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
           aria-label="Close pack preview"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -160,11 +168,14 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
 
       <div className="p-4 sm:p-5">{body}</div>
 
-      <div className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-slate-200 bg-white/95 px-4 py-3 sm:px-5">
+      <div
+        className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5"
+        style={{ backgroundColor: 'var(--rs-surface-subtle)' }}
+      >
         <button
           type="button"
           onClick={onClose}
-          className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="rs-btn-secondary cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold"
         >
           Cancel
         </button>
@@ -174,7 +185,7 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
             onApply(pack, 'replace');
             onClose();
           }}
-          className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="rs-btn-secondary cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold"
         >
           Replace Schedule
         </button>
@@ -184,7 +195,7 @@ export const SharePackImportModal: React.FC<SharePackImportModalProps> = ({
             onApply(pack, 'merge');
             onClose();
           }}
-          className="cursor-pointer rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+          className="rs-btn-primary cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold"
         >
           Merge into Schedule
         </button>

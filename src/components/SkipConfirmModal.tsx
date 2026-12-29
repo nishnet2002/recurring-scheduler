@@ -47,42 +47,44 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
 
   const body = (
     <div className="space-y-4">
-      <p className="text-sm text-slate-700">
-        Mark <strong>{task.label}</strong> on{' '}
-        <strong>{formatFullDate(occurrence.scheduledDate)}</strong> as skipped and
-        adjust upcoming tasks to keep the schedule balanced.
+      <p className="text-sm text-[var(--rs-ink-secondary)]">
+        Mark <strong className="text-[var(--rs-ink)]">{task.label}</strong> on{' '}
+        <strong className="text-[var(--rs-ink)]">
+          {formatFullDate(occurrence.scheduledDate)}
+        </strong>{' '}
+        as skipped and adjust upcoming tasks to keep the schedule balanced.
       </p>
 
-      <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs">
-        <label className="flex cursor-pointer items-start gap-2.5 py-1">
+      <div className="divide-y divide-[var(--rs-border)] rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-3 text-xs">
+        <label className="flex cursor-pointer items-start gap-2.5 py-2.5">
           <input
             type="radio"
             name="skipPolicyChoice"
             checked={policy === 'skip_cycle'}
             onChange={() => setPolicy('skip_cycle')}
-            className="mt-0.5 text-indigo-600"
+            className="mt-0.5"
           />
           <span>
-            <strong className="block text-slate-900">Skip this time</strong>
-            <span className="text-slate-600">
+            <strong className="block text-[var(--rs-ink)]">Skip this time</strong>
+            <span className="text-[var(--rs-ink-muted)]">
               Keep the next planned date and adjust nearby tasks to avoid busy days.
             </span>
           </span>
         </label>
 
-        <label className="flex cursor-pointer items-start gap-2.5 py-1">
+        <label className="flex cursor-pointer items-start gap-2.5 py-2.5">
           <input
             type="radio"
             name="skipPolicyChoice"
             checked={policy === 'reschedule_soonest'}
             onChange={() => setPolicy('reschedule_soonest')}
-            className="mt-0.5 text-indigo-600"
+            className="mt-0.5"
           />
           <span>
-            <strong className="block text-slate-900">
+            <strong className="block text-[var(--rs-ink)]">
               Replace it on the next available day
             </strong>
-            <span className="text-slate-600">
+            <span className="text-[var(--rs-ink-muted)]">
               Add a make-up task on the next available day and shift later dates.
             </span>
           </span>
@@ -92,7 +94,7 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
       <div>
         <label
           htmlFor="skip-occurrence-note"
-          className="block text-xs font-semibold text-slate-700"
+          className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
         >
           Note (optional)
         </label>
@@ -102,7 +104,7 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
           value={skipNote}
           onChange={(e) => setSkipNote(e.target.value)}
           placeholder="e.g., Skipped — traveling this week"
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:text-xs"
+          className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:text-xs"
         />
       </div>
     </div>
@@ -119,15 +121,13 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
           <button
             type="button"
             onClick={confirmAndClose}
-            className="w-full cursor-pointer rounded-xl bg-amber-700 px-4 py-3 text-sm font-semibold text-white active:bg-amber-800"
+            className="rs-btn-warning w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold"
           >
             Skip and adjust
           </button>
         }
       >
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          {body}
-        </div>
+        <div className="rs-panel rounded-xl p-4">{body}</div>
       </MobilePageShell>
     );
   }
@@ -139,17 +139,20 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
       ariaLabelledBy={titleId}
       maxWidthClass="max-w-md"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
+      <div
+        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4"
+        style={{ backgroundColor: 'var(--rs-header-glass)' }}
+      >
         <div className="flex min-w-0 items-center gap-2">
-          <FastForward className="h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
-          <h1 id={titleId} className="truncate text-base font-bold text-slate-900">
+          <FastForward className="h-5 w-5 shrink-0 text-[var(--rs-warning-ink)]" aria-hidden="true" />
+          <h1 id={titleId} className="truncate text-base font-semibold text-[var(--rs-ink)]">
             Skip {task.label}
           </h1>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
           aria-label="Close skip dialog"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -164,14 +167,14 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
             type="button"
             data-autofocus="true"
             onClick={onClose}
-            className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="rs-btn-secondary cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={confirmAndClose}
-            className="cursor-pointer rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-800"
+            className="rs-btn-warning cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold"
           >
             Skip and adjust
           </button>

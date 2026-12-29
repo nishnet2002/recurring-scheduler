@@ -17,8 +17,8 @@ interface CategoryBadgeProps {
 }
 
 /**
- * Displays a category consistently across the app: a color-coded dot paired
- * with the human-readable category name on a neutral surface.
+ * Displays a category consistently across the app: a crisp color-coded dot paired
+ * with the human-readable category name on a calm mineral surface.
  */
 export const CategoryBadge: React.FC<CategoryBadgeProps> = ({
   classMeta,
@@ -34,16 +34,16 @@ export const CategoryBadge: React.FC<CategoryBadgeProps> = ({
 
   const sizing =
     size === 'xs'
-      ? 'gap-1 px-1.5 py-0.5 text-[10px]'
-      : 'gap-1.5 px-2 py-0.5 text-[11px]';
+      ? 'gap-1.5 px-1.5 py-0.5 text-[11px] leading-tight'
+      : 'gap-1.5 px-2 py-0.5 text-[11px] leading-snug';
 
   return (
     <span
-      className={`inline-flex max-w-full items-center rounded-full border border-slate-200 bg-slate-50 font-medium text-slate-700 ${sizing} ${className}`}
+      className={`inline-flex max-w-full items-center rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] font-medium text-[var(--rs-ink-secondary)] ${sizing} ${className}`}
       title={formatCategoryDisplayName(classMeta, classCode)}
     >
       <span
-        className={`shrink-0 rounded-full ${size === 'xs' ? 'h-1.5 w-1.5' : 'h-2 w-2'}`}
+        className={`shrink-0 rounded-full ring-1 ring-black/10 ${size === 'xs' ? 'h-1.5 w-1.5' : 'h-2 w-2'}`}
         style={{ backgroundColor: color }}
         aria-hidden="true"
       />
@@ -68,7 +68,7 @@ export const TaskCodeTag: React.FC<TaskCodeTagProps> = ({
   className = '',
 }) => (
   <span
-    className={`inline-flex shrink-0 items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600 ${className}`}
+    className={`inline-flex shrink-0 items-center rounded border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--rs-ink-muted)] ${className}`}
     title={`Task code: ${code}`}
   >
     {labelPrefix ? `${labelPrefix} ${code}` : code}

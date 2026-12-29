@@ -34,7 +34,8 @@ export const PwaUpdateBanner: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-950 px-4 py-2.5 text-xs font-medium text-white shadow-xl sm:inset-x-auto sm:bottom-6 sm:left-6"
+      className="fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-[var(--rs-border-strong)] bg-[var(--rs-ink)] px-4 py-2.5 text-xs font-medium text-[var(--rs-canvas)] sm:inset-x-auto sm:bottom-6 sm:left-6"
+      style={{ boxShadow: 'var(--rs-shadow-lg)' }}
     >
       <span>A new version of Recurring Schedule is ready.</span>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -43,7 +44,7 @@ export const PwaUpdateBanner: React.FC = () => {
           onClick={() => {
             void updateSwRef.current?.(true);
           }}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-indigo-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-indigo-400"
+          className="rs-btn-primary inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           Update
@@ -52,7 +53,7 @@ export const PwaUpdateBanner: React.FC = () => {
           type="button"
           onClick={() => setNeedRefresh(false)}
           aria-label="Dismiss update notification"
-          className="cursor-pointer rounded-lg p-1 text-indigo-200 hover:bg-indigo-900 hover:text-white"
+          className="cursor-pointer rounded-lg p-1 text-[var(--rs-canvas)] opacity-75 hover:opacity-100"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>

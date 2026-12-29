@@ -78,7 +78,7 @@ describe('UI fixes regression checks', () => {
       />,
     );
 
-    const dayOrder = Array.from(html.matchAll(/uppercase tracking-wide text-slate-700">([^<]+)<\/span>/g)).map(
+    const dayOrder = Array.from(html.matchAll(/data-weekday="true"[^>]*>([^<]+)<\/span>/g)).map(
       (m) => m[1],
     );
     expect(dayOrder).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);

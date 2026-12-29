@@ -103,10 +103,10 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
   return (
     <section
       aria-label="Tasks overview"
-      className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
+      className="rs-panel rs-surface-card space-y-4 rounded-2xl p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-slate-900">
+        <h2 className="tabular-nums text-base font-semibold tracking-tight text-[var(--rs-ink)]">
           {rows.length} {rows.length === 1 ? 'task' : 'tasks'}
         </h2>
 
@@ -114,7 +114,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
           aria-label="Sort tasks"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as 'next' | 'name' | 'completed')}
-          className="min-h-9 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+          className="rs-input min-h-9 rounded-lg px-2.5 py-1.5 text-base font-medium sm:text-xs"
         >
           <option value="next">Next due</option>
           <option value="name">Name (A–Z)</option>
@@ -123,11 +123,11 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
       </div>
 
       {rows.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
+        <div className="rounded-xl border border-dashed border-[var(--rs-border-strong)] p-10 text-center text-xs text-[var(--rs-ink-muted)]">
           No tasks match the current filter.
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map(({ task, history, attention }) => {
             const cls = classMap.get(task.classCode);
             const color = cls?.colorHex ?? getDefaultClassColor(task.classCode);
@@ -138,69 +138,87 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
             return (
               <article
                 key={task.id}
-                className="relative flex flex-col justify-between gap-2.5 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50/40"
-                style={{ borderLeftWidth: '4px', borderLeftColor: color }}
+                className="relative flex flex-col justify-between gap-3 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 transition-colors hover:border-[var(--rs-border-strong)] hover:bg-[var(--rs-surface-subtle)]/40"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onSelectTask(task.id)}
-                      aria-label={`Open details for ${task.label}`}
-                      title={`View history for ${task.label}`}
-                      className="min-w-0 flex-1 cursor-pointer text-left text-sm font-bold text-slate-900 after:absolute after:inset-0 after:rounded-xl hover:text-indigo-700 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-indigo-500"
-                    >
-                      {task.label}
-                    </button>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-[11px] font-medium text-slate-500">
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="mt-1.5 h-2 w-2 shrink-0 rounded-full ring-1 ring-black/10"
+                        style={{ backgroundColor: color }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onSelectTask(task.id)}
+                        aria-label={`Open details for ${task.label}`}
+                        title={`View history for ${task.label}`}
+                        className="min-w-0 flex-1 cursor-pointer text-left text-sm font-semibold leading-snug text-[var(--rs-ink)] after:absolute after:inset-0 after:rounded-xl hover:text-[var(--rs-accent-text)] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[var(--rs-focus-ring)]"
+                      >
+                        {task.label}
+                      </button>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-[11px] font-medium text-[var(--rs-ink-muted)]">
                       {task.effortWeight} pt
-                      <ChevronRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
                   </div>
 
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-4">
                     <CategoryBadge classMeta={cls} classCode={task.classCode} />
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+                    <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
                       {formatCadenceLabel(task.cadenceType, task.intervalDays)}
                     </span>
                     {!task.isActive && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                      <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
                         Paused
                       </span>
                     )}
                     {attention?.isAtRisk && (
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold text-rose-800">
-                        <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                         {attention.consecutiveMisses}× missed
                       </span>
                     )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2 text-[11px]">
+                <div className="grid grid-cols-2 gap-3 border-t border-[var(--rs-border)] pt-2.5 text-xs">
                   <div>
-                    <div className="flex items-center gap-1 font-semibold text-slate-500">
-                      <CalendarClock className="h-3 w-3 text-indigo-600" aria-hidden="true" />
+                    <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                      <CalendarClock
+                        className="h-3 w-3 text-[var(--rs-accent-text)]"
+                        aria-hidden="true"
+                      />
                       Next
                     </div>
                     {nextOcc ? (
-                      <p className="mt-0.5 font-bold text-slate-900">
+                      <p className="tabular-nums mt-0.5 font-semibold text-[var(--rs-ink)]">
                         {formatShortDate(nextOcc.scheduledDate)}{' '}
-                        <span className="font-normal text-slate-500">
-                          ({daysUntilNext === 0 ? 'Today' : daysUntilNext === 1 ? 'Tomorrow' : `${daysUntilNext}d`})
+                        <span className="font-normal text-[var(--rs-ink-muted)]">
+                          (
+                          {daysUntilNext === 0
+                            ? 'Today'
+                            : daysUntilNext === 1
+                              ? 'Tomorrow'
+                              : `${daysUntilNext}d`}
+                          )
                         </span>
                       </p>
                     ) : (
-                      <p className="mt-0.5 text-slate-500">None</p>
+                      <p className="mt-0.5 text-[var(--rs-ink-muted)]">None</p>
                     )}
                   </div>
 
                   <div>
-                    <div className="flex items-center gap-1 font-semibold text-slate-500">
-                      <CheckCircle2 className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+                    <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                      <CheckCircle2
+                        className="h-3 w-3 text-[var(--rs-success-ink)]"
+                        aria-hidden="true"
+                      />
                       Last
                     </div>
-                    <p className="mt-0.5 font-bold text-slate-900">
+                    <p className="tabular-nums mt-0.5 font-semibold text-[var(--rs-ink)]">
                       {history.lastCompletedDate
                         ? formatShortDate(history.lastCompletedDate)
                         : 'Never'}
@@ -208,13 +226,24 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px]">
-                  <span className="tabular-nums text-slate-600">
-                    <strong className="text-emerald-700">{history.totalCompleted}</strong> done ·{' '}
-                    <strong className="text-amber-700">{history.totalSkipped}</strong> skipped
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rs-border)] pt-2.5 text-[11px]">
+                  <span className="tabular-nums text-[var(--rs-ink-secondary)]">
+                    <strong className="text-[var(--rs-success-ink)]">
+                      {history.totalCompleted}
+                    </strong>{' '}
+                    done ·{' '}
+                    <strong className="text-[var(--rs-warning-ink)]">
+                      {history.totalSkipped}
+                    </strong>{' '}
+                    skipped
                     {history.totalOverdue > 0 && (
                       <>
-                        {' '}· <strong className="text-rose-700">{history.totalOverdue}</strong> due
+                        {' '}
+                        ·{' '}
+                        <strong className="text-[var(--rs-danger-ink)]">
+                          {history.totalOverdue}
+                        </strong>{' '}
+                        due
                       </>
                     )}
                   </span>
@@ -223,7 +252,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleComplete(firstOverdue ?? nextOcc!)}
-                      className="relative z-10 inline-flex cursor-pointer items-center gap-1 rounded bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800 hover:bg-emerald-100"
+                      className="relative z-10 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1 font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
                     >
                       <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                       Done

@@ -239,17 +239,17 @@ test.describe('Recurring Schedule E2E', () => {
     await page.getByRole('tab', { name: 'Month' }).click();
     await expect(page.getByRole('region', { name: 'Monthly schedule' })).toBeVisible();
     const week1HeaderBg = await page
-      .locator('section[aria-label="Monthly schedule"] .bg-slate-50\\/90')
+      .locator('section[aria-label="Monthly schedule"] [data-month-week-header="true"]')
       .first()
       .evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(week1HeaderBg).toBe('rgb(30, 41, 59)');
+    expect(week1HeaderBg).toBe('rgb(32, 38, 36)');
 
     const dayDividerColor = await page
-      .locator('section[aria-label="Monthly schedule"] .divide-slate-200 > div')
+      .locator('section[aria-label="Monthly schedule"] [data-month-week-grid="true"] > div')
       .nth(1)
       .evaluate((el) => getComputedStyle(el).borderTopColor);
     if (isMobile) {
-      expect(dayDividerColor).toBe('rgb(30, 41, 59)');
+      expect(dayDividerColor).toBe('rgb(44, 52, 50)');
     }
     await assertZeroSevereAxe('Dark Mode Month');
 

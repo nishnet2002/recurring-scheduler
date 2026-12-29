@@ -29,10 +29,13 @@ export const ChecklistEditor: React.FC<ChecklistEditorProps> = ({
       <div className="flex items-center justify-between">
         <label
           htmlFor={inputId}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink-secondary)]"
         >
-          <ListChecks className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-          Mini-checklist <span className="font-normal text-slate-600">(optional, {items.length}/{maxItems})</span>
+          <ListChecks className="h-3.5 w-3.5 text-[var(--rs-accent-text)]" aria-hidden="true" />
+          Mini-checklist{' '}
+          <span className="font-normal text-[var(--rs-ink-muted)]">
+            (optional, {items.length}/{maxItems})
+          </span>
         </label>
       </div>
 
@@ -51,13 +54,13 @@ export const ChecklistEditor: React.FC<ChecklistEditorProps> = ({
               }
             }}
             placeholder="e.g., Check NAS health"
-            className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base text-slate-900 focus:border-indigo-500 focus:outline-none sm:min-h-8 sm:text-xs"
+            className="rs-input min-h-10 min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-base sm:min-h-8 sm:text-xs"
           />
           <button
             type="button"
             disabled={!draftText.trim()}
             onClick={addItem}
-            className="inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-8"
+            className="rs-btn-secondary inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-8"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             Add step
@@ -77,13 +80,13 @@ export const ChecklistEditor: React.FC<ChecklistEditorProps> = ({
                   const next = items.with(idx, { ...item, text: e.target.value });
                   onChange(next);
                 }}
-                className="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-base text-slate-900 focus:border-indigo-500 focus:outline-none sm:min-h-8 sm:text-xs"
+                className="rs-input min-h-10 min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-base sm:min-h-8 sm:text-xs"
               />
               <button
                 type="button"
                 onClick={() => onChange(items.filter((i) => i.id !== item.id))}
                 aria-label={`Remove checklist step ${idx + 1}`}
-                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:bg-rose-50 hover:text-rose-700 sm:min-h-8 sm:min-w-8"
+                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink-muted)] hover:border-[var(--rs-danger-border)] hover:bg-[var(--rs-danger-bg)] hover:text-[var(--rs-danger-ink)] sm:min-h-8 sm:min-w-8"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
