@@ -42,7 +42,12 @@ import {
   showLocalNotification,
 } from '../utils/reminders';
 import type { StorageDurabilityStatus } from '../utils/storagePersistence';
-import { type ThemePreference, useThemePreference } from '../utils/theme';
+import {
+  COLOR_PALETTES,
+  type ThemePreference,
+  useColorPalette,
+  useThemePreference,
+} from '../utils/theme';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
 import { SyncTransferSection } from './SyncTransferSection';
@@ -124,6 +129,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   const titleId = React.useId();
   const { preference: themePref, systemScheme, setPreference: setThemePref } =
     useThemePreference();
+  const { palette: colorPalette, setPalette: setColorPalette } = useColorPalette();
 
   const [draft, setDraft] = React.useState<ScheduleSettings>(settings);
   const [dailyInput, setDailyInput] = React.useState(String(settings.dailyCapacityPoints));
@@ -145,6 +151,9 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   );
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
+  const weekStartsOnId = React.useId();
+  const dailyTargetId = React.useId();
+  const weeklyTargetId = React.useId();
   const blackoutStartId = React.useId();
   const blackoutEndId = React.useId();
   const blackoutLabelId = React.useId();
@@ -263,10 +272,14 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
+          <label
+            htmlFor={weekStartsOnId}
+            className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+          >
             Week Starts On
           </label>
           <select
+            id={weekStartsOnId}
             value={draft.weekStartsOn}
             onChange={(e) =>
               setDraft({
@@ -282,10 +295,14 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
+          <label
+            htmlFor={dailyTargetId}
+            className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+          >
             Daily Load Target (pts)
           </label>
           <input
+            id={dailyTargetId}
             type="number"
             inputMode="numeric"
             min={1}
@@ -301,10 +318,14 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
+          <label
+            htmlFor={weeklyTargetId}
+            className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+          >
             Weekly Load Target (pts)
           </label>
           <input
+            id={weeklyTargetId}
             type="number"
             inputMode="numeric"
             min={3}
@@ -383,6 +404,55 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                   {label}
                 </span>
                 <span className="text-[11px] text-[var(--rs-ink-muted)]">{hint}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset className="space-y-2">
+        <legend className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+          Color Theme
+        </legend>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {COLOR_PALETTES.map((item) => {
+            const active = colorPalette === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                data-swatch-palette={item.id}
+                onClick={() => setColorPalette(item.id)}
+                className={`flex min-h-11 cursor-pointer flex-col items-start gap-1.5 rounded-xl border p-2.5 text-left transition-colors ${
+                  active
+                    ? 'border-[var(--rs-accent)] bg-[var(--rs-accent-soft)] ring-1 ring-[var(--rs-accent)]'
+                    : 'border-[var(--rs-border)] bg-[var(--rs-surface)] hover:bg-[var(--rs-surface-subtle)]'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex h-4 w-full overflow-hidden rounded-md border border-[var(--rs-border)]"
+                >
+                  <span
+                    className="h-full flex-1"
+                    style={{ backgroundColor: 'var(--swatch-canvas)' }}
+                  />
+                  <span
+                    className="h-full flex-1"
+                    style={{ backgroundColor: 'var(--swatch-surface)' }}
+                  />
+                  <span
+                    className="h-full flex-1"
+                    style={{ backgroundColor: 'var(--swatch-accent)' }}
+                  />
+                </span>
+                <span className="text-xs font-semibold text-[var(--rs-ink)]">
+                  {item.label}
+                </span>
+                <span className="text-[11px] leading-snug text-[var(--rs-ink-muted)]">
+                  {item.hint}
+                </span>
               </button>
             );
           })}

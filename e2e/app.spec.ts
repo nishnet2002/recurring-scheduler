@@ -688,4 +688,82 @@ test.describe('Recurring Schedule E2E', () => {
     );
     expect(severeViolations).toEqual([]);
   });
+
+  test('switches all 6 color palettes, persists across reload, and passes axe-core in light and dark modes', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+
+    const openSettings = async () => {
+      await page.getByRole('button', { name: /Settings/i }).first().click();
+      await expect(page.getByText('Color Theme')).toBeVisible();
+    };
+
+    const closeSettings = async () => {
+      if (isMobile) {
+        await page.getByRole('button', { name: 'Go back' }).click();
+      } else {
+        await page.getByRole('button', { name: 'Close settings' }).click();
+      }
+    };
+
+    const palettes: Array<{ id: string; buttonName: RegExp; lightCanvas: string; darkCanvas: string }> = [
+      { id: 'graphite', buttonName: /Graphite/, lightCanvas: 'rgb(244, 244, 245)', darkCanvas: 'rgb(17, 17, 19)' },
+      { id: 'blueprint', buttonName: /Blueprint/, lightCanvas: 'rgb(242, 245, 249)', darkCanvas: 'rgb(14, 19, 27)' },
+      { id: 'terracotta', buttonName: /Terracotta/, lightCanvas: 'rgb(243, 242, 241)', darkCanvas: 'rgb(20, 18, 17)' },
+      { id: 'moss', buttonName: /Botanical Moss/, lightCanvas: 'rgb(243, 245, 242)', darkCanvas: 'rgb(17, 20, 16)' },
+      { id: 'high-contrast', buttonName: /High Contrast/, lightCanvas: 'rgb(246, 248, 247)', darkCanvas: 'rgb(9, 11, 10)' },
+      { id: 'pine', buttonName: /Pine Almanac/, lightCanvas: 'rgb(242, 244, 243)', darkCanvas: 'rgb(16, 19, 18)' },
+    ];
+
+    const assertZeroSevereAxe = async (label: string) => {
+      const results = await new AxeBuilder({ page }).analyze();
+      const severe = results.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious',
+      );
+      expect(severe, `axe-core violations on ${label}`).toEqual([]);
+    };
+
+    await openSettings();
+    await page.getByRole('button', { name: /Light Always light/ }).click();
+
+    for (const p of palettes) {
+      await page.getByRole('button', { name: p.buttonName }).click();
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.dataset.palette))
+        .toBe(p.id);
+      await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+        .toBe(p.lightCanvas);
+      await assertZeroSevereAxe(`Light ${p.id}`);
+    }
+
+    // Switch to dark mode + Blueprint and verify persistence across reload
+    await page.getByRole('button', { name: /Dark Always dark/ }).click();
+    await page.getByRole('button', { name: /Blueprint/ }).click();
+    await closeSettings();
+    await page.reload();
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.dataset.palette))
+      .toBe('blueprint');
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      .toBe('rgb(14, 19, 27)');
+
+    await openSettings();
+    for (const p of palettes) {
+      await page.getByRole('button', { name: p.buttonName }).click();
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.dataset.palette))
+        .toBe(p.id);
+      await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+        .toBe(p.darkCanvas);
+      await assertZeroSevereAxe(`Dark ${p.id}`);
+    }
+
+    await closeSettings();
+  });
 });
