@@ -107,8 +107,9 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
       const entry = map.get(occurrence.scheduledDate);
       if (!entry) continue;
       const task = taskMap.get(occurrence.taskId);
+      if (!task) continue;
       entry.count += 1;
-      entry.points += task ? task.effortWeight : 1;
+      entry.points += task.effortWeight;
     }
     return map;
   }, [allOccurrences, dates, taskMap]);

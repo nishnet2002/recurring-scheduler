@@ -4,6 +4,7 @@ interface KeyboardShortcutsHandlers {
   disabled: boolean;
   onAddTask: () => void;
   onJumpToday: () => void;
+  onToggleMode?: () => void;
   onPrevPeriod: () => void;
   onNextPeriod: () => void;
   onFocusSearch: () => void;
@@ -62,6 +63,10 @@ export function useKeyboardShortcuts(handlers: KeyboardShortcutsHandlers): void 
       } else if (key === 't' || key === 'T') {
         e.preventDefault();
         cur.onJumpToday();
+      } else if (key === 'p' || key === 'P') {
+        if (!cur.onToggleMode) return;
+        e.preventDefault();
+        cur.onToggleMode();
       } else if (key === '[') {
         e.preventDefault();
         cur.onPrevPeriod();

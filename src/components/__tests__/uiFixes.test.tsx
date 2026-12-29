@@ -32,6 +32,7 @@ import { TaskCatalogDrawer } from '../TaskCatalogDrawer';
 import { TaskDetailDrawer } from '../TaskDetailDrawer';
 import { TaskEditForm } from '../TaskEditForm';
 import { TasksOverviewPanel } from '../TasksOverviewPanel';
+import { TodayFocusView } from '../TodayFocusView';
 import { WeeklyCalendar } from '../WeeklyCalendar';
 import { YearHeatmap } from '../YearHeatmap';
 
@@ -353,6 +354,8 @@ describe('UI fixes regression checks', () => {
     expect(overviewHtml).toContain('Last done');
     expect(overviewHtml).toContain('Open details for');
     expect(overviewHtml).not.toContain('>History</button>');
+    expect(overviewHtml).not.toContain('>Add Task</button>');
+    expect(overviewHtml).not.toContain('>Categories</button>');
   });
 
   it('renders 1-5 point options in AddTaskModal and clickable task cards in TaskCatalogDrawer', () => {
@@ -820,5 +823,114 @@ describe('UI fixes regression checks', () => {
     expect(addModalHtml).toContain('<details');
     expect(addModalHtml).toContain('Short Code');
     expect(addModalHtml).not.toContain('1st char = Category');
+  });
+
+  it('renders accurate TodayFocusView counts, skipped-only message, overdue overflow button, and Plan handoffs', () => {
+    const todayIso = '2026-12-17';
+    const task2A = tasks.find((t) => t.id === '2A')!;
+    const task1E1 = tasks.find((t) => t.id === '1E1')!;
+
+    const overdueOccurrences: TaskOccurrence[] = Array.from({ length: 6 }, (_, i) => ({
+      occurrenceId: `overdue-${i}`,
+      taskId: '2A',
+      scheduledDate: `2026-12-0${i + 1}`,
+      originalDate: `2026-12-0${i + 1}`,
+      status: 'pending',
+      isPinned: false,
+    }));
+
+    const activeHtml = renderToStaticMarkup(
+      <TodayFocusView
+        todayIso={todayIso}
+        occurrences={[
+          {
+            occurrenceId: 't-active',
+            taskId: task2A.id,
+            scheduledDate: todayIso,
+            originalDate: todayIso,
+            status: 'pending',
+            isPinned: false,
+          },
+          {
+            occurrenceId: 't-skip',
+            taskId: task1E1.id,
+            scheduledDate: todayIso,
+            originalDate: todayIso,
+            status: 'skipped',
+            isPinned: false,
+          },
+          {
+            occurrenceId: 't-next',
+            taskId: task2A.id,
+            scheduledDate: '2026-12-19',
+            originalDate: '2026-12-19',
+            status: 'pending',
+            isPinned: false,
+          },
+        ]}
+        overdueOccurrences={overdueOccurrences}
+        tasks={tasks}
+        classes={classes}
+        settings={settings}
+        onToggleComplete={vi.fn()}
+        onRequestSkip={vi.fn()}
+        onOpenMoveModal={vi.fn()}
+        onSelectTask={vi.fn()}
+        onOpenPastDue={vi.fn()}
+        onOpenPlan={vi.fn()}
+      />,
+    );
+    expect(activeHtml).toContain(
+      `1 task · ${task2A.effortWeight}/${settings.dailyCapacityPoints} pts`,
+    );
+    expect(activeHtml).toContain('Scheduled for today (1 · 1 skipped)');
+    expect(activeHtml).toContain('View all 6 overdue');
+    expect(activeHtml).toContain('Plan week →');
+
+    const skippedOnlyHtml = renderToStaticMarkup(
+      <TodayFocusView
+        todayIso={todayIso}
+        occurrences={[
+          {
+            occurrenceId: 't-only-skip',
+            taskId: task2A.id,
+            scheduledDate: todayIso,
+            originalDate: todayIso,
+            status: 'skipped',
+            isPinned: false,
+          },
+        ]}
+        overdueOccurrences={[]}
+        tasks={tasks}
+        classes={classes}
+        settings={settings}
+        onToggleComplete={vi.fn()}
+        onRequestSkip={vi.fn()}
+        onOpenMoveModal={vi.fn()}
+        onSelectTask={vi.fn()}
+        onOpenPastDue={vi.fn()}
+        onOpenPlan={vi.fn()}
+      />,
+    );
+    expect(skippedOnlyHtml).toContain('All clear for today · 1 skipped');
+    expect(skippedOnlyHtml).not.toContain('All 0 tasks for today are done!');
+
+    const emptyHtml = renderToStaticMarkup(
+      <TodayFocusView
+        todayIso={todayIso}
+        occurrences={[]}
+        overdueOccurrences={[]}
+        tasks={tasks}
+        classes={classes}
+        settings={settings}
+        onToggleComplete={vi.fn()}
+        onRequestSkip={vi.fn()}
+        onOpenMoveModal={vi.fn()}
+        onSelectTask={vi.fn()}
+        onOpenPastDue={vi.fn()}
+        onOpenPlan={vi.fn()}
+      />,
+    );
+    expect(emptyHtml).toContain('Open Week in Plan');
   });
 });

@@ -65,19 +65,20 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
   const [expandedOccId, setExpandedOccId] = React.useState<string | null>(null);
   const todayCardRef = React.useRef<HTMLDivElement | null>(null);
+  const lastHandledSignalRef = React.useRef(scrollToTodaySignal);
 
   const today = todayIso ?? getTodayISO();
   const weekDates = React.useMemo(() => getWeekDates(weekStart), [weekStart]);
 
   React.useEffect(() => {
+    if (scrollToTodaySignal <= lastHandledSignalRef.current) return;
+    lastHandledSignalRef.current = scrollToTodaySignal;
     if (typeof window === 'undefined' || window.innerWidth >= 768) return;
     if (!weekDates.includes(today) || !todayCardRef.current) return;
-    if (scrollToTodaySignal > 0) {
-      todayCardRef.current.scrollIntoView({
-        block: 'start',
-        behavior: 'smooth',
-      });
-    }
+    todayCardRef.current.scrollIntoView({
+      block: 'start',
+      behavior: 'smooth',
+    });
   }, [today, weekDates, scrollToTodaySignal]);
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const classMap = React.useMemo(
@@ -108,9 +109,10 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
       const stats = map.get(occ.scheduledDate);
       if (!stats || occ.status === 'skipped') continue;
       const t = taskMap.get(occ.taskId);
+      if (!t) continue;
       stats.count += 1;
-      stats.points += t ? t.effortWeight : 1;
-      if (t && isFourWeekOrMonthly(t)) stats.hasFourWeek = true;
+      stats.points += t.effortWeight;
+      if (isFourWeekOrMonthly(t)) stats.hasFourWeek = true;
     }
     return map;
   }, [allOccurrences, taskMap, weekDates]);

@@ -8,13 +8,14 @@ interface KeyboardShortcutsModalProps {
 }
 
 const SHORTCUTS: Array<{ keys: string[]; description: string }> = [
+  { keys: ['P'], description: 'Switch between Today and Plan modes' },
   { keys: ['N'], description: 'Add a new recurring task' },
   { keys: ['T'], description: 'Jump to Today' },
   { keys: ['['], description: 'Previous week or month' },
   { keys: [']'], description: 'Next week or month' },
   { keys: ['/'], description: 'Focus task search filter' },
   { keys: ['⌘', 'Z'], description: 'Undo last change (Ctrl+Z on Windows/Linux)' },
-  { keys: ['←', '→'], description: 'Switch schedule view tabs when tab bar is focused' },
+  { keys: ['←', '→'], description: 'Switch Plan tabs when the tab bar is focused' },
   { keys: ['?'], description: 'Open this keyboard shortcuts guide' },
 ];
 

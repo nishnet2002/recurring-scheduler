@@ -1188,6 +1188,7 @@ export function computeScheduleMetrics(
 
   for (const occ of occurrences) {
     if (occ.status === 'skipped') continue;
+    if (!taskMap.has(occ.taskId)) continue;
     totalActiveOccurrences++;
     const list = byDay.get(occ.scheduledDate) ?? [];
     list.push(occ);

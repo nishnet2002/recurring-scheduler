@@ -1,5 +1,6 @@
 import { isFourWeekOrMonthly } from '../engine/scheduler';
-import type { TaskDefinition, TaskOccurrence } from '../types/schedule';
+import type { BlackoutWindow, TaskDefinition, TaskOccurrence } from '../types/schedule';
+import { isDateInBlackout } from './weekdayRules';
 
 export interface TaskHistorySummary {
   taskId: string;
@@ -80,6 +81,7 @@ export function computePeriodSnapshot(
   taskMap: Map<string, TaskDefinition>,
   targetPoints: number,
   todayIso: string,
+  blackoutWindows?: BlackoutWindow[],
 ): PeriodSnapshotMetrics {
   const dateSet = new Set(dates);
   const pointsByDay = new Map<string, number>();
@@ -96,14 +98,15 @@ export function computePeriodSnapshot(
 
   for (const occ of occurrences) {
     if (!dateSet.has(occ.scheduledDate)) continue;
+    const task = taskMap.get(occ.taskId);
+    if (!task) continue;
     if (occ.status === 'skipped') {
       skipped++;
       continue;
     }
 
-    const task = taskMap.get(occ.taskId);
-    const weight = task ? task.effortWeight : 1;
-    const is4W = Boolean(task && isFourWeekOrMonthly(task));
+    const weight = task.effortWeight;
+    const is4W = isFourWeekOrMonthly(task);
 
     total++;
     points += weight;
@@ -117,7 +120,9 @@ export function computePeriodSnapshot(
       if (is4W) fourWeekCompleted++;
     } else {
       pending++;
-      if (occ.scheduledDate < todayIso) overdue++;
+      if (occ.scheduledDate < todayIso && !isDateInBlackout(occ.scheduledDate, blackoutWindows)) {
+        overdue++;
+      }
     }
   }
 

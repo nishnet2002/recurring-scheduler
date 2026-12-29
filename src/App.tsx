@@ -3,13 +3,14 @@ import {
   AlertTriangle,
   Bug,
   Calendar,
-  ChevronDown,
+  CalendarRange,
   ChevronLeft,
   ChevronRight,
   Clock,
   Database,
   Info,
   Keyboard,
+  Layers,
   Plus,
   RefreshCw,
   Search,
@@ -17,7 +18,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Tag,
+  Sun,
   Undo2,
 } from 'lucide-react';
 import { AddTaskModal } from './components/AddTaskModal';
@@ -69,6 +70,13 @@ import {
   maxISO,
 } from './utils/dates';
 import { getLoadVisual } from './utils/loadGradient';
+import {
+  type AppMode,
+  type PlanTabId,
+  parseHomeModeHash,
+  parseRouteHash,
+  serializeHomeModeHash,
+} from './utils/mobileRoute';
 import { forceRefreshAppUpdate } from './utils/pwaUpdate';
 import {
   decodeSharePackFromString,
@@ -116,24 +124,32 @@ const YearHeatmap = React.lazy(() =>
   import('./components/YearHeatmap').then((m) => ({ default: m.YearHeatmap })),
 );
 
-const VIEW_TABS = [
-  { id: 'today', label: 'Today' },
+const PLAN_TABS: ReadonlyArray<{ id: PlanTabId; label: string }> = [
   { id: 'week', label: 'Week' },
   { id: 'month', label: 'Month' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'overview', label: 'Overview' },
-] as const;
-
-type CalendarViewId = (typeof VIEW_TABS)[number]['id'];
+];
 
 export function App() {
   useThemePreference();
+
+  const initialHomeMode = React.useMemo(
+    () =>
+      typeof window !== 'undefined' ? parseHomeModeHash(window.location.hash) : null,
+    [],
+  );
 
   const [selectedWeekStart, setSelectedWeekStart] = React.useState<string>('');
   const [selectedMonthStart, setSelectedMonthStart] = React.useState<string>(
     getMonthStart(getTodayISO()),
   );
-  const [calendarView, setCalendarView] = React.useState<CalendarViewId>('today');
+  const [appMode, setAppMode] = React.useState<AppMode>(
+    initialHomeMode?.mode ?? 'today',
+  );
+  const [planTab, setPlanTab] = React.useState<PlanTabId>(
+    initialHomeMode?.planTab ?? 'week',
+  );
   const [scrollToTodaySignal, setScrollToTodaySignal] = React.useState(0);
   const [isShortcutsOpen, setIsShortcutsOpen] = React.useState(false);
   const [isRebalanceDiffOpen, setIsRebalanceDiffOpen] = React.useState(false);
@@ -149,7 +165,6 @@ export function App() {
 
   const calendarSectionRef = React.useRef<HTMLElement | null>(null);
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
-  const planMenuRef = React.useRef<HTMLDetailsElement | null>(null);
   const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const navActionsRef = React.useRef<{
     openMoveModal: (occ: TaskOccurrence, targetDate?: string) => void;
@@ -160,23 +175,16 @@ export function App() {
   });
 
   React.useEffect(() => {
-    const handlePointerDown = (event: MouseEvent) => {
-      const el = planMenuRef.current;
-      if (el?.open && !el.contains(event.target as Node)) {
-        el.open = false;
+    const syncFromHash = () => {
+      const parsed = parseHomeModeHash(window.location.hash);
+      if (!parsed) return;
+      setAppMode(parsed.mode);
+      if (parsed.mode === 'plan') {
+        setPlanTab(parsed.planTab);
       }
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && planMenuRef.current?.open) {
-        planMenuRef.current.open = false;
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
 
   const store = useScheduleStore({
@@ -274,8 +282,8 @@ export function App() {
   );
 
   const completedCount = React.useMemo(
-    () => occurrences.filter((o) => o.status === 'completed').length,
-    [occurrences],
+    () => occurrences.filter((o) => o.status === 'completed' && taskMap.has(o.taskId)).length,
+    [occurrences, taskMap],
   );
 
   const todayIso = useTodayIso();
@@ -290,6 +298,7 @@ export function App() {
       taskMap,
       settings.weeklyCapacityPoints,
       todayIso,
+      settings.blackoutWindows,
     );
   }, [selectedWeekStart, settings, occurrences, taskMap, todayIso]);
 
@@ -302,12 +311,22 @@ export function App() {
       1,
       Math.round((settings.weeklyCapacityPoints * monthDates.length) / 7),
     );
-    return computePeriodSnapshot(monthDates, occurrences, taskMap, targetPoints, todayIso);
+    return computePeriodSnapshot(
+      monthDates,
+      occurrences,
+      taskMap,
+      targetPoints,
+      todayIso,
+      settings.blackoutWindows,
+    );
   }, [selectedMonthStart, settings, occurrences, taskMap, todayIso]);
 
   const overdueOccurrences = React.useMemo(
-    () => getOverdueOccurrences(occurrences, todayIso, settings?.blackoutWindows),
-    [occurrences, todayIso, settings?.blackoutWindows],
+    () =>
+      getOverdueOccurrences(occurrences, todayIso, settings?.blackoutWindows).filter((o) =>
+        taskMap.has(o.taskId),
+      ),
+    [occurrences, todayIso, settings?.blackoutWindows, taskMap],
   );
   const taskAttentionMap = React.useMemo(
     () => computeTaskAttentionMap(tasks, occurrences, todayIso, settings?.blackoutWindows),
@@ -336,6 +355,31 @@ export function App() {
     [tasks, taskAttentionMap],
   );
 
+  const syncModeHash = React.useCallback((nextMode: AppMode, nextPlanTab: PlanTabId) => {
+    if (typeof window === 'undefined') return;
+    if (window.location.hash.startsWith('#/import-pack')) return;
+    if (parseRouteHash(window.location.hash).kind !== 'home') return;
+    const nextHash = serializeHomeModeHash(nextMode, nextPlanTab);
+    if (window.location.hash !== nextHash) {
+      window.history.replaceState(window.history.state, '', nextHash);
+    }
+  }, []);
+
+  const switchAppMode = React.useCallback(
+    (nextMode: AppMode, nextPlanTab?: PlanTabId) => {
+      const targetTab = nextPlanTab ?? planTab;
+      if (nextMode === 'plan' && nextPlanTab) {
+        setPlanTab(nextPlanTab);
+      }
+      setAppMode(nextMode);
+      syncModeHash(nextMode, targetTab);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    },
+    [planTab, syncModeHash],
+  );
+
   const anyOverlayOpen =
     store.isOnboardingOpen ||
     isShortcutsOpen ||
@@ -353,22 +397,29 @@ export function App() {
   useKeyboardShortcuts({
     disabled: store.loading || !settings || anyOverlayOpen,
     onAddTask: () => nav.openAddTask(),
+    onToggleMode: () => {
+      switchAppMode(appMode === 'today' ? 'plan' : 'today');
+    },
     onJumpToday: () => {
       if (!settings) return;
-      const today = maxISO(todayIso, settings.horizonStartDate);
-      setSelectedWeekStart(getWeekStart(today, settings.weekStartsOn));
-      setSelectedMonthStart(getMonthStart(today));
-      setScrollToTodaySignal((n) => n + 1);
+      if (appMode === 'plan' && (planTab === 'week' || planTab === 'month')) {
+        const today = maxISO(todayIso, settings.horizonStartDate);
+        setSelectedWeekStart(getWeekStart(today, settings.weekStartsOn));
+        setSelectedMonthStart(getMonthStart(today));
+        setScrollToTodaySignal((n) => n + 1);
+      } else {
+        switchAppMode('today');
+      }
     },
     onPrevPeriod: () => {
-      if (!settings) return;
-      if (calendarView === 'week') {
+      if (!settings || appMode !== 'plan') return;
+      if (planTab === 'week') {
         const prev = addDays(selectedWeekStart, -7);
         if (prev >= getWeekStart(settings.horizonStartDate, settings.weekStartsOn)) {
           setSelectedWeekStart(prev);
           setSelectedMonthStart(getMonthStart(addDays(prev, 3)));
         }
-      } else if (calendarView === 'month') {
+      } else if (planTab === 'month') {
         const prev = addMonths(selectedMonthStart, -1);
         if (prev >= getMonthStart(settings.horizonStartDate)) {
           setSelectedMonthStart(prev);
@@ -377,15 +428,15 @@ export function App() {
       }
     },
     onNextPeriod: () => {
-      if (!settings) return;
+      if (!settings || appMode !== 'plan') return;
       const end = addDays(settings.horizonStartDate, settings.horizonDays - 1);
-      if (calendarView === 'week') {
+      if (planTab === 'week') {
         const next = addDays(selectedWeekStart, 7);
         if (next <= getWeekStart(end, settings.weekStartsOn)) {
           setSelectedWeekStart(next);
           setSelectedMonthStart(getMonthStart(addDays(next, 3)));
         }
-      } else if (calendarView === 'month') {
+      } else if (planTab === 'month') {
         const next = addMonths(selectedMonthStart, 1);
         if (next <= getMonthStart(end)) {
           setSelectedMonthStart(next);
@@ -394,6 +445,9 @@ export function App() {
       }
     },
     onFocusSearch: () => {
+      if (appMode !== 'plan') {
+        switchAppMode('plan', 'tasks');
+      }
       setShowMobileFilters(true);
       window.requestAnimationFrame(() => searchInputRef.current?.focus());
     },
@@ -574,42 +628,23 @@ export function App() {
 
   const weekEnd = addDays(selectedWeekStart, 6);
   const activeSnapshot =
-    calendarView === 'week' ? currentWeekSnapshot : currentMonthSnapshot;
-  const todayFilteredOccs = filteredOccurrences.filter(
-    (occ) => occ.scheduledDate === todayIso && occ.status !== 'skipped',
-  );
-  const todayPoints = todayFilteredOccs.reduce(
-    (sum, occ) => sum + (tasks.find((t) => t.id === occ.taskId)?.effortWeight ?? 1),
-    0,
-  );
-  const todayFourWeekCount = todayFilteredOccs.filter((occ) => {
-    const t = tasks.find((task) => task.id === occ.taskId);
-    return t ? t.cadenceType === 'every_4_weeks' || t.cadenceType === 'monthly' : false;
-  }).length;
+    planTab === 'week' ? currentWeekSnapshot : currentMonthSnapshot;
   const activeWorkload =
-    calendarView === 'today'
+    planTab === 'week'
       ? {
-          title: "Today's workload",
-          count: todayFilteredOccs.length,
-          points: todayPoints,
-          targetPoints: settings.dailyCapacityPoints,
-          fourWeekCount: todayFourWeekCount,
+          title: "This week's workload",
+          count: currentWeekSnapshot.total,
+          points: currentWeekSnapshot.points,
+          targetPoints: currentWeekSnapshot.targetPoints,
+          fourWeekCount: currentWeekSnapshot.fourWeekTotal,
         }
-      : calendarView === 'week'
-        ? {
-            title: "This week's workload",
-            count: currentWeekSnapshot.total,
-            points: currentWeekSnapshot.points,
-            targetPoints: currentWeekSnapshot.targetPoints,
-            fourWeekCount: currentWeekSnapshot.fourWeekTotal,
-          }
-        : {
-            title: "This month's workload",
-            count: currentMonthSnapshot.total,
-            points: currentMonthSnapshot.points,
-            targetPoints: currentMonthSnapshot.targetPoints,
-            fourWeekCount: currentMonthSnapshot.fourWeekTotal,
-          };
+      : {
+          title: "This month's workload",
+          count: currentMonthSnapshot.total,
+          points: currentMonthSnapshot.points,
+          targetPoints: currentMonthSnapshot.targetPoints,
+          fourWeekCount: currentMonthSnapshot.fourWeekTotal,
+        };
   const weekVisual = getLoadVisual(activeWorkload.points, activeWorkload.targetPoints);
   const weekFillPct = Math.min(
     100,
@@ -621,19 +656,19 @@ export function App() {
   const firstMonth = getMonthStart(settings.horizonStartDate);
   const lastMonth = getMonthStart(horizonEnd);
   const periodLabel =
-    calendarView === 'week'
+    planTab === 'week'
       ? `${formatShortDate(selectedWeekStart)} – ${formatShortDate(weekEnd)}`
       : formatMonthYear(selectedMonthStart);
   const periodSubtitle =
-    calendarView === 'week'
+    planTab === 'week'
       ? 'Drag tasks between days, click a task for history, or use Move.'
       : 'Tasks grouped week by week. Click any task for history & next date.';
   const disablePrevPeriod =
-    calendarView === 'week'
+    planTab === 'week'
       ? selectedWeekStart <= firstWeek
       : selectedMonthStart <= firstMonth;
   const disableNextPeriod =
-    calendarView === 'week'
+    planTab === 'week'
       ? selectedWeekStart >= lastWeek
       : selectedMonthStart >= lastMonth;
 
@@ -650,12 +685,12 @@ export function App() {
     calendarSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const handlePrevPeriod = (fromBottom = false) => {
-    if (calendarView === 'week') selectWeek(addDays(selectedWeekStart, -7));
+    if (planTab === 'week') selectWeek(addDays(selectedWeekStart, -7));
     else selectMonth(addMonths(selectedMonthStart, -1));
     if (fromBottom) scrollToCalendarTop();
   };
   const handleNextPeriod = (fromBottom = false) => {
-    if (calendarView === 'week') selectWeek(addDays(selectedWeekStart, 7));
+    if (planTab === 'week') selectWeek(addDays(selectedWeekStart, 7));
     else selectMonth(addMonths(selectedMonthStart, 1));
     if (fromBottom) scrollToCalendarTop();
   };
@@ -667,8 +702,8 @@ export function App() {
     if (fromBottom) scrollToCalendarTop();
   };
 
-  const selectViewTab = (nextView: CalendarViewId) => {
-    if (nextView === 'week') {
+  const selectPlanTab = (nextTab: PlanTabId) => {
+    if (nextTab === 'week') {
       const selectedWeekEnd = addDays(selectedWeekStart, 6);
       const selectedMonthEnd = addDays(addMonths(selectedMonthStart, 1), -1);
       if (
@@ -677,26 +712,27 @@ export function App() {
       ) {
         selectWeek(getWeekStart(selectedMonthStart, settings.weekStartsOn));
       }
-    } else if (nextView === 'month') {
+    } else if (nextTab === 'month') {
       setSelectedMonthStart(getMonthStart(addDays(selectedWeekStart, 3)));
     }
-    setCalendarView(nextView);
+    setPlanTab(nextTab);
+    syncModeHash('plan', nextTab);
   };
 
   const handleTablistKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    const currentIdx = VIEW_TABS.findIndex((t) => t.id === calendarView);
+    const currentIdx = PLAN_TABS.findIndex((t) => t.id === planTab);
     if (currentIdx === -1) return;
     let nextIdx: number | null = null;
-    if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % VIEW_TABS.length;
+    if (e.key === 'ArrowRight') nextIdx = (currentIdx + 1) % PLAN_TABS.length;
     else if (e.key === 'ArrowLeft')
-      nextIdx = (currentIdx - 1 + VIEW_TABS.length) % VIEW_TABS.length;
+      nextIdx = (currentIdx - 1 + PLAN_TABS.length) % PLAN_TABS.length;
     else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = VIEW_TABS.length - 1;
+    else if (e.key === 'End') nextIdx = PLAN_TABS.length - 1;
 
     if (nextIdx !== null) {
       e.preventDefault();
-      const targetTab = VIEW_TABS[nextIdx];
-      selectViewTab(targetTab.id);
+      const targetTab = PLAN_TABS[nextIdx];
+      selectPlanTab(targetTab.id);
       tabRefs.current[nextIdx]?.focus();
     }
   };
@@ -704,8 +740,11 @@ export function App() {
   const activeFilterCount =
     (classFilter !== 'ALL' ? 1 : 0) +
     (cadenceFilter !== 'ALL' ? 1 : 0) +
-    (calendarView !== 'tasks' && statusFilter !== 'ALL' ? 1 : 0) +
+    (planTab !== 'tasks' && statusFilter !== 'ALL' ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0);
+
+  const showPlanPeriodNav =
+    appMode === 'plan' && (planTab === 'week' || planTab === 'month');
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -754,26 +793,59 @@ export function App() {
           <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-3">
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs sm:h-9 sm:w-9">
-                <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+                <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-                  <span className="sm:hidden">Schedule</span>
-                  <span className="hidden sm:inline">Recurring Schedule</span>
+                  <span className="sr-only sm:not-sr-only">Recurring Schedule</span>
                 </h1>
-                <div className="hidden flex-wrap items-center gap-2 text-xs text-slate-600 sm:flex">
-                  <span className="inline-flex items-center gap-1 text-emerald-700">
-                    <Database className="h-3.5 w-3.5" />
-                    Saved in this browser
-                  </span>
-                  <span aria-hidden="true">•</span>
-                  <span className="tabular-nums">
-                    {formatShortDate(settings.horizonStartDate)} –{' '}
-                    {formatShortDate(horizonEnd)} ({settings.horizonDays}d)
-                  </span>
-                </div>
+                {appMode === 'plan' && (
+                  <div className="hidden flex-wrap items-center gap-2 text-xs text-slate-600 lg:flex">
+                    <span className="inline-flex items-center gap-1 text-emerald-700">
+                      <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                      Saved in this browser
+                    </span>
+                    <span aria-hidden="true">•</span>
+                    <span className="tabular-nums">
+                      {formatShortDate(settings.horizonStartDate)} –{' '}
+                      {formatShortDate(horizonEnd)} ({settings.horizonDays}d)
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
+
+            <nav
+              aria-label="App mode"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-300 bg-slate-100 p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={appMode === 'today'}
+                onClick={() => switchAppMode('today')}
+                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                  appMode === 'today'
+                    ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                    : 'border-transparent text-slate-700 hover:text-slate-900'
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Today</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={appMode === 'plan'}
+                onClick={() => switchAppMode('plan')}
+                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                  appMode === 'plan'
+                    ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
+                    : 'border-transparent text-slate-700 hover:text-slate-900'
+                }`}
+              >
+                <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Plan</span>
+              </button>
+            </nav>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
@@ -791,51 +863,6 @@ export function App() {
                 <Undo2 className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only sm:not-sr-only">Undo</span>
               </button>
-
-              <details ref={planMenuRef} className="relative">
-                <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-9 sm:py-2 [&::-webkit-details-marker]:hidden">
-                  <span>Plan</span>
-                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-                </summary>
-                <div className="absolute right-0 z-40 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (planMenuRef.current) planMenuRef.current.open = false;
-                      nav.openAddTask();
-                    }}
-                    aria-label="Add task"
-                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
-                  >
-                    <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Add Task</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (planMenuRef.current) planMenuRef.current.open = false;
-                      nav.openCatalog('tasks');
-                    }}
-                    aria-label={`Tasks & Categories (${tasks.length})`}
-                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    <Tag className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-                    <span>Tasks &amp; Categories ({tasks.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (planMenuRef.current) planMenuRef.current.open = false;
-                      store.handleRebalanceFromToday();
-                    }}
-                    aria-label="Adjust upcoming tasks"
-                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    <Sparkles className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
-                    <span>Adjust upcoming tasks</span>
-                  </button>
-                </div>
-              </details>
 
               <button
                 type="button"
@@ -865,290 +892,6 @@ export function App() {
         </header>
 
         <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
-          {(overdueOccurrences.length > 0 || atRiskTasks.length > 0) &&
-            !(calendarView === 'today' && overdueOccurrences.length > 0) && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <Clock className="h-4 w-4 shrink-0 text-amber-700" />
-                <span className="font-semibold">
-                  {overdueOccurrences.length > 0
-                    ? `${overdueOccurrences.length} past-due ${
-                        overdueOccurrences.length === 1 ? 'task' : 'tasks'
-                      }`
-                    : 'Attention needed'}
-                </span>
-                {atRiskTasks.length > 0 && (
-                  <span className="rounded-full border border-rose-200 bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
-                    {atRiskTasks.length} missed 3+ times in a row
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={nav.openPastDue}
-                className="cursor-pointer rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/60"
-              >
-                Review & Catch Up
-              </button>
-            </div>
-          )}
-
-          <section
-            ref={calendarSectionRef}
-            className="scroll-mt-20 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
-          >
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              {calendarView === 'week' || calendarView === 'month' ? (
-                <PeriodNavBar
-                  mode={calendarView}
-                  label={periodLabel}
-                  subtitle={periodSubtitle}
-                  disablePrev={disablePrevPeriod}
-                  disableNext={disableNextPeriod}
-                  onPrev={() => handlePrevPeriod(false)}
-                  onToday={() => jumpToToday(false)}
-                  onNext={() => handleNextPeriod(false)}
-                  hideControlsOnMobile
-                />
-              ) : (
-                <div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {calendarView === 'today'
-                      ? 'Today Focus'
-                      : calendarView === 'tasks'
-                        ? 'Tasks & History'
-                        : 'Year Overview'}
-                  </h2>
-                  <p className="hidden text-xs text-slate-600 sm:block">
-                    {calendarView === 'today'
-                      ? "Today's due tasks, overdue catch-up, and upcoming 3-day preview."
-                      : calendarView === 'tasks'
-                        ? 'Inspect next scheduled dates, last completed dates, and totals.'
-                        : 'Conflict metrics, peak daily load, and year-at-a-glance activity.'}
-                  </p>
-                </div>
-              )}
-
-              <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-                <div
-                  role="tablist"
-                  aria-label="Schedule view"
-                  onKeyDown={handleTablistKeyDown}
-                  className="flex w-full flex-nowrap overflow-x-auto rounded-lg border border-slate-300 bg-white p-0.5 sm:inline-flex sm:w-auto sm:shrink-0"
-                >
-                  {VIEW_TABS.map((tab, idx) => {
-                    const selected = calendarView === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        ref={(el) => {
-                          tabRefs.current[idx] = el;
-                        }}
-                        type="button"
-                        role="tab"
-                        aria-selected={selected}
-                        tabIndex={selected ? 0 : -1}
-                        onClick={() => selectViewTab(tab.id)}
-                        className={`min-h-10 flex-1 shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap sm:min-h-11 sm:flex-none sm:px-3 ${
-                          selected
-                            ? 'bg-slate-900 text-white'
-                            : 'text-slate-700 hover:bg-slate-50'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {(calendarView === 'week' || calendarView === 'month') && (
-                  <div
-                    className="hidden w-[240px] shrink-0 flex-col gap-1 rounded-xl border border-slate-200 px-3.5 py-2 sm:flex"
-                    style={{ background: weekVisual.headerGradient }}
-                  >
-                    <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="font-semibold text-slate-800">
-                        {activeWorkload.title}
-                      </span>
-                      <span
-                        className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
-                      >
-                        {weekVisual.label}
-                      </span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
-                      <div
-                        className="h-full rounded-full transition-all duration-200"
-                        style={{
-                          width: `${activeWorkload.points > 0 ? Math.max(8, weekFillPct) : 0}%`,
-                          background: weekVisual.barGradient,
-                        }}
-                      />
-                    </div>
-                    <div className="tabular-nums flex justify-between text-[11px] font-medium text-slate-700">
-                      <span>
-                        {activeWorkload.count} tasks • {activeWorkload.points}/
-                        {activeWorkload.targetPoints} points
-                      </span>
-                      <span>{activeWorkload.fourWeekCount} 4-week</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Filter Toggle, Clear Shortcut & Mobile Persistent Undo */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setShowMobileFilters((v) => !v)}
-                  aria-expanded={showMobileFilters}
-                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
-                  <span>Filters</span>
-                  {activeFilterCount > 0 && (
-                    <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
-
-                {activeFilterCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClassFilter('ALL');
-                      setCadenceFilter('ALL');
-                      setStatusFilter('ALL');
-                      setSearchQuery('');
-                    }}
-                    className="inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  >
-                    Clear
-                  </button>
-                )}
-
-                {undoStack.length > 0 && !toast && (
-                  <button
-                    type="button"
-                    onClick={store.handleUndo}
-                    aria-label={`Undo: ${undoStack[0].label}`}
-                    title={`Undo: ${undoStack[0].label}`}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 sm:hidden"
-                  >
-                    <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Undo</span>
-                  </button>
-                )}
-              </div>
-              <span className="tabular-nums text-xs font-medium text-slate-600 sm:hidden">
-                {activeWorkload.count} tasks · {activeWorkload.points}/
-                {activeWorkload.targetPoints} pts
-              </span>
-            </div>
-
-            {/* Search & Category/Frequency/Status Filters */}
-            {showMobileFilters && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setClassFilter('ALL')}
-                  className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                    classFilter === 'ALL'
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  All categories
-                </button>
-                {distinctClasses.map((code) => {
-                  const cls = classes.find((c) => c.classCode === code);
-                  const color = cls?.colorHex ?? getDefaultClassColor(code);
-                  const active = classFilter === code;
-                  return (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => setClassFilter(code)}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
-                        active
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                      }`}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: color }}
-                      />
-                      {formatCategoryShortName(cls, code)}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
-                <div className="relative col-span-2 sm:col-span-1">
-                  <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400 sm:top-2" />
-                  <input
-                    ref={searchInputRef}
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search tasks (press /)"
-                    aria-label="Search tasks"
-                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-2.5 pl-8 text-base focus:border-indigo-500 focus:outline-none sm:w-44 sm:py-1.5 sm:text-xs"
-                  />
-                </div>
-
-                <select
-                  aria-label="Filter by frequency"
-                  value={cadenceFilter}
-                  onChange={(e) =>
-                    setCadenceFilter(e.target.value as 'ALL' | CadenceType)
-                  }
-                  className={`${
-                    calendarView === 'tasks' ? 'col-span-2 sm:col-span-1' : ''
-                  } w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs`}
-                >
-                  <option value="ALL">All frequencies</option>
-                  <option value="every_4_weeks">Every 4 Weeks</option>
-                  <option value="weekly">Weekly</option>
-                  <option value="biweekly">Biweekly</option>
-                  <option value="every_n_days">Every N Days</option>
-                  <option value="monthly">Monthly</option>
-                  <option value="quarterly">Quarterly</option>
-                  <option value="semi_annual">Semi-Annual</option>
-                  <option value="annual">Annual</option>
-                </select>
-
-                {calendarView !== 'tasks' && (
-                  <select
-                    aria-label="Filter by status"
-                    value={statusFilter}
-                    onChange={(e) =>
-                      setStatusFilter(e.target.value as 'ALL' | OccurrenceStatus)
-                    }
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs"
-                  >
-                    <option value="ALL">All Statuses</option>
-                    <option value="pending">To do</option>
-                    <option value="completed">Done</option>
-                    <option value="skipped">Skipped</option>
-                  </select>
-                )}
-              </div>
-              </div>
-            )}
-
-            {(calendarView === 'week' || calendarView === 'month') && tasks.length > 0 && (
-              <PeriodSnapshotStrip mode={calendarView} metrics={activeSnapshot} />
-            )}
-          </section>
-
-          {/* Clean-Slate Empty State */}
           {tasks.length === 0 ? (
             <EmptyScheduleState
               onAddFirstTask={nav.openAddTask}
@@ -1156,28 +899,365 @@ export function App() {
                 void store.handleApplyStarterPack(packId, 'replace')
               }
             />
-          ) : (
+          ) : appMode === 'today' ? (
             <>
-              {/* Main View Content */}
-              {calendarView === 'today' && (
-                <TodayFocusView
-                  todayIso={todayIso}
-                  occurrences={filteredOccurrences}
-                  overdueOccurrences={overdueOccurrences}
-                  tasks={tasks}
-                  classes={classes}
-                  settings={settings}
-                  taskAttentionMap={taskAttentionMap}
-                  onToggleComplete={store.handleToggleComplete}
-                  onToggleChecklistItem={store.handleToggleChecklistItem}
-                  onRequestSkip={nav.openSkipModal}
-                  onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
-                  onSelectTask={nav.openTaskDetail}
-                  onOpenPastDue={nav.openPastDue}
-                />
+              {atRiskTasks.length > 0 && overdueOccurrences.length === 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Clock className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <span className="font-semibold">Attention needed</span>
+                    <span className="rounded-full border border-rose-200 bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                      {atRiskTasks.length} missed 3+ times in a row
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={nav.openPastDue}
+                    className="cursor-pointer rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/60"
+                  >
+                    Review &amp; Catch Up
+                  </button>
+                </div>
               )}
 
-              {calendarView === 'week' && (
+              {undoStack.length > 0 && !toast && (
+                <div className="flex justify-end sm:hidden">
+                  <button
+                    type="button"
+                    onClick={store.handleUndo}
+                    aria-label={`Undo: ${undoStack[0].label}`}
+                    title={`Undo: ${undoStack[0].label}`}
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                  >
+                    <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Undo</span>
+                  </button>
+                </div>
+              )}
+
+              <TodayFocusView
+                todayIso={todayIso}
+                occurrences={occurrences}
+                overdueOccurrences={overdueOccurrences}
+                tasks={tasks}
+                classes={classes}
+                settings={settings}
+                taskAttentionMap={taskAttentionMap}
+                onToggleComplete={store.handleToggleComplete}
+                onToggleChecklistItem={store.handleToggleChecklistItem}
+                onRequestSkip={nav.openSkipModal}
+                onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
+                onSelectTask={nav.openTaskDetail}
+                onOpenPastDue={nav.openPastDue}
+                onOpenPlan={(tab) => switchAppMode('plan', tab ?? 'week')}
+              />
+            </>
+          ) : (
+            <>
+              {(overdueOccurrences.length > 0 || atRiskTasks.length > 0) && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Clock className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <span className="font-semibold">
+                      {overdueOccurrences.length > 0
+                        ? `${overdueOccurrences.length} past-due ${
+                            overdueOccurrences.length === 1 ? 'task' : 'tasks'
+                          }`
+                        : 'Attention needed'}
+                    </span>
+                    {atRiskTasks.length > 0 && (
+                      <span className="rounded-full border border-rose-200 bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                        {atRiskTasks.length} missed 3+ times in a row
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={nav.openPastDue}
+                    className="cursor-pointer rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/60"
+                  >
+                    Review &amp; Catch Up
+                  </button>
+                </div>
+              )}
+
+              <section
+                ref={calendarSectionRef}
+                className="scroll-mt-20 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
+              >
+                {/* Row 1: Plan tabs + Planning Actions toolbar */}
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                  <div
+                    role="tablist"
+                    aria-label="Schedule view"
+                    onKeyDown={handleTablistKeyDown}
+                    className="flex w-full flex-nowrap overflow-x-auto rounded-lg border border-slate-300 bg-white p-0.5 sm:inline-flex sm:w-auto sm:shrink-0"
+                  >
+                    {PLAN_TABS.map((tab, idx) => {
+                      const selected = planTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          ref={(el) => {
+                            tabRefs.current[idx] = el;
+                          }}
+                          type="button"
+                          role="tab"
+                          aria-selected={selected}
+                          tabIndex={selected ? 0 : -1}
+                          onClick={() => selectPlanTab(tab.id)}
+                          className={`min-h-10 flex-1 shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap sm:min-h-11 sm:flex-none sm:px-3.5 ${
+                            selected
+                              ? 'bg-slate-900 text-white'
+                              : 'text-slate-700 hover:bg-slate-50'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={nav.openAddTask}
+                      aria-label="Add task"
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span className="sm:hidden">Add</span>
+                      <span className="hidden sm:inline">Add Task</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => nav.openCatalog('classes')}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    >
+                      <Layers className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                      <span>Categories</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={store.handleRebalanceFromToday}
+                      aria-label="Rebalance upcoming tasks"
+                      title="Rebalance upcoming tasks"
+                      className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                      <span className="hidden lg:inline">Rebalance</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Row 2: Period navigation & workload (Week / Month only) */}
+                {showPlanPeriodNav && (
+                  <div className="flex flex-col gap-3 border-t border-slate-100 pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                    <PeriodNavBar
+                      mode={planTab === 'week' ? 'week' : 'month'}
+                      label={periodLabel}
+                      subtitle={periodSubtitle}
+                      disablePrev={disablePrevPeriod}
+                      disableNext={disableNextPeriod}
+                      onPrev={() => handlePrevPeriod(false)}
+                      onToday={() => jumpToToday(false)}
+                      onNext={() => handleNextPeriod(false)}
+                      hideControlsOnMobile
+                    />
+
+                    <div
+                      className="hidden w-[240px] shrink-0 flex-col gap-1 rounded-xl border border-slate-200 px-3.5 py-2 sm:flex"
+                      style={{ background: weekVisual.headerGradient }}
+                    >
+                      <div className="flex items-center justify-between gap-3 text-xs">
+                        <span className="font-semibold text-slate-800">
+                          {activeWorkload.title}
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
+                        >
+                          {weekVisual.label}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
+                        <div
+                          className="h-full rounded-full transition-all duration-200"
+                          style={{
+                            width: `${activeWorkload.points > 0 ? Math.max(8, weekFillPct) : 0}%`,
+                            background: weekVisual.barGradient,
+                          }}
+                        />
+                      </div>
+                      <div className="tabular-nums flex justify-between text-[11px] font-medium text-slate-700">
+                        <span>
+                          {activeWorkload.count} tasks • {activeWorkload.points}/
+                          {activeWorkload.targetPoints} points
+                        </span>
+                        <span>{activeWorkload.fourWeekCount} 4-week</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Row 3: Filter Toggle, Clear Shortcut & Mobile Persistent Undo */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowMobileFilters((v) => !v)}
+                      aria-expanded={showMobileFilters}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                      <span>Filters</span>
+                      {activeFilterCount > 0 && (
+                        <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          {activeFilterCount}
+                        </span>
+                      )}
+                    </button>
+
+                    {activeFilterCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setClassFilter('ALL');
+                          setCadenceFilter('ALL');
+                          setStatusFilter('ALL');
+                          setSearchQuery('');
+                        }}
+                        className="inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        Clear
+                      </button>
+                    )}
+
+                    {undoStack.length > 0 && !toast && (
+                      <button
+                        type="button"
+                        onClick={store.handleUndo}
+                        aria-label={`Undo: ${undoStack[0].label}`}
+                        title={`Undo: ${undoStack[0].label}`}
+                        className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 sm:hidden"
+                      >
+                        <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Undo</span>
+                      </button>
+                    )}
+                  </div>
+                  {showPlanPeriodNav && (
+                    <span className="tabular-nums text-xs font-medium text-slate-600 sm:hidden">
+                      {activeWorkload.count} tasks · {activeWorkload.points}/
+                      {activeWorkload.targetPoints} pts
+                    </span>
+                  )}
+                </div>
+
+                {/* Search & Category/Frequency/Status Filters */}
+                {showMobileFilters && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setClassFilter('ALL')}
+                        className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                          classFilter === 'ALL'
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        All categories
+                      </button>
+                      {distinctClasses.map((code) => {
+                        const cls = classes.find((c) => c.classCode === code);
+                        const color = cls?.colorHex ?? getDefaultClassColor(code);
+                        const active = classFilter === code;
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            onClick={() => setClassFilter(code)}
+                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                              active
+                                ? 'border-slate-900 bg-slate-900 text-white'
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: color }}
+                            />
+                            {formatCategoryShortName(cls, code)}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
+                      <div className="relative col-span-2 sm:col-span-1">
+                        <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400 sm:top-2" />
+                        <input
+                          ref={searchInputRef}
+                          type="search"
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          placeholder="Search tasks (press /)"
+                          aria-label="Search tasks"
+                          className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-2.5 pl-8 text-base focus:border-indigo-500 focus:outline-none sm:w-44 sm:py-1.5 sm:text-xs"
+                        />
+                      </div>
+
+                      <select
+                        aria-label="Filter by frequency"
+                        value={cadenceFilter}
+                        onChange={(e) =>
+                          setCadenceFilter(e.target.value as 'ALL' | CadenceType)
+                        }
+                        className={`${
+                          planTab === 'tasks' ? 'col-span-2 sm:col-span-1' : ''
+                        } w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs`}
+                      >
+                        <option value="ALL">All frequencies</option>
+                        <option value="every_4_weeks">Every 4 Weeks</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="biweekly">Biweekly</option>
+                        <option value="every_n_days">Every N Days</option>
+                        <option value="monthly">Monthly</option>
+                        <option value="quarterly">Quarterly</option>
+                        <option value="semi_annual">Semi-Annual</option>
+                        <option value="annual">Annual</option>
+                      </select>
+
+                      {planTab !== 'tasks' && (
+                        <select
+                          aria-label="Filter by status"
+                          value={statusFilter}
+                          onChange={(e) =>
+                            setStatusFilter(e.target.value as 'ALL' | OccurrenceStatus)
+                          }
+                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs"
+                        >
+                          <option value="ALL">All Statuses</option>
+                          <option value="pending">To do</option>
+                          <option value="completed">Done</option>
+                          <option value="skipped">Skipped</option>
+                        </select>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {showPlanPeriodNav && (
+                  <PeriodSnapshotStrip
+                    mode={planTab === 'week' ? 'week' : 'month'}
+                    metrics={activeSnapshot}
+                  />
+                )}
+              </section>
+
+              {planTab === 'week' && (
             <>
               <WeeklyCalendar
                 weekStart={selectedWeekStart}
@@ -1212,7 +1292,7 @@ export function App() {
             </>
           )}
 
-          {calendarView === 'month' && (
+          {planTab === 'month' && (
             <>
               <MonthCalendar
                 monthStart={selectedMonthStart}
@@ -1231,7 +1311,7 @@ export function App() {
                 onDropMove={store.handleDropMove}
                 onSelectWeek={(weekStart) => {
                   selectWeek(weekStart);
-                  setCalendarView('week');
+                  selectPlanTab('week');
                 }}
               />
 
@@ -1250,7 +1330,7 @@ export function App() {
             </>
           )}
 
-          {calendarView === 'tasks' && (
+          {planTab === 'tasks' && (
             <TasksOverviewPanel
               tasks={tasks}
               classes={classes}
@@ -1262,12 +1342,10 @@ export function App() {
               cadenceFilter={cadenceFilter}
               onSelectTask={nav.openTaskDetail}
               onToggleComplete={store.handleToggleComplete}
-              onOpenAddTask={nav.openAddTask}
-              onOpenCategories={() => nav.openCatalog('classes')}
             />
           )}
 
-          {calendarView === 'overview' && (
+          {planTab === 'overview' && (
             <div className="space-y-3 sm:space-y-4">
               <section
                 aria-label="Schedule overview"
@@ -1340,7 +1418,7 @@ export function App() {
                   selectedWeekStart={selectedWeekStart}
                   onSelectWeek={(weekStart) => {
                     selectWeek(weekStart);
-                    setCalendarView('week');
+                    selectPlanTab('week');
                   }}
                 />
               </React.Suspense>
@@ -1372,7 +1450,7 @@ export function App() {
         {/* Compact Footer */}
         <footer
           className={`mx-auto max-w-[1440px] px-3 pt-1 sm:px-6 sm:pt-2 sm:pb-6 ${
-            calendarView === 'week' || calendarView === 'month'
+            showPlanPeriodNav
               ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
               : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
           }`}
@@ -1408,8 +1486,8 @@ export function App() {
           </div>
         </footer>
 
-        {/* Mobile Compact Bottom Navigation Bar (Week & Month views only) */}
-        {(calendarView === 'week' || calendarView === 'month') && (
+        {/* Mobile Compact Bottom Navigation Bar (Plan Week & Month views only) */}
+        {showPlanPeriodNav && (
           <div
             aria-label="Mobile quick navigation"
             className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-full border border-slate-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur-xs md:hidden"
@@ -1418,7 +1496,7 @@ export function App() {
               type="button"
               disabled={disablePrevPeriod}
               onClick={() => handlePrevPeriod(true)}
-              aria-label={calendarView === 'week' ? 'Previous week' : 'Previous month'}
+              aria-label={planTab === 'week' ? 'Previous week' : 'Previous month'}
               className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 disabled:opacity-40"
             >
               <ChevronLeft className="h-5 w-5" />
@@ -1437,7 +1515,7 @@ export function App() {
               type="button"
               disabled={disableNextPeriod}
               onClick={() => handleNextPeriod(true)}
-              aria-label={calendarView === 'week' ? 'Next week' : 'Next month'}
+              aria-label={planTab === 'week' ? 'Next week' : 'Next month'}
               className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 disabled:opacity-40"
             >
               <ChevronRight className="h-5 w-5" />

@@ -19,6 +19,7 @@ import type {
 } from '../types/schedule';
 import { addDays, formatFullDate, formatShortDate } from '../utils/dates';
 import { getLoadVisual } from '../utils/loadGradient';
+import type { PlanTabId } from '../utils/mobileRoute';
 import type { TaskAttention } from '../utils/taskAttention';
 import { CategoryBadge } from './CategoryBadge';
 
@@ -36,6 +37,7 @@ interface TodayFocusViewProps {
   onOpenMoveModal: (occurrence: TaskOccurrence) => void;
   onSelectTask: (taskId: string) => void;
   onOpenPastDue: () => void;
+  onOpenPlan?: (tab?: PlanTabId) => void;
 }
 
 /**
@@ -56,6 +58,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
   onOpenMoveModal,
   onSelectTask,
   onOpenPastDue,
+  onOpenPlan,
 }) => {
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const classMap = React.useMemo(
@@ -95,6 +98,12 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
     [occurrences, todayIso, nextThreeEnd, taskMap],
   );
 
+  const todayActiveCount = todayOccurrences.filter(
+    (o) => o.status !== 'skipped',
+  ).length;
+  const todaySkippedCount = todayOccurrences.filter(
+    (o) => o.status === 'skipped',
+  ).length;
   const todayActivePoints = todayOccurrences
     .filter((o) => o.status !== 'skipped')
     .reduce((sum, o) => sum + (taskMap.get(o.taskId)?.effortWeight ?? 1), 0);
@@ -102,6 +111,19 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
     (o) => o.status === 'completed',
   ).length;
   const todayPendingCount = todayOccurrences.filter((o) => o.status === 'pending').length;
+
+  const summarySubtitle =
+    todayPendingCount > 0
+      ? `${todayPendingCount} left to do · ${todayCompletedCount} done${
+          todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''
+        }`
+      : todayCompletedCount > 0
+        ? `All ${todayCompletedCount} ${
+            todayCompletedCount === 1 ? 'task' : 'tasks'
+          } done today!${todaySkippedCount > 0 ? ` (${todaySkippedCount} skipped)` : ''}`
+        : todaySkippedCount > 0
+          ? `All clear for today · ${todaySkippedCount} skipped`
+          : 'No tasks scheduled today—enjoy the breathing room.';
 
   const loadVisual = getLoadVisual(todayActivePoints, settings.dailyCapacityPoints);
   const fillPct = Math.min(
@@ -132,20 +154,15 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
             <h2 className="mt-1.5 text-lg font-bold text-slate-900">
               {formatFullDate(todayIso)}
             </h2>
-            <p className="mt-0.5 text-xs text-slate-700">
-              {todayPendingCount === 0
-                ? todayOccurrences.length > 0
-                  ? `All ${todayCompletedCount} tasks for today are done!`
-                  : 'No tasks scheduled today—enjoy the breathing room.'
-                : `${todayPendingCount} left to do · ${todayCompletedCount} done today`}
-            </p>
+            <p className="mt-0.5 text-xs text-slate-700">{summarySubtitle}</p>
           </div>
 
-          <div className="w-full max-w-[240px] rounded-xl border border-slate-200/80 bg-white/85 px-3.5 py-2.5 backdrop-blur-xs">
-            <div className="tabular-nums flex items-center justify-between text-xs font-semibold text-slate-800">
-              <span>Daily effort</span>
+          <div className="w-full max-w-[260px] rounded-xl border border-slate-200/80 bg-white/85 px-3.5 py-2.5 backdrop-blur-xs">
+            <div className="tabular-nums flex items-center justify-between gap-2 text-xs font-semibold text-slate-800">
+              <span>Today&apos;s effort</span>
               <span>
-                {todayActivePoints} / {settings.dailyCapacityPoints} pts
+                {todayActiveCount} {todayActiveCount === 1 ? 'task' : 'tasks'} ·{' '}
+                {todayActivePoints}/{settings.dailyCapacityPoints} pts
               </span>
             </div>
             <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
@@ -238,13 +255,25 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
               );
             })}
           </div>
+          {overdueOccurrences.length > 5 && (
+            <div className="mt-2.5 flex justify-end">
+              <button
+                type="button"
+                onClick={onOpenPastDue}
+                className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100/70"
+              >
+                View all {overdueOccurrences.length} overdue
+              </button>
+            </div>
+          )}
         </section>
       )}
 
       {/* Today's Tasks */}
       <section aria-label="Today's scheduled tasks" className="space-y-2.5">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-          Scheduled for today ({todayOccurrences.length})
+          Scheduled for today ({todayActiveCount}
+          {todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''})
         </h3>
 
         {todayOccurrences.length === 0 ? (
@@ -255,8 +284,17 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
             </p>
             <p className="mt-1 text-xs text-slate-600">
               Nothing due on {formatShortDate(todayIso)}. Check upcoming items below or
-              switch to Week view.
+              open Plan to adjust your week.
             </p>
+            {onOpenPlan && (
+              <button
+                type="button"
+                onClick={() => onOpenPlan('week')}
+                className="mt-3 inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Open Week in Plan
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -405,9 +443,20 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
           aria-label="Coming up in the next 3 days"
           className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
         >
-          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
-            <CalendarClock className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-            <span>Up next (next 3 days)</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
+              <CalendarClock className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+              <span>Up next (next 3 days)</span>
+            </div>
+            {onOpenPlan && (
+              <button
+                type="button"
+                onClick={() => onOpenPlan('week')}
+                className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+              >
+                Plan week →
+              </button>
+            )}
           </div>
           <ul className="mt-3 divide-y divide-slate-100">
             {upNextOccurrences.map((occ) => {

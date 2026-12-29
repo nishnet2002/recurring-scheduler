@@ -1,5 +1,13 @@
 export type CalendarTab = 'week' | 'month' | 'tasks' | 'overview';
 
+export type AppMode = 'today' | 'plan';
+export type PlanTabId = 'week' | 'month' | 'tasks' | 'overview';
+
+export interface HomeModeRoute {
+  mode: AppMode;
+  planTab: PlanTabId;
+}
+
 export type AppRoute =
   | { kind: 'home' }
   | { kind: 'catalog'; editTaskId?: string }
@@ -77,4 +85,34 @@ function safeDecode(value: string): string {
   } catch {
     return value;
   }
+}
+
+const VALID_PLAN_TABS = new Set<PlanTabId>(['week', 'month', 'tasks', 'overview']);
+
+export function serializeHomeModeHash(mode: AppMode, planTab: PlanTabId): string {
+  if (mode === 'today') return '#/today';
+  return planTab === 'week' ? '#/plan' : `#/plan/${planTab}`;
+}
+
+export function parseHomeModeHash(hash: string): HomeModeRoute | null {
+  const cleaned = hash.startsWith('#') ? hash.slice(1) : hash;
+  if (!cleaned || cleaned === '/') return null;
+
+  const [pathPart] = cleaned.split('?');
+  const parts = pathPart.split('/').filter(Boolean);
+  if (parts.length === 0) return null;
+
+  const [head, second] = parts;
+  if (head === 'today') {
+    return { mode: 'today', planTab: 'week' };
+  }
+  if (head === 'plan') {
+    const planTab =
+      second && VALID_PLAN_TABS.has(second as PlanTabId)
+        ? (second as PlanTabId)
+        : 'week';
+    return { mode: 'plan', planTab };
+  }
+
+  return null;
 }
