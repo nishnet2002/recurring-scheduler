@@ -68,6 +68,7 @@ import {
   getWeekDates,
   getWeekStart,
   maxISO,
+  minISO,
 } from './utils/dates';
 import { getLoadVisual } from './utils/loadGradient';
 import {
@@ -403,7 +404,8 @@ export function App() {
     onJumpToday: () => {
       if (!settings) return;
       if (appMode === 'plan' && (planTab === 'week' || planTab === 'month')) {
-        const today = maxISO(todayIso, settings.horizonStartDate);
+        const end = addDays(settings.horizonStartDate, settings.horizonDays - 1);
+        const today = minISO(maxISO(todayIso, settings.horizonStartDate), end);
         setSelectedWeekStart(getWeekStart(today, settings.weekStartsOn));
         setSelectedMonthStart(getMonthStart(today));
         setScrollToTodaySignal((n) => n + 1);
@@ -695,11 +697,13 @@ export function App() {
     if (fromBottom) scrollToCalendarTop();
   };
   const jumpToToday = (fromBottom = false) => {
-    const today = maxISO(todayIso, settings.horizonStartDate);
-    selectWeek(getWeekStart(today, settings.weekStartsOn));
-    setSelectedMonthStart(getMonthStart(today));
+    const targetToday = minISO(maxISO(todayIso, settings.horizonStartDate), horizonEnd);
+    setSelectedWeekStart(getWeekStart(targetToday, settings.weekStartsOn));
+    setSelectedMonthStart(getMonthStart(targetToday));
     setScrollToTodaySignal((n) => n + 1);
-    if (fromBottom) scrollToCalendarTop();
+    if (fromBottom && (planTab !== 'month' || targetToday !== todayIso)) {
+      scrollToCalendarTop();
+    }
   };
 
   const selectPlanTab = (nextTab: PlanTabId) => {
@@ -713,7 +717,12 @@ export function App() {
         selectWeek(getWeekStart(selectedMonthStart, settings.weekStartsOn));
       }
     } else if (nextTab === 'month') {
-      setSelectedMonthStart(getMonthStart(addDays(selectedWeekStart, 3)));
+      const selectedWeekEnd = addDays(selectedWeekStart, 6);
+      if (selectedWeekStart <= todayIso && todayIso <= selectedWeekEnd) {
+        setSelectedMonthStart(getMonthStart(todayIso));
+      } else {
+        setSelectedMonthStart(getMonthStart(addDays(selectedWeekStart, 3)));
+      }
     }
     setPlanTab(nextTab);
     syncModeHash('plan', nextTab);
@@ -1303,6 +1312,7 @@ export function App() {
                 settings={settings}
                 todayIso={todayIso}
                 taskAttentionMap={taskAttentionMap}
+                scrollToTodaySignal={scrollToTodaySignal}
                 onToggleComplete={store.handleToggleComplete}
                 onRequestSkip={nav.openSkipModal}
                 onTogglePin={store.handleTogglePin}

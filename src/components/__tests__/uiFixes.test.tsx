@@ -933,4 +933,76 @@ describe('UI fixes regression checks', () => {
     );
     expect(emptyHtml).toContain('Open Week in Plan');
   });
+
+  it('preserves real category labels in AddTaskModal dropdown and marks today cell in MonthCalendar', () => {
+    const customClasses = [
+      {
+        classCode: '1',
+        name: 'Home Maintenance',
+        colorHex: '#4F46E5',
+        description: '',
+      },
+      {
+        classCode: 'HEALTH',
+        name: 'Health & Fitness',
+        colorHex: '#047857',
+        description: '',
+      },
+    ];
+    const existingWithOrphan = [
+      {
+        ...tasks[0],
+        id: '1H1',
+        classCode: '1',
+        label: 'Replace filter',
+      },
+      {
+        ...tasks[0],
+        id: 'HE1',
+        classCode: 'HEALTH',
+        label: 'Annual physical',
+      },
+      {
+        ...tasks[0],
+        id: 'OR1',
+        classCode: 'ORPHAN',
+        label: 'Unlisted task',
+      },
+    ];
+
+    const addHtml = renderToStaticMarkup(
+      <AddTaskModal
+        isOpen
+        onClose={vi.fn()}
+        existingTasks={existingWithOrphan}
+        classes={customClasses}
+        horizonStartDate={START_DATE}
+        onAddTask={vi.fn()}
+      />,
+    );
+    expect(addHtml).toContain('>Home Maintenance</option>');
+    expect(addHtml).toContain('>Health &amp; Fitness</option>');
+    expect(addHtml).not.toContain('>Category 1</option>');
+    expect(addHtml).not.toContain('>Category HEALTH</option>');
+    expect(addHtml).toContain('>Category ORPHAN</option>');
+
+    const monthHtml = renderToStaticMarkup(
+      <MonthCalendar
+        monthStart="2026-12-01"
+        occurrences={sampleOccurrences}
+        allOccurrences={sampleOccurrences}
+        tasks={tasks}
+        classes={classes}
+        settings={settings}
+        todayIso="2026-12-17"
+        scrollToTodaySignal={1}
+        onToggleComplete={vi.fn()}
+        onRequestSkip={vi.fn()}
+        onTogglePin={vi.fn()}
+        onOpenMoveModal={vi.fn()}
+      />,
+    );
+    expect(monthHtml).toContain('data-today-cell="true"');
+    expect(monthHtml).toContain('scroll-mt-24');
+  });
 });

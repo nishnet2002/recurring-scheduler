@@ -42,6 +42,7 @@ interface MonthCalendarProps {
   settings: ScheduleSettings;
   todayIso?: string;
   taskAttentionMap?: Map<string, TaskAttention>;
+  scrollToTodaySignal?: number;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
   onRequestSkip: (occurrence: TaskOccurrence) => void;
   onTogglePin: (occurrence: TaskOccurrence) => void;
@@ -60,6 +61,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   settings,
   todayIso,
   taskAttentionMap,
+  scrollToTodaySignal = 0,
   onToggleComplete,
   onRequestSkip,
   onTogglePin,
@@ -71,8 +73,24 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   const [expandedOccId, setExpandedOccId] = React.useState<string | null>(null);
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
+  const todayCellRef = React.useRef<HTMLDivElement | null>(null);
+  const lastHandledSignalRef = React.useRef(scrollToTodaySignal);
   const today = todayIso ?? getTodayISO();
   const dates = React.useMemo(() => getMonthDates(monthStart), [monthStart]);
+
+  React.useEffect(() => {
+    if (scrollToTodaySignal <= lastHandledSignalRef.current) return;
+    lastHandledSignalRef.current = scrollToTodaySignal;
+    if (typeof window === 'undefined') return;
+    if (!dates.includes(today) || !todayCellRef.current) return;
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    todayCellRef.current.scrollIntoView({
+      block: 'center',
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    });
+  }, [today, dates, scrollToTodaySignal]);
   const taskMap = React.useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const classMap = React.useMemo(
     () => new Map(classes.map((item) => [item.classCode, item])),
@@ -266,6 +284,8 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                   return (
                     <div
                       key={date}
+                      ref={isToday ? todayCellRef : undefined}
+                      data-today-cell={isToday ? 'true' : undefined}
                       onDragOver={(e) => {
                         if (!onDropMove || !draggingOcc || draggingOcc.scheduledDate === date) return;
                         e.preventDefault();
@@ -283,7 +303,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         setDraggingId(null);
                         if (occId) onDropMove(occId, date);
                       }}
-                      className={`relative flex min-h-28 flex-col transition-colors duration-150 sm:min-h-36 ${dropZoneClass} ${
+                      className={`relative flex min-h-28 scroll-mt-24 flex-col transition-colors duration-150 sm:min-h-36 ${dropZoneClass} ${
                         isToday && !isDragOver ? 'ring-2 ring-inset ring-indigo-600/80' : ''
                       }`}
                     >
