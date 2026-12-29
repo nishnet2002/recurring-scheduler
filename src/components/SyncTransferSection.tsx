@@ -545,7 +545,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 onClick={() => void handleDownloadEncrypted()}
                 className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
               >
-                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                 Export Encrypted
               </button>
               <button
@@ -554,7 +554,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 onClick={() => encFileRef.current?.click()}
                 className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45"
               >
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Import &amp; Merge Encrypted
               </button>
               <input
