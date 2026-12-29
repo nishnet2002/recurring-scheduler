@@ -474,6 +474,27 @@ export async function clearAutoBackupFileHandle(
 }
 
 /**
+ * Pure helper that toggles a single mini-checklist step on an occurrence without
+ * mutating the input record or arrays.
+ */
+export function applyChecklistItemToggle(
+  occurrence: TaskOccurrence,
+  itemId: string,
+  updatedAt: string,
+): TaskOccurrence {
+  const currentIds = occurrence.completedChecklistIds ?? [];
+  const exists = currentIds.includes(itemId);
+  const nextIds = exists
+    ? currentIds.filter((id) => id !== itemId)
+    : [...currentIds, itemId];
+  return {
+    ...occurrence,
+    completedChecklistIds: nextIds.length > 0 ? nextIds : undefined,
+    updatedAt,
+  };
+}
+
+/**
  * Granular single-row update for Done/Pin/Note toggles without clearing tables.
  */
 export async function updateOccurrenceRecord(
@@ -484,6 +505,53 @@ export async function updateOccurrenceRecord(
     await targetDb.occurrences.put(occurrence);
     await targetDb.meta.put({ key: 'lastSavedAt', value: new Date().toISOString() });
   });
+}
+
+/**
+ * Atomic read-modify-write toggle for a single mini-checklist step inside one
+ * IndexedDB transaction so rapid concurrent toggles cannot overwrite each other.
+ */
+export async function toggleOccurrenceChecklistItem(
+  occurrenceId: string,
+  itemId: string,
+  updatedAt = new Date().toISOString(),
+  targetDb: RecurringSchedulerDB = db,
+): Promise<TaskOccurrence | null> {
+  let updated: TaskOccurrence | null = null;
+  await targetDb.transaction('rw', targetDb.occurrences, targetDb.meta, async () => {
+    const existing = await targetDb.occurrences.get(occurrenceId);
+    if (!existing) return;
+    updated = applyChecklistItemToggle(existing, itemId, updatedAt);
+    await targetDb.occurrences.put(updated);
+    await targetDb.meta.put({ key: 'lastSavedAt', value: updatedAt });
+  });
+  return updated;
+}
+
+/**
+ * Atomic read-modify-write patch for single-occurrence fields (status, pin, note,
+ * scheduledDate) so concurrent updates to unrelated fields such as
+ * completedChecklistIds are never clobbered by stale closures.
+ */
+export async function patchOccurrenceRecord(
+  occurrenceId: string,
+  patch: Partial<Omit<TaskOccurrence, 'occurrenceId'>>,
+  targetDb: RecurringSchedulerDB = db,
+): Promise<TaskOccurrence | null> {
+  let updated: TaskOccurrence | null = null;
+  const savedAt = patch.updatedAt ?? new Date().toISOString();
+  await targetDb.transaction('rw', targetDb.occurrences, targetDb.meta, async () => {
+    const existing = await targetDb.occurrences.get(occurrenceId);
+    if (!existing) return;
+    updated = {
+      ...existing,
+      ...patch,
+      updatedAt: savedAt,
+    };
+    await targetDb.occurrences.put(updated);
+    await targetDb.meta.put({ key: 'lastSavedAt', value: savedAt });
+  });
+  return updated;
 }
 
 /**
