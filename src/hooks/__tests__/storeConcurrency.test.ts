@@ -8,6 +8,7 @@ import {
 import {
   RecurringSchedulerDB,
   applyChecklistItemToggle,
+  applyOccurrenceWriteBatch,
   initializeOrLoadState,
   patchOccurrenceRecord,
   toggleOccurrenceChecklistItem,
@@ -333,6 +334,81 @@ describe('Store and IndexedDB concurrency (rapid checklist & occurrence mutation
     const counter = await testDb.meta.get('changesSinceBackup');
     expect(stored?.completedChecklistIds?.slice().sort()).toEqual(['s1', 's2', 's3']);
     expect(counter?.value).toBe(3);
+
+    await testDb.delete();
+  });
+
+  it('applies mixed checklist toggles and field patches across occurrences in one atomic batch without resurrecting deleted rows', async () => {
+    const testDb = new RecurringSchedulerDB(`test_write_batch_${Date.now()}_${Math.random()}`);
+    const initial = await initializeOrLoadState(testDb);
+    const occAId = initial.occurrences[0].occurrenceId;
+    const occBId = initial.occurrences[1].occurrenceId;
+    const deletedId = initial.occurrences[2].occurrenceId;
+    await testDb.occurrences.delete(deletedId);
+
+    const res = await applyOccurrenceWriteBatch(
+      [
+        {
+          kind: 'toggle-checklist',
+          occurrenceId: occAId,
+          itemId: 's1',
+          updatedAt: '2026-12-29T13:00:00.001Z',
+        },
+        {
+          kind: 'toggle-checklist',
+          occurrenceId: occAId,
+          itemId: 's2',
+          updatedAt: '2026-12-29T13:00:00.002Z',
+        },
+        {
+          kind: 'toggle-checklist',
+          occurrenceId: occAId,
+          itemId: 's1',
+          updatedAt: '2026-12-29T13:00:00.003Z',
+        },
+        {
+          kind: 'patch',
+          occurrenceId: occAId,
+          patch: {
+            status: 'completed',
+            completedAt: '2026-12-29T13:00:00.004Z',
+            updatedAt: '2026-12-29T13:00:00.004Z',
+          },
+        },
+        {
+          kind: 'patch',
+          occurrenceId: occBId,
+          patch: {
+            isPinned: true,
+            note: 'Batched note',
+            updatedAt: '2026-12-29T13:00:00.005Z',
+          },
+        },
+        {
+          kind: 'toggle-checklist',
+          occurrenceId: deletedId,
+          itemId: 'ghost',
+          updatedAt: '2026-12-29T13:00:00.006Z',
+        },
+      ],
+      testDb,
+      { incrementChanges: true },
+    );
+
+    expect(res.appliedCount).toBe(5);
+    expect(res.changesSinceBackup).toBe(5);
+
+    const storedA = await testDb.occurrences.get(occAId);
+    const storedB = await testDb.occurrences.get(occBId);
+    const storedDeleted = await testDb.occurrences.get(deletedId);
+    const counter = await testDb.meta.get('changesSinceBackup');
+
+    expect(storedA?.completedChecklistIds).toEqual(['s2']);
+    expect(storedA?.status).toBe('completed');
+    expect(storedB?.isPinned).toBe(true);
+    expect(storedB?.note).toBe('Batched note');
+    expect(storedDeleted).toBeUndefined();
+    expect(counter?.value).toBe(5);
 
     await testDb.delete();
   });

@@ -565,6 +565,99 @@ export async function patchOccurrenceRecord(
   return updated;
 }
 
+export type OccurrenceWriteOp =
+  | {
+      kind: 'toggle-checklist';
+      occurrenceId: string;
+      itemId: string;
+      updatedAt: string;
+    }
+  | {
+      kind: 'patch';
+      occurrenceId: string;
+      patch: Partial<Omit<TaskOccurrence, 'occurrenceId'>> & { updatedAt: string };
+    };
+
+/**
+ * Applies a batch of single-occurrence mutations (checklist toggles and field
+ * patches) atomically in a single IndexedDB readwrite transaction, preserving
+ * exact operation order, never resurrecting deleted rows, and incrementing
+ * changesSinceBackup once by the number of applied operations.
+ */
+export async function applyOccurrenceWriteBatch(
+  ops: ReadonlyArray<OccurrenceWriteOp>,
+  targetDb: RecurringSchedulerDB = db,
+  options?: { incrementChanges?: boolean },
+): Promise<{ appliedCount: number; changesSinceBackup?: number }> {
+  if (ops.length === 0) return { appliedCount: 0 };
+
+  let appliedCount = 0;
+  let changesSinceBackup: number | undefined;
+
+  await targetDb.transaction('rw', targetDb.occurrences, targetDb.meta, async () => {
+    const uniqueIds = Array.from(new Set(ops.map((op) => op.occurrenceId)));
+    const existingRows = await targetDb.occurrences.bulkGet(uniqueIds);
+    const byId = new Map<string, TaskOccurrence>();
+    for (let i = 0; i < uniqueIds.length; i++) {
+      const row = existingRows[i];
+      if (row) byId.set(uniqueIds[i], row);
+    }
+
+    const dirtyIds = new Set<string>();
+    let latestUpdatedAt = '';
+
+    for (const op of ops) {
+      const current = byId.get(op.occurrenceId);
+      if (!current) continue;
+
+      let next: TaskOccurrence;
+      let opUpdatedAt: string;
+      if (op.kind === 'toggle-checklist') {
+        opUpdatedAt = op.updatedAt;
+        next = applyChecklistItemToggle(current, op.itemId, op.updatedAt);
+      } else {
+        opUpdatedAt = op.patch.updatedAt;
+        next = {
+          ...current,
+          ...op.patch,
+          updatedAt: opUpdatedAt,
+        };
+      }
+
+      byId.set(op.occurrenceId, next);
+      dirtyIds.add(op.occurrenceId);
+      appliedCount += 1;
+      if (opUpdatedAt > latestUpdatedAt) latestUpdatedAt = opUpdatedAt;
+    }
+
+    if (dirtyIds.size === 0) return;
+
+    const rowsToPut: TaskOccurrence[] = [];
+    for (const id of dirtyIds) {
+      const row = byId.get(id);
+      if (row) rowsToPut.push(row);
+    }
+
+    await targetDb.occurrences.bulkPut(rowsToPut);
+    await targetDb.meta.put({
+      key: 'lastSavedAt',
+      value: latestUpdatedAt || new Date().toISOString(),
+    });
+
+    if (options?.incrementChanges && appliedCount > 0) {
+      const cur = await targetDb.meta.get('changesSinceBackup');
+      const prev =
+        typeof cur?.value === 'number' && Number.isFinite(cur.value)
+          ? Math.max(0, Math.floor(cur.value))
+          : 0;
+      changesSinceBackup = prev + appliedCount;
+      await targetDb.meta.put({ key: 'changesSinceBackup', value: changesSinceBackup });
+    }
+  });
+
+  return { appliedCount, changesSinceBackup };
+}
+
 /**
  * Incremental occurrence delta write (and optional settings update) for moves, skips,
  * rebalances, and rolling horizon extensions.

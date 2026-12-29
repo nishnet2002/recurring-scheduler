@@ -13,6 +13,7 @@ import {
 } from '../data/starterPacks';
 import {
   applyChecklistItemToggle,
+  applyOccurrenceWriteBatch,
   archiveOccurrencesBefore,
   classifyStartupError,
   clearAutoBackupFileHandle,
@@ -28,7 +29,6 @@ import {
   incrementChangesSinceBackup,
   initializeOrLoadState,
   parseAndMigrateImportBundle,
-  patchOccurrenceRecord,
   resetChangesSinceBackup,
   resetToSeedState,
   saveAutoBackupFileHandle,
@@ -38,8 +38,8 @@ import {
   saveTaskAndDelta,
   setLastBackupAt,
   setOnboardingCompleted,
-  toggleOccurrenceChecklistItem,
   type LoadedAppState,
+  type OccurrenceWriteOp,
   type StartupErrorInfo,
 } from '../db/database';
 import { rebalanceScheduleAsync } from '../engine/rebalanceAsync';
@@ -88,6 +88,10 @@ import {
   type StorageDurabilityStatus,
 } from '../utils/storagePersistence';
 import { notifyOtherTabs, subscribeToTabSync } from '../utils/tabSync';
+import {
+  createWriteCoalescer,
+  type WriteCoalescer,
+} from '../utils/writeCoalescer';
 
 export type AutoBackupStatus = 'unlinked' | 'ready' | 'needs-permission' | 'unsupported';
 
@@ -380,13 +384,72 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   const liveStateRef = React.useRef<ScheduleStoreState>(INITIAL_STORE);
   const callbacksRef = React.useRef(callbacks);
   const undoSeqRef = React.useRef(0);
-  const mutationQueueRef = React.useRef<Promise<void>>(Promise.resolve());
+  const writeCoalescerRef = React.useRef<WriteCoalescer<OccurrenceWriteOp> | null>(null);
+  const batchSideEffectsRef = React.useRef<{
+    scheduleChangeCountDispatch: (count: number) => void;
+    scheduleAutoBackup: () => void;
+  }>({
+    scheduleChangeCountDispatch: () => {},
+    scheduleAutoBackup: () => {},
+  });
   const inFlightAsyncRebalanceRef = React.useRef(0);
   const interimOptimisticActionsRef = React.useRef<StoreAction[]>([]);
 
   React.useEffect(() => {
     callbacksRef.current = callbacks;
   }, [callbacks]);
+
+  const getWriteCoalescer = React.useCallback((): WriteCoalescer<OccurrenceWriteOp> => {
+    if (!writeCoalescerRef.current) {
+      writeCoalescerRef.current = createWriteCoalescer<OccurrenceWriteOp>({
+        windowMs: 120,
+        flushBatch: async (ops, reasons) => {
+          const res = await applyOccurrenceWriteBatch(ops, undefined, {
+            incrementChanges: true,
+          });
+          if (res.changesSinceBackup !== undefined) {
+            batchSideEffectsRef.current.scheduleChangeCountDispatch(
+              res.changesSinceBackup,
+            );
+          }
+          if (res.appliedCount > 0) {
+            batchSideEffectsRef.current.scheduleAutoBackup();
+            const reason =
+              reasons.length === 1 ? reasons[0] : `batch:${ops.length}`;
+            notifyOtherTabs(reason);
+          }
+        },
+        onBackgroundError: (err) => {
+          console.error('Failed to persist coalesced occurrence writes:', err);
+        },
+      });
+    }
+    return writeCoalescerRef.current;
+  }, []);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const flushNow = () => {
+      void writeCoalescerRef.current?.flush().catch((err) => {
+        console.error('Failed to flush pending schedule writes:', err);
+      });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushNow();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('beforeunload', flushNow);
+    // Capture phase runs before database.ts's bubble-phase pagehide db.close()
+    window.addEventListener('pagehide', flushNow, { capture: true });
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('beforeunload', flushNow);
+      window.removeEventListener('pagehide', flushNow, { capture: true });
+      writeCoalescerRef.current?.dispose();
+    };
+  }, []);
 
   const makeUndoMeta = React.useCallback((undoLabel: string) => {
     undoSeqRef.current += 1;
@@ -415,14 +478,17 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     [commitAction],
   );
 
-  const enqueueMutation = React.useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
-    const run = mutationQueueRef.current.then(task, task);
-    mutationQueueRef.current = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
-  }, []);
+  const enqueueOccurrenceWrite = React.useCallback(
+    (op: OccurrenceWriteOp, reason: string): Promise<void> =>
+      getWriteCoalescer().enqueueCoalesced(op, reason),
+    [getWriteCoalescer],
+  );
+
+  const enqueueMutation = React.useCallback(
+    <T,>(task: () => Promise<T>): Promise<T> =>
+      getWriteCoalescer().enqueueImmediate(task),
+    [getWriteCoalescer],
+  );
 
   const runAsyncRebalance = React.useCallback(
     async <T,>(
@@ -508,6 +574,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
 
   const markBackupCompleted = React.useCallback(
     async (iso = new Date().toISOString()) => {
+      await writeCoalescerRef.current?.flush();
       clearPendingChangeCount();
       await Promise.all([setLastBackupAt(iso), resetChangesSinceBackup()]);
       clearPendingChangeCount();
@@ -579,6 +646,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     },
     [commitAction],
   );
+
+  React.useEffect(() => {
+    batchSideEffectsRef.current = {
+      scheduleChangeCountDispatch,
+      scheduleAutoBackup,
+    };
+  }, [scheduleChangeCountDispatch, scheduleAutoBackup]);
 
   const bumpChangeCounter = React.useCallback(() => {
     void incrementChangesSinceBackup(1).then((count) => {
@@ -892,21 +966,21 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
             : `Reopen ${latestOcc.taskId}`,
         ),
       });
-      await enqueueMutation(async () => {
-        await patchOccurrenceRecord(latestOcc.occurrenceId, patch);
-        bumpChangeCounter();
-        notifyOtherTabs(`toggle-complete:${latestOcc.occurrenceId}`);
-      });
       showToast(
         nextStatus === 'completed'
           ? `${latestOcc.taskId} marked done and saved in this browser.`
           : `${latestOcc.taskId} reopened.`,
         nextStatus === 'completed' ? 'success' : 'info',
       );
+      await enqueueOccurrenceWrite(
+        { kind: 'patch', occurrenceId: latestOcc.occurrenceId, patch },
+        `toggle-complete:${latestOcc.occurrenceId}`,
+      );
     },
     [
       ensurePersistentStorage,
       enqueueMutation,
+      enqueueOccurrenceWrite,
       runAsyncRebalance,
       commitOptimisticAction,
       commitWithReplays,
@@ -929,28 +1003,17 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         itemId,
         updatedAt,
       });
-      await enqueueMutation(async () => {
-        const res = await toggleOccurrenceChecklistItem(
-          occ.occurrenceId,
+      await enqueueOccurrenceWrite(
+        {
+          kind: 'toggle-checklist',
+          occurrenceId: occ.occurrenceId,
           itemId,
           updatedAt,
-          undefined,
-          { incrementChanges: true },
-        );
-        if (res.changesSinceBackup !== undefined) {
-          scheduleChangeCountDispatch(res.changesSinceBackup);
-        }
-        scheduleAutoBackup();
-        notifyOtherTabs(`checklist:${occ.occurrenceId}`);
-      });
+        },
+        `checklist:${occ.occurrenceId}`,
+      );
     },
-    [
-      ensurePersistentStorage,
-      commitOptimisticAction,
-      enqueueMutation,
-      scheduleChangeCountDispatch,
-      scheduleAutoBackup,
-    ],
+    [ensurePersistentStorage, commitOptimisticAction, enqueueOccurrenceWrite],
   );
 
   const handleTogglePin = React.useCallback(
@@ -971,18 +1034,16 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         patch,
         ...makeUndoMeta(`${latestOcc.isPinned ? 'Unpin' : 'Pin'} ${latestOcc.taskId}`),
       });
-      await enqueueMutation(async () => {
-        await patchOccurrenceRecord(latestOcc.occurrenceId, patch);
-        bumpChangeCounter();
-        notifyOtherTabs(`toggle-pin:${latestOcc.occurrenceId}`);
-      });
+      await enqueueOccurrenceWrite(
+        { kind: 'patch', occurrenceId: latestOcc.occurrenceId, patch },
+        `toggle-pin:${latestOcc.occurrenceId}`,
+      );
     },
     [
       ensurePersistentStorage,
       commitOptimisticAction,
-      enqueueMutation,
+      enqueueOccurrenceWrite,
       makeUndoMeta,
-      bumpChangeCounter,
     ],
   );
 
@@ -1006,19 +1067,17 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           cleaned ? `Add note on ${latestOcc.taskId}` : `Clear note on ${latestOcc.taskId}`,
         ),
       });
-      await enqueueMutation(async () => {
-        await patchOccurrenceRecord(latestOcc.occurrenceId, patch);
-        bumpChangeCounter();
-        notifyOtherTabs(`note:${latestOcc.occurrenceId}`);
-      });
       showToast(cleaned ? 'Saved occurrence note.' : 'Cleared occurrence note.', 'success');
+      await enqueueOccurrenceWrite(
+        { kind: 'patch', occurrenceId: latestOcc.occurrenceId, patch },
+        `note:${latestOcc.occurrenceId}`,
+      );
     },
     [
       ensurePersistentStorage,
       commitOptimisticAction,
-      enqueueMutation,
+      enqueueOccurrenceWrite,
       makeUndoMeta,
-      bumpChangeCounter,
       showToast,
     ],
   );
@@ -1225,19 +1284,19 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         patch,
         ...makeUndoMeta(`Move ${latestOcc.taskId} to ${targetDate}`),
       });
-      await enqueueMutation(async () => {
-        await patchOccurrenceRecord(latestOcc.occurrenceId, patch);
-        bumpChangeCounter();
-        notifyOtherTabs(`move:${latestOcc.occurrenceId}`);
-      });
       showToast(
         `Moved ${latestOcc.taskId} to ${formatShortDate(targetDate)} (pinned).`,
         'success',
+      );
+      await enqueueOccurrenceWrite(
+        { kind: 'patch', occurrenceId: latestOcc.occurrenceId, patch },
+        `move:${latestOcc.occurrenceId}`,
       );
     },
     [
       ensurePersistentStorage,
       enqueueMutation,
+      enqueueOccurrenceWrite,
       runAsyncRebalance,
       recordRebalanceDiff,
       commitOptimisticAction,
