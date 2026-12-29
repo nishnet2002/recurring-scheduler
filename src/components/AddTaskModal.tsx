@@ -269,11 +269,11 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       <details className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
         <summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-slate-900">
           Advanced: Custom Short Code{' '}
-          <span className="font-mono font-normal text-slate-500">(auto: {autoCode})</span>
+          <span className="font-mono font-normal text-slate-600">(auto: {autoCode})</span>
         </summary>
         <div className="mt-2.5 space-y-1">
           <label htmlFor={shortCodeId} className="block text-xs font-semibold text-slate-700">
-            Short Code <span className="font-normal text-slate-500">(optional)</span>
+            Short Code <span className="font-normal text-slate-600">(optional)</span>
           </label>
           <input
             id={shortCodeId}
@@ -289,7 +289,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
             placeholder={`Auto: ${autoCode}`}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-base font-semibold uppercase focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
           />
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-slate-600">
             Optional compact ID for search or calendar exports. Leave blank to auto-assign{' '}
             <span className="font-mono">{autoCode}</span>.
           </p>

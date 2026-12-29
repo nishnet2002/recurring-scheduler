@@ -32,7 +32,7 @@ export const ChecklistEditor: React.FC<ChecklistEditorProps> = ({
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
         >
           <ListChecks className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-          Mini-checklist <span className="font-normal text-slate-500">(optional, {items.length}/{maxItems})</span>
+          Mini-checklist <span className="font-normal text-slate-600">(optional, {items.length}/{maxItems})</span>
         </label>
       </div>
 
