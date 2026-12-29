@@ -1,11 +1,11 @@
 {
   "name": "Recurring Schedule — 1-Year Planner",
   "short_name": "Schedule",
-  "description": "Automate, balance, and track recurring tasks across a full year with conflict-free scheduling and local browser storage.",
+  "description": "Calm Today-first check-ins and a balanced 365-day recurring task planner with private offline browser storage.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
+  "background_color": "#f2f4f3",
+  "theme_color": "#0f6b5e",
   "icons": [
     {
       "src": "icon-192.png",
