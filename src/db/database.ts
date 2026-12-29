@@ -516,16 +516,27 @@ export async function toggleOccurrenceChecklistItem(
   itemId: string,
   updatedAt = new Date().toISOString(),
   targetDb: RecurringSchedulerDB = db,
-): Promise<TaskOccurrence | null> {
+  options?: { incrementChanges?: boolean },
+): Promise<{ occurrence: TaskOccurrence | null; changesSinceBackup?: number }> {
   let updated: TaskOccurrence | null = null;
+  let changesSinceBackup: number | undefined;
   await targetDb.transaction('rw', targetDb.occurrences, targetDb.meta, async () => {
     const existing = await targetDb.occurrences.get(occurrenceId);
     if (!existing) return;
     updated = applyChecklistItemToggle(existing, itemId, updatedAt);
     await targetDb.occurrences.put(updated);
     await targetDb.meta.put({ key: 'lastSavedAt', value: updatedAt });
+    if (options?.incrementChanges) {
+      const cur = await targetDb.meta.get('changesSinceBackup');
+      const prev =
+        typeof cur?.value === 'number' && Number.isFinite(cur.value)
+          ? Math.max(0, Math.floor(cur.value))
+          : 0;
+      changesSinceBackup = prev + 1;
+      await targetDb.meta.put({ key: 'changesSinceBackup', value: changesSinceBackup });
+    }
   });
-  return updated;
+  return { occurrence: updated, changesSinceBackup };
 }
 
 /**

@@ -105,6 +105,13 @@ export interface ScheduleStoreState {
   classes: ClassMetadata[];
   tasks: TaskDefinition[];
   occurrences: TaskOccurrence[];
+  /**
+   * Reference-stable occurrences list for schedule analytics (metrics, attention,
+   * overdue, snapshots, insights). Updates on every structural/status/date change
+   * but stays reference-identical on TOGGLE_CHECKLIST_ITEM so rapid checklist clicks
+   * never trigger 365-day analytics recomputations.
+   */
+  scheduleOccurrences: TaskOccurrence[];
   settings: ScheduleSettings | null;
   undoStack: ScheduleSnapshot[];
   lastBackupAt: string | null;
@@ -194,6 +201,7 @@ export function storeReducer(
         classes: action.payload.classes,
         tasks: action.payload.tasks,
         occurrences: action.payload.occurrences,
+        scheduleOccurrences: action.payload.occurrences,
         settings: action.payload.settings,
         lastBackupAt: action.payload.lastBackupAt,
         changesSinceBackup:
@@ -241,11 +249,16 @@ export function storeReducer(
               ...state.undoStack,
             ].slice(0, 20)
           : state.undoStack;
+      const nextOccurrences = action.payload.occurrences ?? state.occurrences;
       return {
         ...state,
         classes: action.payload.classes ?? state.classes,
         tasks: action.payload.tasks ?? state.tasks,
-        occurrences: action.payload.occurrences ?? state.occurrences,
+        occurrences: nextOccurrences,
+        scheduleOccurrences:
+          action.payload.occurrences !== undefined
+            ? nextOccurrences
+            : state.scheduleOccurrences,
         settings: action.payload.settings ?? state.settings,
         undoStack: nextUndo,
       };
@@ -288,6 +301,7 @@ export function storeReducer(
       return {
         ...state,
         occurrences: nextOccurrences,
+        scheduleOccurrences: nextOccurrences,
         undoStack: nextUndo,
       };
     }
@@ -297,6 +311,7 @@ export function storeReducer(
         classes: action.snapshot.classes,
         tasks: action.snapshot.tasks,
         occurrences: action.snapshot.occurrences,
+        scheduleOccurrences: action.snapshot.occurrences,
         settings: action.snapshot.settings,
         undoStack: state.undoStack.slice(1),
       };
@@ -306,6 +321,7 @@ export function storeReducer(
         classes: action.payload.classes,
         tasks: action.payload.tasks,
         occurrences: action.payload.occurrences,
+        scheduleOccurrences: action.payload.occurrences,
         settings: action.payload.settings,
         undoStack: [],
       };
@@ -333,6 +349,7 @@ export const INITIAL_STORE: ScheduleStoreState = {
   classes: [],
   tasks: [],
   occurrences: [],
+  scheduleOccurrences: [],
   settings: null,
   undoStack: [],
   lastBackupAt: null,
@@ -358,6 +375,8 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   const persistRequestedRef = React.useRef(false);
   const autoBackupHandleRef = React.useRef<FileSystemFileHandle | null>(null);
   const autoBackupTimerRef = React.useRef<number | null>(null);
+  const changeCounterTimerRef = React.useRef<number | null>(null);
+  const pendingChangeCountRef = React.useRef<number | null>(null);
   const liveStateRef = React.useRef<ScheduleStoreState>(INITIAL_STORE);
   const callbacksRef = React.useRef(callbacks);
   const undoSeqRef = React.useRef(0);
@@ -479,13 +498,23 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     });
   }, [commitAction]);
 
+  const clearPendingChangeCount = React.useCallback(() => {
+    if (changeCounterTimerRef.current !== null) {
+      window.clearTimeout(changeCounterTimerRef.current);
+      changeCounterTimerRef.current = null;
+    }
+    pendingChangeCountRef.current = null;
+  }, []);
+
   const markBackupCompleted = React.useCallback(
     async (iso = new Date().toISOString()) => {
+      clearPendingChangeCount();
       await Promise.all([setLastBackupAt(iso), resetChangesSinceBackup()]);
+      clearPendingChangeCount();
       commitAction({ type: 'SET_LAST_BACKUP_AT', iso });
       commitAction({ type: 'SET_CHANGES_SINCE_BACKUP', count: 0 });
     },
-    [commitAction],
+    [clearPendingChangeCount, commitAction],
   );
 
   const scheduleAutoBackup = React.useCallback(() => {
@@ -535,12 +564,28 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     }, 1500);
   }, [commitAction, markBackupCompleted]);
 
+  const scheduleChangeCountDispatch = React.useCallback(
+    (count: number) => {
+      pendingChangeCountRef.current = count;
+      if (changeCounterTimerRef.current !== null) return;
+      changeCounterTimerRef.current = window.setTimeout(() => {
+        changeCounterTimerRef.current = null;
+        const nextCount = pendingChangeCountRef.current;
+        pendingChangeCountRef.current = null;
+        if (nextCount !== null) {
+          commitAction({ type: 'SET_CHANGES_SINCE_BACKUP', count: nextCount });
+        }
+      }, 250);
+    },
+    [commitAction],
+  );
+
   const bumpChangeCounter = React.useCallback(() => {
     void incrementChangesSinceBackup(1).then((count) => {
-      commitAction({ type: 'SET_CHANGES_SINCE_BACKUP', count });
+      scheduleChangeCountDispatch(count);
     });
     scheduleAutoBackup();
-  }, [commitAction, scheduleAutoBackup]);
+  }, [scheduleChangeCountDispatch, scheduleAutoBackup]);
 
   const [loadAttempt, setLoadAttempt] = React.useState(0);
 
@@ -885,12 +930,27 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         updatedAt,
       });
       await enqueueMutation(async () => {
-        await toggleOccurrenceChecklistItem(occ.occurrenceId, itemId, updatedAt);
-        bumpChangeCounter();
+        const res = await toggleOccurrenceChecklistItem(
+          occ.occurrenceId,
+          itemId,
+          updatedAt,
+          undefined,
+          { incrementChanges: true },
+        );
+        if (res.changesSinceBackup !== undefined) {
+          scheduleChangeCountDispatch(res.changesSinceBackup);
+        }
+        scheduleAutoBackup();
         notifyOtherTabs(`checklist:${occ.occurrenceId}`);
       });
     },
-    [ensurePersistentStorage, commitOptimisticAction, enqueueMutation, bumpChangeCounter],
+    [
+      ensurePersistentStorage,
+      commitOptimisticAction,
+      enqueueMutation,
+      scheduleChangeCountDispatch,
+      scheduleAutoBackup,
+    ],
   );
 
   const handleTogglePin = React.useCallback(
@@ -2094,9 +2154,11 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
 
   const handleResetSeed = React.useCallback(async () => {
     await enqueueMutation(async () => {
+      clearPendingChangeCount();
       const fresh = await resetToSeedState(getTodayISO());
       commitAction({ type: 'RESET_ALL', payload: fresh });
       await resetChangesSinceBackup();
+      clearPendingChangeCount();
       commitAction({ type: 'SET_CHANGES_SINCE_BACKUP', count: 0 });
       notifyOtherTabs('reset-seed');
       callbacksRef.current.onSyncPeriodForSettings(
@@ -2105,13 +2167,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       );
       showToast('Schedule reset to default 15 seed tasks.', 'info');
     });
-  }, [commitAction, enqueueMutation, showToast]);
+  }, [clearPendingChangeCount, commitAction, enqueueMutation, showToast]);
 
   const hasExistingUserActivity = React.useMemo(
     () =>
-      state.occurrences.some((o) => o.status === 'completed' || o.status === 'skipped') ||
-      state.tasks.some((t) => t.label !== `Task ${t.id}`),
-    [state.occurrences, state.tasks],
+      state.scheduleOccurrences.some(
+        (o) => o.status === 'completed' || o.status === 'skipped',
+      ) || state.tasks.some((t) => t.label !== `Task ${t.id}`),
+    [state.scheduleOccurrences, state.tasks],
   );
 
   const setIsOnboardingOpen = React.useCallback(

@@ -22,7 +22,9 @@ const SWIPE_VELOCITY_PX_PER_MS = 0.45;
 function isInteractiveSwipeBlocked(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(
-    target.closest('input, textarea, select, [data-no-swipe="true"], [contenteditable="true"]'),
+    target.closest(
+      'input, label, textarea, select, [data-no-swipe="true"], [contenteditable="true"]',
+    ),
   );
 }
 

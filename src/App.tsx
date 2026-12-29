@@ -215,7 +215,16 @@ export function App() {
     };
   }, [nav.openMoveModal, nav.openAddTask]);
 
-  const { classes, tasks, occurrences, settings, undoStack, toast, showToast } = store;
+  const {
+    classes,
+    tasks,
+    occurrences,
+    scheduleOccurrences,
+    settings,
+    undoStack,
+    toast,
+    showToast,
+  } = store;
 
   React.useEffect(() => {
     const readPackFromHash = () => {
@@ -262,6 +271,9 @@ export function App() {
   }, [classFilter, distinctClasses]);
 
   const filteredOccurrences = React.useMemo(() => {
+    if (appMode !== 'plan' || (planTab !== 'week' && planTab !== 'month')) {
+      return [];
+    }
     const q = searchQuery.trim().toLowerCase();
     return occurrences.filter((occ) => {
       const t = taskMap.get(occ.taskId);
@@ -275,36 +287,75 @@ export function App() {
       }
       return true;
     });
-  }, [occurrences, taskMap, classFilter, cadenceFilter, statusFilter, searchQuery]);
+  }, [appMode, planTab, occurrences, taskMap, classFilter, cadenceFilter, statusFilter, searchQuery]);
 
-  const metrics = React.useMemo(
-    () => computeScheduleMetrics(occurrences, tasks),
-    [occurrences, tasks],
-  );
+  const filteredScheduleOccurrences = React.useMemo(() => {
+    if (appMode !== 'plan' || planTab !== 'overview') {
+      return [];
+    }
+    const q = searchQuery.trim().toLowerCase();
+    return scheduleOccurrences.filter((occ) => {
+      const t = taskMap.get(occ.taskId);
+      if (!t) return false;
+      if (classFilter !== 'ALL' && t.classCode !== classFilter) return false;
+      if (cadenceFilter !== 'ALL' && t.cadenceType !== cadenceFilter) return false;
+      if (statusFilter !== 'ALL' && occ.status !== statusFilter) return false;
+      if (q) {
+        const hay = `${t.id} ${t.label} ${t.notes}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [
+    appMode,
+    planTab,
+    scheduleOccurrences,
+    taskMap,
+    classFilter,
+    cadenceFilter,
+    statusFilter,
+    searchQuery,
+  ]);
 
-  const completedCount = React.useMemo(
-    () => occurrences.filter((o) => o.status === 'completed' && taskMap.has(o.taskId)).length,
-    [occurrences, taskMap],
-  );
+  const metrics = React.useMemo(() => {
+    if (appMode !== 'plan' || planTab !== 'overview') {
+      return {
+        fourWeekOverlaps: 0,
+        fourWeekWithAnyOverlap: 0,
+        cooldownViolations: 0,
+        peakDailyLoad: 0,
+        peakDailyTasks: 0,
+        totalActiveOccurrences: 0,
+      };
+    }
+    return computeScheduleMetrics(scheduleOccurrences, tasks);
+  }, [appMode, planTab, scheduleOccurrences, tasks]);
+
+  const completedCount = React.useMemo(() => {
+    if (appMode !== 'plan' || planTab !== 'overview') return 0;
+    return scheduleOccurrences.filter(
+      (o) => o.status === 'completed' && taskMap.has(o.taskId),
+    ).length;
+  }, [appMode, planTab, scheduleOccurrences, taskMap]);
 
   const todayIso = useTodayIso();
 
   const currentWeekSnapshot = React.useMemo(() => {
-    if (!selectedWeekStart || !settings) {
+    if (appMode !== 'plan' || planTab !== 'week' || !selectedWeekStart || !settings) {
       return computePeriodSnapshot([], [], taskMap, 1, todayIso);
     }
     return computePeriodSnapshot(
       getWeekDates(selectedWeekStart),
-      occurrences,
+      scheduleOccurrences,
       taskMap,
       settings.weeklyCapacityPoints,
       todayIso,
       settings.blackoutWindows,
     );
-  }, [selectedWeekStart, settings, occurrences, taskMap, todayIso]);
+  }, [appMode, planTab, selectedWeekStart, settings, scheduleOccurrences, taskMap, todayIso]);
 
   const currentMonthSnapshot = React.useMemo(() => {
-    if (!selectedMonthStart || !settings) {
+    if (appMode !== 'plan' || planTab !== 'month' || !selectedMonthStart || !settings) {
       return computePeriodSnapshot([], [], taskMap, 1, todayIso);
     }
     const monthDates = getMonthDates(selectedMonthStart);
@@ -314,30 +365,38 @@ export function App() {
     );
     return computePeriodSnapshot(
       monthDates,
-      occurrences,
+      scheduleOccurrences,
       taskMap,
       targetPoints,
       todayIso,
       settings.blackoutWindows,
     );
-  }, [selectedMonthStart, settings, occurrences, taskMap, todayIso]);
+  }, [appMode, planTab, selectedMonthStart, settings, scheduleOccurrences, taskMap, todayIso]);
 
   const overdueOccurrences = React.useMemo(
     () =>
-      getOverdueOccurrences(occurrences, todayIso, settings?.blackoutWindows).filter((o) =>
-        taskMap.has(o.taskId),
-      ),
-    [occurrences, todayIso, settings?.blackoutWindows, taskMap],
+      getOverdueOccurrences(
+        scheduleOccurrences,
+        todayIso,
+        settings?.blackoutWindows,
+      ).filter((o) => taskMap.has(o.taskId)),
+    [scheduleOccurrences, todayIso, settings?.blackoutWindows, taskMap],
   );
   const taskAttentionMap = React.useMemo(
-    () => computeTaskAttentionMap(tasks, occurrences, todayIso, settings?.blackoutWindows),
-    [tasks, occurrences, todayIso, settings?.blackoutWindows],
+    () =>
+      computeTaskAttentionMap(
+        tasks,
+        scheduleOccurrences,
+        todayIso,
+        settings?.blackoutWindows,
+      ),
+    [tasks, scheduleOccurrences, todayIso, settings?.blackoutWindows],
   );
   useDailyDigestReminder({
     reminders: settings?.reminders,
     todayIso,
     tasks,
-    occurrences,
+    occurrences: scheduleOccurrences,
     overdueCount: overdueOccurrences.length,
   });
   const atRiskTasks = React.useMemo(
@@ -1344,7 +1403,7 @@ export function App() {
             <TasksOverviewPanel
               tasks={tasks}
               classes={classes}
-              occurrences={occurrences}
+              occurrences={scheduleOccurrences}
               todayIso={todayIso}
               taskAttentionMap={taskAttentionMap}
               searchQuery={searchQuery}
@@ -1422,7 +1481,7 @@ export function App() {
                 }
               >
                 <YearHeatmap
-                  occurrences={filteredOccurrences}
+                  occurrences={filteredScheduleOccurrences}
                   tasks={tasks}
                   settings={settings}
                   selectedWeekStart={selectedWeekStart}
@@ -1443,7 +1502,7 @@ export function App() {
                 <OverviewInsightsPanel
                   tasks={tasks}
                   classes={classes}
-                  occurrences={occurrences}
+                  occurrences={scheduleOccurrences}
                   settings={settings}
                   todayIso={todayIso}
                   onApplyAdvisorPatch={(patch) => void store.handleApplyAdvisorPatch(patch)}

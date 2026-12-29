@@ -351,12 +351,12 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                       )}
                     </div>
                     {task.checklist && task.checklist.length > 0 && !isSkipped && (
-                      <ul className="mt-2 space-y-1 rounded-lg border border-slate-200/80 bg-slate-50/70 p-2">
+                      <ul className="mt-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-1.5">
                         {task.checklist.map((step) => {
                           const checked = (occ.completedChecklistIds ?? []).includes(step.id);
                           return (
                             <li key={step.id}>
-                              <label className="flex min-h-8 cursor-pointer items-center gap-2 text-xs text-slate-800">
+                              <label className="flex min-h-9 cursor-pointer select-none touch-manipulation items-center gap-2 rounded-md px-1.5 py-1.5 text-xs text-slate-800 hover:bg-white/80">
                                 <input
                                   type="checkbox"
                                   checked={checked}

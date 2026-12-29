@@ -206,12 +206,12 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               /{task.checklist.length} steps
             </span>
           </div>
-          <ul className="space-y-1">
+          <ul>
             {task.checklist.map((step) => {
               const checked = (nextOcc.completedChecklistIds ?? []).includes(step.id);
               return (
                 <li key={step.id}>
-                  <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-slate-800 hover:bg-white">
+                  <label className="flex min-h-9 cursor-pointer select-none touch-manipulation items-center gap-2 rounded-lg px-1.5 py-1.5 text-xs text-slate-800 hover:bg-white">
                     <input
                       type="checkbox"
                       checked={checked}
