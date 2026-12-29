@@ -75,9 +75,12 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
     lastHandledSignalRef.current = scrollToTodaySignal;
     if (typeof window === 'undefined' || window.innerWidth >= 768) return;
     if (!weekDates.includes(today) || !todayCardRef.current) return;
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     todayCardRef.current.scrollIntoView({
       block: 'start',
-      behavior: 'smooth',
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
     });
   }, [today, weekDates, scrollToTodaySignal]);
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);

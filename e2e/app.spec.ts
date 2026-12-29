@@ -251,6 +251,33 @@ test.describe('Recurring Schedule E2E', () => {
     }
     await assertZeroSevereAxe('Dark Mode Month');
 
+    // Today button on Month view jumps back from another month and scrolls today's cell into view
+    const monthHeading = page.locator('main h2').first();
+    const currentMonthLabel = (await monthHeading.textContent())?.trim() ?? '';
+    const nextMonthBtn = isMobile
+      ? page.locator('[aria-label="Mobile quick navigation"]').getByRole('button', {
+          name: 'Next month',
+        })
+      : page.getByRole('button', { name: 'Next month' }).first();
+    const monthTodayBtn = isMobile
+      ? page.locator('[aria-label="Mobile quick navigation"]').getByRole('button', {
+          name: 'Today',
+          exact: true,
+        })
+      : page.locator('main').getByRole('button', { name: 'Today', exact: true }).first();
+    const todayCell = page.locator('section[aria-label="Monthly schedule"] [data-today-cell="true"]');
+
+    await nextMonthBtn.click();
+    await expect(monthHeading).not.toHaveText(currentMonthLabel);
+    await monthTodayBtn.click();
+    await expect(monthHeading).toHaveText(currentMonthLabel);
+    await expect(todayCell).toBeInViewport();
+
+    // Clicking Today while already on the current month also scrolls today's cell back into view
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await monthTodayBtn.click();
+    await expect(todayCell).toBeInViewport();
+
     await page.getByRole('tab', { name: 'Tasks' }).click();
     await assertZeroSevereAxe('Dark Mode Tasks');
 
@@ -616,6 +643,23 @@ test.describe('Recurring Schedule E2E', () => {
     await expect(payRentCard).toBeVisible();
     await expect(payRentCard.getByText('Finance')).toBeVisible();
     await expect(payRentCard.getByText('FI1')).toHaveCount(0);
+
+    // Re-open Add Task and confirm existing tasks do not overwrite real category labels
+    await page.getByRole('button', { name: 'Add task' }).click();
+    const reopenedAdd = isMobile
+      ? page.getByRole('region', { name: 'Add a task' })
+      : page.getByRole('dialog');
+    const optionTexts = await reopenedAdd
+      .getByLabel('Task category')
+      .locator('option')
+      .allTextContents();
+    expect(optionTexts).toContain('Finance');
+    expect(optionTexts.some((text) => /^Category FINANCE$/i.test(text))).toBe(false);
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Go back' }).click();
+    } else {
+      await reopenedAdd.getByRole('button', { name: 'Close modal' }).click();
+    }
 
     // 3. Re-open Categories from Plan toolbar: delete unused "Health & Fitness"
     // directly and delete "Finance" by reassigning "Pay Rent" to another category

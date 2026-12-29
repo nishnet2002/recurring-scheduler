@@ -121,13 +121,13 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   const categoryChoices = Array.from(
     new Map(
       [
-        ...classes,
         ...existingTasks.map((t) => ({
           classCode: t.classCode,
           name: `Category ${t.classCode}`,
           colorHex: getDefaultClassColor(t.classCode),
           description: '',
         })),
+        ...classes,
       ].map((c) => [c.classCode, c]),
     ).values(),
   ).sort((a, b) =>
