@@ -133,6 +133,59 @@ describe('taskHistory helpers', () => {
     expect(snap.peakDayPoints).toBe(task2A.effortWeight + task1E1.effortWeight);
   });
 
+  it('ignores orphaned occurrences and excludes blackout dates from overdue counts in computePeriodSnapshot', () => {
+    const task2A = taskMap.get('2A')!;
+    const dates = ['2026-12-14', '2026-12-15', '2026-12-16'];
+    const occs: TaskOccurrence[] = [
+      {
+        occurrenceId: 'valid-overdue',
+        taskId: task2A.id,
+        scheduledDate: '2026-12-14',
+        originalDate: '2026-12-14',
+        status: 'pending',
+        isPinned: false,
+      },
+      {
+        occurrenceId: 'blackout-pending',
+        taskId: task2A.id,
+        scheduledDate: '2026-12-15',
+        originalDate: '2026-12-15',
+        status: 'pending',
+        isPinned: false,
+      },
+      {
+        occurrenceId: 'orphan-pending',
+        taskId: 'DELETED_TASK',
+        scheduledDate: '2026-12-16',
+        originalDate: '2026-12-16',
+        status: 'pending',
+        isPinned: false,
+      },
+      {
+        occurrenceId: 'orphan-skipped',
+        taskId: 'DELETED_TASK',
+        scheduledDate: '2026-12-16',
+        originalDate: '2026-12-16',
+        status: 'skipped',
+        isPinned: false,
+      },
+    ];
+
+    const snap = computePeriodSnapshot(dates, occs, taskMap, 12, '2026-12-19', [
+      {
+        id: 'bw-1',
+        label: 'Away',
+        startDate: '2026-12-15',
+        endDate: '2026-12-15',
+      },
+    ]);
+    expect(snap.total).toBe(2);
+    expect(snap.pending).toBe(2);
+    expect(snap.overdue).toBe(1);
+    expect(snap.skipped).toBe(0);
+    expect(snap.points).toBe(task2A.effortWeight * 2);
+  });
+
   it('steps months cleanly even when the 1st falls on Friday (Dec 2026 -> Jan 2027) or Sunday (Nov 2026)', () => {
     expect(getMonthStart(addMonths('2026-12-01', 1))).toBe('2027-01-01');
     expect(getMonthStart(addMonths('2026-12-01', -1))).toBe('2026-11-01');

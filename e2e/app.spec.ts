@@ -44,7 +44,13 @@ test.describe('Recurring Schedule E2E', () => {
 
     // Reload and confirm onboarding does NOT reopen (IndexedDB persistence)
     await page.reload();
-    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+    const modeNav = page.getByRole('navigation', { name: 'App mode' });
+    await expect(modeNav).toBeVisible();
+    await expect(modeNav.getByRole('button', { name: 'Today' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByText('Scheduled for today')).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Welcome to Recurring Schedule' }),
     ).toHaveCount(0);
@@ -63,7 +69,31 @@ test.describe('Recurring Schedule E2E', () => {
     const isMobile = testInfo.project.name === 'mobile';
     await page.goto('/');
     await page.getByRole('button', { name: 'Skip tour' }).click();
+
+    // Default landing mode is Today without the Plan tab bar
+    const modeNav = page.getByRole('navigation', { name: 'App mode' });
+    await expect(modeNav).toBeVisible();
+    await expect(modeNav.getByRole('button', { name: 'Today' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toHaveCount(0);
+
+    // Switch to Plan mode; mobile Week view should NOT auto-scroll to Today on mount
+    await modeNav.getByRole('button', { name: 'Plan' }).click();
+    await expect(modeNav.getByRole('button', { name: 'Plan' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(page.url()).toContain('#/plan');
     await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Week' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    if (isMobile) {
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    }
 
     // Mark the first pending task done
     const firstDoneBtn = page.locator('button[aria-label^="Mark "][aria-label*=" done "]').first();
@@ -130,16 +160,20 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close move modal' }).click();
     }
 
-    // WAI-ARIA tablist supports Today view and ArrowRight / Home keyboard navigation
+    // WAI-ARIA tablist supports ArrowRight / End / Home keyboard navigation across Plan tabs
     const weekTab = page.getByRole('tab', { name: 'Week' });
     await weekTab.focus();
-    await page.keyboard.press('Home');
-    await expect(page.getByRole('tab', { name: 'Today' })).toHaveAttribute(
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: 'Month' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    await expect(page.getByText('Scheduled for today')).toBeVisible();
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('End');
+    await expect(page.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await page.keyboard.press('Home');
     await expect(weekTab).toHaveAttribute('aria-selected', 'true');
 
     // About Us <-> Settings navigation, Dark Mode toggle + axe-core audit, and loaded version metadata
@@ -188,7 +222,7 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close About Us' }).click();
     }
 
-    // Verify Dark Mode passes axe-core with zero critical/serious violations across all tabs
+    // Verify Dark Mode passes axe-core with zero critical/serious violations across Plan tabs and Today mode
     const assertZeroSevereAxe = async (label: string) => {
       const results = await new AxeBuilder({ page }).analyze();
       const severe = results.violations.filter(
@@ -217,17 +251,32 @@ test.describe('Recurring Schedule E2E', () => {
     }
     await assertZeroSevereAxe('Dark Mode Month');
 
-    // Also audit Today, Tasks, and Overview tabs in Dark Mode
-    await page.getByRole('tab', { name: 'Today' }).click();
-    await expect(page.getByText('Scheduled for today')).toBeVisible();
-    await assertZeroSevereAxe('Dark Mode Today');
-
     await page.getByRole('tab', { name: 'Tasks' }).click();
     await assertZeroSevereAxe('Dark Mode Tasks');
 
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expect(page.getByRole('group', { name: 'Year activity tiles' })).toBeVisible();
     await assertZeroSevereAxe('Dark Mode Overview');
+
+    // Switch back to Today mode and audit dark mode there too
+    await modeNav.getByRole('button', { name: 'Today' }).click();
+    await expect(modeNav.getByRole('button', { name: 'Today' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByText('Scheduled for today')).toBeVisible();
+    await assertZeroSevereAxe('Dark Mode Today');
+
+    // Direct entry-path hash opens straight into Plan -> Tasks
+    await page.goto('/#/plan/tasks');
+    await expect(modeNav.getByRole('button', { name: 'Plan' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(page.getByRole('tab', { name: 'Tasks' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
 
     // Return to Week view for keyboard shortcut check
     await page.getByRole('tab', { name: 'Week' }).click();
@@ -237,6 +286,9 @@ test.describe('Recurring Schedule E2E', () => {
       await page.keyboard.press('?');
       await expect(
         page.getByRole('heading', { name: 'Keyboard Shortcuts' }),
+      ).toBeVisible();
+      await expect(
+        page.getByText('Switch between Today and Plan modes'),
       ).toBeVisible();
       await page.getByRole('button', { name: 'Close keyboard shortcuts' }).click();
     }
@@ -248,7 +300,8 @@ test.describe('Recurring Schedule E2E', () => {
     const isMobile = testInfo.project.name === 'mobile';
     await page.goto('/');
     await page.getByRole('button', { name: 'Skip tour' }).click();
-    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+    const modeNav = page.getByRole('navigation', { name: 'App mode' });
+    await expect(modeNav).toBeVisible();
 
     // Open Settings & verify Phase 4 sections
     await page.getByRole('button', { name: /Settings and backup/ }).click();
@@ -275,7 +328,8 @@ test.describe('Recurring Schedule E2E', () => {
     await page.getByRole('button', { name: 'Save Settings' }).click();
     await expect(page.getByText('Vacation & Blackout Windows')).toHaveCount(0);
 
-    // Switch to Overview tab and verify Advisor, Trend Charts, and Share Packs
+    // Switch to Plan mode -> Overview tab and verify Advisor, Trend Charts, and Share Packs
+    await modeNav.getByRole('button', { name: 'Plan' }).click();
     await page.getByRole('tab', { name: 'Overview' }).click();
     await expect(
       page.getByRole('heading', { name: 'Smart Bottleneck Advisor' }),
@@ -342,158 +396,164 @@ test.describe('Recurring Schedule E2E', () => {
     expect(severeViolations).toEqual([]);
   });
 
-  test('upgrades existing Dexie v3 data cleanly and shows recovery UI on VersionError instead of hanging', async ({
-    page,
-  }) => {
-    // 1. Seed a real IndexedDB v30 (Dexie v3) database on the app origin
-    await page.route('**/seed-v3-e2e', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'text/html',
-        body: '<html><body>seed</body></html>',
-      }),
-    );
-    await page.goto('/seed-v3-e2e');
-    await page.evaluate(async () => {
-      await new Promise<void>((resolve, reject) => {
-        const delReq = indexedDB.deleteDatabase('recurring_scheduler_db');
-        delReq.onsuccess = () => resolve();
-        delReq.onerror = () => reject(delReq.error);
-        delReq.onblocked = () => resolve();
-      });
-      await new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('recurring_scheduler_db', 30);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          const classes = db.createObjectStore('classes', { keyPath: 'classCode' });
-          const tasks = db.createObjectStore('tasks', { keyPath: 'id' });
-          tasks.createIndex('classCode', 'classCode');
-          tasks.createIndex('cadenceType', 'cadenceType');
-          tasks.createIndex('isActive', 'isActive');
-          const occs = db.createObjectStore('occurrences', { keyPath: 'occurrenceId' });
-          occs.createIndex('taskId', 'taskId');
-          occs.createIndex('scheduledDate', 'scheduledDate');
-          occs.createIndex('status', 'status');
-          occs.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
-          occs.createIndex('[status+scheduledDate]', ['status', 'scheduledDate']);
-          const arch = db.createObjectStore('archivedOccurrences', {
-            keyPath: 'occurrenceId',
-          });
-          arch.createIndex('taskId', 'taskId');
-          arch.createIndex('scheduledDate', 'scheduledDate');
-          arch.createIndex('status', 'status');
-          arch.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
-          const meta = db.createObjectStore('meta', { keyPath: 'key' });
+  test.describe(() => {
+    test.use({ serviceWorkers: 'block' });
 
-          classes.put({
-            classCode: '1',
-            name: 'Class 1',
-            colorHex: '#2563EB',
-            description: '',
-          });
-          tasks.put({
-            id: '1A1',
-            classCode: '1',
-            label: 'Existing v3 Routine',
-            cadenceType: 'weekly',
-            intervalDays: 7,
-            effortWeight: 1,
-            notes: '',
-            startDate: '2026-12-01',
-            isActive: true,
-            skipPolicy: 'skip_cycle',
-            createdAt: '2026-12-01T00:00:00.000Z',
-          });
-          occs.put({
-            occurrenceId: 'occ-v3-1',
-            taskId: '1A1',
-            scheduledDate: '2026-12-28',
-            originalDate: '2026-12-28',
-            status: 'pending',
-            isPinned: false,
-          });
-          meta.put({
-            key: 'settings',
-            value: {
-              horizonStartDate: '2026-12-01',
-              horizonDays: 365,
-              weekStartsOn: 1,
-              dailyCapacityPoints: 3,
-              weeklyCapacityPoints: 12,
-            },
-          });
-          meta.put({ key: 'initialized', value: true });
-          meta.put({ key: 'onboardingCompleted', value: true });
-          meta.put({ key: 'schemaVersion', value: 3 });
-        };
-        req.onsuccess = () => {
-          req.result.close();
-          resolve();
-        };
-        req.onerror = () => reject(req.error);
+    test('upgrades existing Dexie v3 data cleanly and shows recovery UI on VersionError instead of hanging', async ({
+      page,
+    }) => {
+      // 1. Seed a real IndexedDB v30 (Dexie v3) database on the app origin
+      await page.route('**/seed-v3-e2e', (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'text/html',
+          body: '<html><body>seed</body></html>',
+        }),
+      );
+      await page.goto('/seed-v3-e2e');
+      await expect(page.locator('body')).toHaveText('seed');
+      await page.evaluate(async () => {
+        await new Promise<void>((resolve, reject) => {
+          const delReq = indexedDB.deleteDatabase('recurring_scheduler_db');
+          delReq.onsuccess = () => resolve();
+          delReq.onerror = () => reject(delReq.error);
+        });
+        await new Promise<void>((resolve, reject) => {
+          const req = indexedDB.open('recurring_scheduler_db', 30);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            const classes = db.createObjectStore('classes', { keyPath: 'classCode' });
+            const tasks = db.createObjectStore('tasks', { keyPath: 'id' });
+            tasks.createIndex('classCode', 'classCode');
+            tasks.createIndex('cadenceType', 'cadenceType');
+            tasks.createIndex('isActive', 'isActive');
+            const occs = db.createObjectStore('occurrences', { keyPath: 'occurrenceId' });
+            occs.createIndex('taskId', 'taskId');
+            occs.createIndex('scheduledDate', 'scheduledDate');
+            occs.createIndex('status', 'status');
+            occs.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
+            occs.createIndex('[status+scheduledDate]', ['status', 'scheduledDate']);
+            const arch = db.createObjectStore('archivedOccurrences', {
+              keyPath: 'occurrenceId',
+            });
+            arch.createIndex('taskId', 'taskId');
+            arch.createIndex('scheduledDate', 'scheduledDate');
+            arch.createIndex('status', 'status');
+            arch.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
+            const meta = db.createObjectStore('meta', { keyPath: 'key' });
+
+            classes.put({
+              classCode: '1',
+              name: 'Class 1',
+              colorHex: '#2563EB',
+              description: '',
+            });
+            tasks.put({
+              id: '1A1',
+              classCode: '1',
+              label: 'Existing v3 Routine',
+              cadenceType: 'weekly',
+              intervalDays: 7,
+              effortWeight: 1,
+              notes: '',
+              startDate: '2026-12-01',
+              isActive: true,
+              skipPolicy: 'skip_cycle',
+              createdAt: '2026-12-01T00:00:00.000Z',
+            });
+            occs.put({
+              occurrenceId: 'occ-v3-1',
+              taskId: '1A1',
+              scheduledDate: '2026-12-28',
+              originalDate: '2026-12-28',
+              status: 'pending',
+              isPinned: false,
+            });
+            meta.put({
+              key: 'settings',
+              value: {
+                horizonStartDate: '2026-12-01',
+                horizonDays: 365,
+                weekStartsOn: 1,
+                dailyCapacityPoints: 3,
+                weeklyCapacityPoints: 12,
+              },
+            });
+            meta.put({ key: 'initialized', value: true });
+            meta.put({ key: 'onboardingCompleted', value: true });
+            meta.put({ key: 'schemaVersion', value: 3 });
+          };
+          req.onsuccess = () => {
+            req.result.close();
+            resolve();
+          };
+          req.onerror = () => reject(req.error);
+        });
       });
+
+      await page.goto('/');
+      const modeNav = page.getByRole('navigation', { name: 'App mode' });
+      await expect(modeNav).toBeVisible();
+      await modeNav.getByRole('button', { name: 'Plan' }).click();
+      await page.getByRole('tab', { name: 'Tasks' }).click();
+      await expect(page.getByText('Existing v3 Routine')).toBeVisible();
+
+      // 2. Seed a future schema version (990) to trigger a real browser VersionError
+      await page.goto('/seed-v3-e2e');
+      await expect(page.locator('body')).toHaveText('seed');
+      await page.evaluate(async () => {
+        await new Promise<void>((resolve, reject) => {
+          const delReq = indexedDB.deleteDatabase('recurring_scheduler_db');
+          delReq.onsuccess = () => resolve();
+          delReq.onerror = () => reject(delReq.error);
+        });
+        await new Promise<void>((resolve, reject) => {
+          const req = indexedDB.open('recurring_scheduler_db', 990);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            db.createObjectStore('classes', { keyPath: 'classCode' });
+            const tasks = db.createObjectStore('tasks', { keyPath: 'id' });
+            tasks.createIndex('classCode', 'classCode');
+            tasks.createIndex('cadenceType', 'cadenceType');
+            tasks.createIndex('isActive', 'isActive');
+            const occs = db.createObjectStore('occurrences', { keyPath: 'occurrenceId' });
+            occs.createIndex('taskId', 'taskId');
+            occs.createIndex('scheduledDate', 'scheduledDate');
+            occs.createIndex('status', 'status');
+            occs.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
+            occs.createIndex('[status+scheduledDate]', ['status', 'scheduledDate']);
+            const arch = db.createObjectStore('archivedOccurrences', {
+              keyPath: 'occurrenceId',
+            });
+            arch.createIndex('taskId', 'taskId');
+            arch.createIndex('scheduledDate', 'scheduledDate');
+            arch.createIndex('status', 'status');
+            arch.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
+            const meta = db.createObjectStore('meta', { keyPath: 'key' });
+            meta.put({ key: 'schemaVersion', value: 99 });
+          };
+          req.onsuccess = () => {
+            req.result.close();
+            resolve();
+          };
+          req.onerror = () => reject(req.error);
+        });
+      });
+
+      await page.goto('/');
+      await expect(
+        page.getByRole('heading', { name: 'App update required' }),
+      ).toBeVisible();
+      await expect(page.getByText('Loading your schedule...')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Update & Reload' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
+
+      const axeResults = await new AxeBuilder({ page }).analyze();
+      const severeViolations = axeResults.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious',
+      );
+      expect(severeViolations).toEqual([]);
     });
-
-    await page.goto('/');
-    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
-    await page.getByRole('tab', { name: 'Tasks' }).click();
-    await expect(page.getByText('Existing v3 Routine')).toBeVisible();
-
-    // 2. Seed a future schema version (990) to trigger a real browser VersionError
-    await page.goto('/seed-v3-e2e');
-    await page.evaluate(async () => {
-      await new Promise<void>((resolve, reject) => {
-        const delReq = indexedDB.deleteDatabase('recurring_scheduler_db');
-        delReq.onsuccess = () => resolve();
-        delReq.onerror = () => reject(delReq.error);
-        delReq.onblocked = () => resolve();
-      });
-      await new Promise<void>((resolve, reject) => {
-        const req = indexedDB.open('recurring_scheduler_db', 990);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          db.createObjectStore('classes', { keyPath: 'classCode' });
-          const tasks = db.createObjectStore('tasks', { keyPath: 'id' });
-          tasks.createIndex('classCode', 'classCode');
-          tasks.createIndex('cadenceType', 'cadenceType');
-          tasks.createIndex('isActive', 'isActive');
-          const occs = db.createObjectStore('occurrences', { keyPath: 'occurrenceId' });
-          occs.createIndex('taskId', 'taskId');
-          occs.createIndex('scheduledDate', 'scheduledDate');
-          occs.createIndex('status', 'status');
-          occs.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
-          occs.createIndex('[status+scheduledDate]', ['status', 'scheduledDate']);
-          const arch = db.createObjectStore('archivedOccurrences', {
-            keyPath: 'occurrenceId',
-          });
-          arch.createIndex('taskId', 'taskId');
-          arch.createIndex('scheduledDate', 'scheduledDate');
-          arch.createIndex('status', 'status');
-          arch.createIndex('[taskId+scheduledDate]', ['taskId', 'scheduledDate']);
-          const meta = db.createObjectStore('meta', { keyPath: 'key' });
-          meta.put({ key: 'schemaVersion', value: 99 });
-        };
-        req.onsuccess = () => {
-          req.result.close();
-          resolve();
-        };
-        req.onerror = () => reject(req.error);
-      });
-    });
-
-    await page.goto('/');
-    await expect(
-      page.getByRole('heading', { name: 'App update required' }),
-    ).toBeVisible();
-    await expect(page.getByText('Loading your schedule...')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Update & Reload' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible();
-
-    const axeResults = await new AxeBuilder({ page }).analyze();
-    const severeViolations = axeResults.violations.filter(
-      (v) => v.impact === 'critical' || v.impact === 'serious',
-    );
-    expect(severeViolations).toEqual([]);
   });
 
   test('supports creating custom categories, inline category creation in Add Task, task hierarchy, and safe deletion', async ({
@@ -502,12 +562,13 @@ test.describe('Recurring Schedule E2E', () => {
     const isMobile = testInfo.project.name === 'mobile';
     await page.goto('/');
     await page.getByRole('button', { name: 'Skip tour' }).click();
+    const modeNav = page.getByRole('navigation', { name: 'App mode' });
+    await expect(modeNav).toBeVisible();
+    await modeNav.getByRole('button', { name: 'Plan' }).click();
     await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
 
-    // 1. Open Plan -> Tasks & Categories -> Categories tab and create "Health & Fitness"
-    await page.locator('header summary', { hasText: 'Plan' }).click();
-    await page.getByRole('button', { name: /Tasks & Categories/ }).click();
-    await page.getByRole('button', { name: /^Categories \(/ }).click();
+    // 1. Open Categories from Plan toolbar (opens straight to Categories tab) and create "Health & Fitness"
+    await page.getByRole('button', { name: 'Categories', exact: true }).click();
     await page.getByLabel('Category Name', { exact: true }).fill('Health & Fitness');
     await page.getByRole('radio', { name: 'Emerald color' }).click();
     await page.getByRole('button', { name: 'Add Category' }).click();
@@ -526,8 +587,7 @@ test.describe('Recurring Schedule E2E', () => {
       page.getByRole('button', { name: 'Health & Fitness', exact: true }),
     ).toBeVisible();
 
-    // 2. Open Plan -> Add Task -> create "Finance" inline -> add "Pay Rent" -> verify Task Name + Category Badge
-    await page.locator('header summary', { hasText: 'Plan' }).click();
+    // 2. Open Add Task from Plan toolbar -> create "Finance" inline -> add "Pay Rent" -> verify Task Name + Category Badge
     await page.getByRole('button', { name: 'Add task' }).click();
     const addContainer = isMobile
       ? page.getByRole('region', { name: 'Add a task' })
@@ -545,15 +605,19 @@ test.describe('Recurring Schedule E2E', () => {
     await addContainer.getByRole('button', { name: 'Add task', exact: true }).click();
     await expect(page.getByRole('status')).toContainText('Added Pay Rent');
 
-    // Verify Pay Rent + Finance category persist across reload without exposing auto-generated code
+    // Verify reload stays in Plan mode via #/plan and Pay Rent + Finance category persist without exposing auto-generated code
     await page.reload();
+    await expect(modeNav.getByRole('button', { name: 'Plan' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     await page.getByRole('tab', { name: 'Tasks' }).click();
     const payRentCard = page.locator('article', { hasText: 'Pay Rent' }).first();
     await expect(payRentCard).toBeVisible();
     await expect(payRentCard.getByText('Finance')).toBeVisible();
     await expect(payRentCard.getByText('FI1')).toHaveCount(0);
 
-    // 3. Re-open Categories directly from the Tasks planning tab: delete unused "Health & Fitness"
+    // 3. Re-open Categories from Plan toolbar: delete unused "Health & Fitness"
     // directly and delete "Finance" by reassigning "Pay Rent" to another category
     await page.getByRole('button', { name: 'Categories', exact: true }).click();
 

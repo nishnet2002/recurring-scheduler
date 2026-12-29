@@ -4,8 +4,6 @@ import {
   CalendarClock,
   CheckCircle2,
   ChevronRight,
-  Layers,
-  Plus,
 } from 'lucide-react';
 import { formatCadenceLabel, getDefaultClassColor } from '../data/seedData';
 import type {
@@ -30,8 +28,6 @@ interface TasksOverviewPanelProps {
   cadenceFilter?: CadenceType | 'ALL';
   onSelectTask: (taskId: string) => void;
   onToggleComplete: (occurrence: TaskOccurrence) => void;
-  onOpenAddTask?: () => void;
-  onOpenCategories?: () => void;
 }
 
 export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
@@ -45,8 +41,6 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
   cadenceFilter = 'ALL',
   onSelectTask,
   onToggleComplete,
-  onOpenAddTask,
-  onOpenCategories,
 }) => {
   const [sortBy, setSortBy] = React.useState<'next' | 'name' | 'completed'>('next');
 
@@ -121,40 +115,16 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Sort tasks"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as 'next' | 'name' | 'completed')}
-            className="min-h-9 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
-          >
-            <option value="next">Sort: Next due</option>
-            <option value="name">Sort: Name (A–Z)</option>
-            <option value="completed">Sort: Most completed</option>
-          </select>
-
-          {onOpenCategories && (
-            <button
-              type="button"
-              onClick={onOpenCategories}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-            >
-              <Layers className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
-              Categories
-            </button>
-          )}
-
-          {onOpenAddTask && (
-            <button
-              type="button"
-              onClick={onOpenAddTask}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add Task
-            </button>
-          )}
-        </div>
+        <select
+          aria-label="Sort tasks"
+          value={sortBy}
+          onChange={(e) => setSortBy(e.target.value as 'next' | 'name' | 'completed')}
+          className="min-h-9 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
+        >
+          <option value="next">Sort: Next due</option>
+          <option value="name">Sort: Name (A–Z)</option>
+          <option value="completed">Sort: Most completed</option>
+        </select>
       </div>
 
       {rows.length === 0 ? (

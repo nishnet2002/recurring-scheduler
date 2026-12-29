@@ -328,8 +328,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
                 <Layers className="h-4 w-4 text-slate-700" aria-hidden="true" />
-                <span>Four views at the top of your calendar</span>
+                <span>Two modes: Today &amp; Plan</span>
               </div>
+              <p className="mt-1.5 text-xs text-slate-600">
+                <strong>Today</strong> opens first for quick daily Done &amp; Skip check-ins.
+                Switch to <strong>Plan</strong> anytime for calendars, task setup, and insights:
+              </p>
               <div className="mt-2 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                 <div className="rounded-lg bg-slate-50 p-2">
                   <div className="font-semibold text-slate-900">Week</div>

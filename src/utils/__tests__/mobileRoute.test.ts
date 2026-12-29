@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { parseRouteHash, serializeRouteHash } from '../mobileRoute';
+import {
+  parseHomeModeHash,
+  parseRouteHash,
+  serializeHomeModeHash,
+  serializeRouteHash,
+} from '../mobileRoute';
 
 describe('mobileRoute hash serialization', () => {
   it('round-trips every mobile page route cleanly', () => {
@@ -28,5 +33,41 @@ describe('mobileRoute hash serialization', () => {
     expect(parseRouteHash('')).toEqual({ kind: 'home' });
     expect(parseRouteHash('#')).toEqual({ kind: 'home' });
     expect(parseRouteHash('#/unknown/path')).toEqual({ kind: 'home' });
+  });
+
+  it('round-trips Today and Plan entry-path hashes and ignores non-mode hashes', () => {
+    expect(serializeHomeModeHash('today', 'week')).toBe('#/today');
+    expect(serializeHomeModeHash('today', 'month')).toBe('#/today');
+    expect(serializeHomeModeHash('plan', 'week')).toBe('#/plan');
+    expect(serializeHomeModeHash('plan', 'month')).toBe('#/plan/month');
+    expect(serializeHomeModeHash('plan', 'tasks')).toBe('#/plan/tasks');
+    expect(serializeHomeModeHash('plan', 'overview')).toBe('#/plan/overview');
+
+    expect(parseHomeModeHash('#/today')).toEqual({ mode: 'today', planTab: 'week' });
+    expect(parseHomeModeHash('#/today?ref=pwa')).toEqual({ mode: 'today', planTab: 'week' });
+    expect(parseHomeModeHash('#/plan')).toEqual({ mode: 'plan', planTab: 'week' });
+    expect(parseHomeModeHash('#/plan/week')).toEqual({ mode: 'plan', planTab: 'week' });
+    expect(parseHomeModeHash('#/plan/month')).toEqual({ mode: 'plan', planTab: 'month' });
+    expect(parseHomeModeHash('#/plan/tasks')).toEqual({ mode: 'plan', planTab: 'tasks' });
+    expect(parseHomeModeHash('#/plan/overview')).toEqual({ mode: 'plan', planTab: 'overview' });
+    expect(parseHomeModeHash('#/plan/unknown')).toEqual({ mode: 'plan', planTab: 'week' });
+
+    for (const ignored of [
+      '',
+      '#',
+      '#/',
+      '#/catalog',
+      '#/add',
+      '#/settings',
+      '#/about',
+      '#/catch-up',
+      '#/task/2A',
+      '#/move/occ-1',
+      '#/skip/occ-1',
+      '#/import-pack?pack=abc',
+      '#/unknown',
+    ]) {
+      expect(parseHomeModeHash(ignored)).toBeNull();
+    }
   });
 });
