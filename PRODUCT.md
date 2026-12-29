@@ -1,26 +1,60 @@
-# Recurring Schedule
+# Product
 
-## Platform: web
+<!-- impeccable:product-schema 1 -->
 
-Local-first progressive web app (PWA) for planning, balancing, and checking off repeating routines across a full 365-day rolling calendar. No accounts, backend servers, or cloud tracking are required; all data persists in the browser's IndexedDB with optional offline caching via Workbox.
+## Platform
 
-## Mode: operate
+web
 
-This is a daily-use operational utility designed for fast check-ins, calm multi-week planning, and effortless load balancing—not a marketing page or long-form editorial site.
+## Users
 
-## Core Workflows
+- **Primary:** Individuals managing personal, home, health, and admin routines who want fast daily check-ins and balanced weeks.
+- **Secondary:** Solo professionals tracking recurring work/ops maintenance alongside personal routines, and households or friends exchanging sanitized routine packs across devices without accounts.
 
-- **Today (Default Mode):** Fast daily check-in showing today's effort capacity gauge, overdue catch-up items, scheduled tasks with inline checklists, quick Done / Move / Skip actions, and a compact 3-day lookahead.
-- **Plan — Week:** 7-day interactive grid with daily effort gauges, drag-and-drop or keyboard/modal rescheduling, cooldown and conflict checks, and quick task completion.
-- **Plan — Month:** Week-by-week calendar matrix showing weekly effort totals, balanced vs. elevated load bands, and quick drill-down into specific weeks.
-- **Plan — Tasks:** Filterable catalog overview of recurring tasks with next scheduled date, last completed date, cadence rules, and a slide-over details drawer (view history, toggle checklists, add notes, edit, delete, export single `.ics`).
-- **Plan — Overview:** 365-day load heatmap, day-of-week distribution chart against daily capacity, scheduling advisor list, and period telemetry strip.
-- **Categories & Setup:** Dedicated Categories drawer for custom color-coded categories, Add Task modal with cadence/weekday/effort pickers, 4-step Onboarding tour with starter packs, Catch-Up modal for missed streaks, Rebalance diff preview with 20-step Undo, Settings (targets, Light/Dark/System theme, blackout windows, `.ics` export, daily digest), and zero-server QR/Sync Code + encrypted JSON backup transfer.
+## Product Purpose
 
-## Durable Product Constraints
+Recurring Schedule is a local-first, offline-ready progressive web app (PWA) for planning, balancing, and checking off repeating routines across a rolling 365-day horizon. It eliminates heavy-day pileups and silent schedule drift while keeping daily execution calm and fast with zero accounts, backend servers, or cloud tracking.
 
-- **Local-first & Offline:** Self-hosted fonts (`IBM Plex Sans` and `IBM Plex Mono`) cached via Workbox `woff2` precaching; zero external CDN dependencies.
-- **Privacy transparency:** Users must be clearly informed that data lives in browser IndexedDB (clearing browsing history alone preserves it; clearing cookies & site data removes it) with one-click JSON export/import.
-- **Dual-theme parity:** Light (`Mineral Porcelain`), Dark (`Pine Obsidian`), and System preferences must maintain WCAG AA contrast without CSS `!important` overrides.
-- **Desktop & Mobile parity:** Seamless responsive layouts across desktop (1280px+) and mobile (390px+) with full-page mobile sheets (`MobilePageShell`), native `<dialog>` top-layer modals (`NativeDialog`), minimum `16px` mobile inputs to prevent iOS zoom, and `>= 11px` legible UI text.
-- **Accessible by default:** Keyboard shortcuts, visible focus rings, screen-reader labels, scoped reduced-motion rules, forced-colors mode support, and non-color-only active indicators.
+## Positioning
+
+A calm Today-first check-in experience that keeps multi-week planning and rebalancing out of the way until needed—backed by an in-browser 365-day constraint solver (1–5 effort weights, 28-day cooldowns, fixed vs. floating completion-anchored recurrence, allowed-weekday rules, and blackout windows) running 100% locally in the browser.
+
+## Operating Context
+
+- **Two primary modes:** `Today` (default daily focus with inline checklists, quick Done / Move / Skip actions, overdue catch-up, and 3-day lookahead) and `Plan` (`Week`, `Month`, `Tasks`, and `Overview` views).
+- **Supporting workflows:** Dedicated `Categories` drawer, 4-step onboarding tour with starter packs, `Catch-Up` modal for missed streaks, explainable rebalance diff preview with 20-step Undo, and `Settings & Backup` (appearance, capacity targets, vacation/blackout windows, `.ics` calendar export, optional local daily digest notifications).
+- **Portability & offline environment:** Offline PWA caching via Workbox, multi-tab sync via `BroadcastChannel`, zero-server QR/Sync Codes (`RS4Q` / `RS4F` / `RS4E`), AES-256-GCM encrypted JSON backups, File System Access API auto-backup, and optional user-owned Google Drive AppData sync.
+
+## Capabilities and Constraints
+
+- **Strictly local-first storage:** All tasks, categories, and completion history live in browser IndexedDB (Dexie v4) with automatic `navigator.storage.persist()` request. UI must clearly disclose that clearing browsing history alone preserves data while clearing cookies & site data (or closing Private/Incognito windows) deletes it.
+- **Immutable history during rebalancing:** Completed, skipped, and pinned occurrences remain untouched while future dates rebalance smoothly with explainable diffs and 20-step Undo. Rebalancing offloads to a Web Worker when active tasks exceed 30.
+- **Desktop & mobile parity:** Native `<dialog>` top-layer overlays (`NativeDialog`) and keyboard shortcuts on desktop (`1280px+`), paired with full-page hash-routed views (`MobilePageShell`), `>= 16px` mobile inputs, and touch-friendly controls on mobile (`390px+`).
+- **Zero external dependencies at runtime:** Offline-ready fonts and assets with zero external CDNs, analytics, or developer servers.
+- **Terminology:** `Today` vs. `Plan`, `Categories` (independent of task names), `effort points` (`1–5`), `fixed` vs. `floating` recurrence, `blackout windows`.
+
+## Brand Commitments
+
+- **Product name:** Recurring Schedule (repository `nishnet2002/recurring-scheduler`, deployed on GitHub Pages).
+- **Voice:** Plain-spoken, calm, transparent utility copy with zero marketing hype.
+- **Open-source transparency:** Surface live build version and commit SHA metadata with direct GitHub links for bug reports, feature requests, issues, and source code.
+
+## Evidence on Hand
+
+- **Live deployment:** `https://nishnet2002.github.io/recurring-scheduler/`
+- **Source & feedback:** `https://github.com/nishnet2002/recurring-scheduler` (GitHub Issues & source)
+- **Repository docs & data:** `README.md`, `REQUIREMENTS.md`, built-in starter packs (`src/data/starterPacks.ts`)
+- **Automated verification:** Vitest unit/integration suite (`src/**/__tests__/`) and Playwright + `@axe-core/playwright` E2E checks (`e2e/app.spec.ts`)
+- **Absences not to fabricate:** No customer testimonials, user counts, press mentions, pricing tiers, or commercial claims.
+
+## Product Principles
+
+1. **Today-first calm execution:** Open directly to today's actionable tasks; keep multi-week planning, heatmaps, and rebalancing tucked into Plan mode until needed.
+2. **Strictly local-first and offline-ready:** Keep all user data on-device in IndexedDB with honest browser-storage warnings and portable JSON, QR/Sync Code, encrypted backup, and `.ics` exports—never require accounts, servers, or tracking.
+3. **Protect history and prevent pileups:** Keep completed, skipped, and pinned occurrences immutable while smoothing future load with explainable rebalance diffs and 20-step Undo.
+4. **Open-source transparency with real evidence only:** Surface real build metadata, source links, and verified capabilities; never fabricate testimonials, metrics, or marketing claims.
+
+## Accessibility & Inclusion
+
+- Automated `@axe-core/playwright` verification (`e2e/app.spec.ts`) enforces zero critical or serious violations across Light and Dark modes on desktop (`1280×800`) and mobile (`390×844`).
+- Maintain keyboard shortcuts and focus management, screen-reader landmarks/labels, reduced-motion respect, forced-colors support, and non-color-only state indicators.
