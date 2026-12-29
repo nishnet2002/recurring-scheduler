@@ -187,8 +187,24 @@ describe('Store and IndexedDB concurrency (rapid checklist & occurrence mutation
     const run2 = storeReducer(state, action);
 
     expect(run1).toEqual(run2);
+    expect(run1.scheduleOccurrences).toBe(state.scheduleOccurrences);
     expect(initialIds).toEqual(['step-1']);
-    expect(applyChecklistItemToggle(occ, 'step-1', '2026-12-29T10:00:00.000Z').completedChecklistIds).toBeUndefined();
+    expect(
+      applyChecklistItemToggle(occ, 'step-1', '2026-12-29T10:00:00.000Z')
+        .completedChecklistIds,
+    ).toBeUndefined();
+
+    const patched = storeReducer(run1, {
+      type: 'PATCH_OCCURRENCE',
+      occurrenceId: 'occ-pure',
+      patch: {
+        status: 'completed',
+        completedAt: '2026-12-29T10:00:01.000Z',
+        updatedAt: '2026-12-29T10:00:01.000Z',
+      },
+    });
+    expect(patched.scheduleOccurrences).toBe(patched.occurrences);
+    expect(patched.scheduleOccurrences).not.toBe(state.scheduleOccurrences);
   });
 
   it('persists rapid concurrent checklist toggles atomically in IndexedDB without losing checks', async () => {
@@ -289,9 +305,34 @@ describe('Store and IndexedDB concurrency (rapid checklist & occurrence mutation
       { isPinned: false, updatedAt: '2026-12-29T11:00:01.001Z' },
       testDb,
     );
-    expect(toggleRes).toBeNull();
+    expect(toggleRes.occurrence).toBeNull();
     expect(patchRes).toBeNull();
     expect(await testDb.occurrences.get(occId)).toBeUndefined();
+
+    await testDb.delete();
+  });
+
+  it('increments changesSinceBackup atomically inside toggleOccurrenceChecklistItem transactions', async () => {
+    const testDb = new RecurringSchedulerDB(`test_checklist_counter_${Date.now()}_${Math.random()}`);
+    const initial = await initializeOrLoadState(testDb);
+    const occId = initial.occurrences[0].occurrenceId;
+
+    await Promise.all([
+      toggleOccurrenceChecklistItem(occId, 's1', '2026-12-29T12:00:00.001Z', testDb, {
+        incrementChanges: true,
+      }),
+      toggleOccurrenceChecklistItem(occId, 's2', '2026-12-29T12:00:00.002Z', testDb, {
+        incrementChanges: true,
+      }),
+      toggleOccurrenceChecklistItem(occId, 's3', '2026-12-29T12:00:00.003Z', testDb, {
+        incrementChanges: true,
+      }),
+    ]);
+
+    const stored = await testDb.occurrences.get(occId);
+    const counter = await testDb.meta.get('changesSinceBackup');
+    expect(stored?.completedChecklistIds?.slice().sort()).toEqual(['s1', 's2', 's3']);
+    expect(counter?.value).toBe(3);
 
     await testDb.delete();
   });
