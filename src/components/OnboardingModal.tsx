@@ -298,7 +298,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                 </span>
               </div>
               <p className="mt-2 text-xs text-slate-600">
-                Create or edit custom categories anytime in <strong>Tasks &amp; Categories</strong>{' '}
+                Create or edit custom categories anytime in <strong>Categories</strong>{' '}
                 or right inside <strong>Add Task</strong>—each task shows its name first,
                 colored by its category.
               </p>

@@ -134,7 +134,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
         {showDescription && (
           <div>
             <label htmlFor={descId} className="block text-xs font-semibold text-slate-700">
-              Description <span className="font-normal text-slate-500">(optional)</span>
+              Description <span className="font-normal text-slate-600">(optional)</span>
             </label>
             <input
               id={descId}

@@ -145,8 +145,6 @@ describe('UI fixes regression checks', () => {
         tasks={tasks}
         classes={classes}
         onSaveClasses={vi.fn()}
-        onOpenAddTask={vi.fn()}
-        onViewTaskHistory={vi.fn()}
       />,
     );
     const moveHtml = renderToStaticMarkup(
@@ -185,8 +183,9 @@ describe('UI fixes regression checks', () => {
     expect(addHtml).toContain('Short Code');
     expect(addHtml).toContain('Allowed days');
     expect(addHtml).toContain('Any day');
-    expect(drawerHtml).toContain('Tasks &amp; Categories');
     expect(drawerHtml).toContain('Categories (2)');
+    expect(drawerHtml).not.toContain('Tasks &amp; Categories');
+    expect(drawerHtml).not.toContain('Tasks (15)');
     expect(drawerHtml).toContain('h-dvh');
 
     for (const modalHtml of [addHtml, moveHtml, skipHtml, settingsHtml]) {
@@ -349,16 +348,17 @@ describe('UI fixes regression checks', () => {
         onToggleComplete={vi.fn()}
       />,
     );
-    expect(overviewHtml).toContain('All Tasks (15)');
-    expect(overviewHtml).toContain('Next scheduled');
-    expect(overviewHtml).toContain('Last done');
+    expect(overviewHtml).toContain('15 tasks');
+    expect(overviewHtml).not.toContain('All Tasks (15)');
+    expect(overviewHtml).toContain('Next');
+    expect(overviewHtml).toContain('Last');
     expect(overviewHtml).toContain('Open details for');
     expect(overviewHtml).not.toContain('>History</button>');
     expect(overviewHtml).not.toContain('>Add Task</button>');
     expect(overviewHtml).not.toContain('>Categories</button>');
   });
 
-  it('renders 1-5 point options in AddTaskModal and clickable task cards in TaskCatalogDrawer', () => {
+  it('renders 1-5 point options in top-aligned AddTaskModal and Categories-only TaskCatalogDrawer', () => {
     const addHtml = renderToStaticMarkup(
       <AddTaskModal
         isOpen
@@ -367,9 +367,11 @@ describe('UI fixes regression checks', () => {
         classes={classes}
         horizonStartDate={START_DATE}
         onAddTask={vi.fn()}
+        asPage={false}
       />,
     );
     expect(addHtml).toContain('role="radiogroup"');
+    expect(addHtml).toContain('mx-auto mt-3 mb-auto');
     for (const pt of [1, 2, 3, 4, 5]) {
       expect(addHtml).toContain(`aria-label="${pt} ${pt === 1 ? 'point' : 'points'}`);
     }
@@ -381,11 +383,13 @@ describe('UI fixes regression checks', () => {
         tasks={tasks}
         classes={classes}
         onSaveClasses={vi.fn()}
-        onOpenAddTask={vi.fn()}
-        onViewTaskHistory={vi.fn()}
+        asPage={false}
       />,
     );
-    expect(catalogHtml).toContain('title="View history for Task 2A"');
+    expect(catalogHtml).toContain('Categories (2)');
+    expect(catalogHtml).toContain('Save Categories');
+    expect(catalogHtml).not.toContain('Tasks &amp; Categories');
+    expect(catalogHtml).not.toContain('title="View history for Task 2A"');
     expect(catalogHtml).not.toContain('>Edit</button>');
     expect(catalogHtml).not.toContain('>History</button>');
   });
@@ -426,8 +430,6 @@ describe('UI fixes regression checks', () => {
           tasks={tasks}
           classes={classes}
           onSaveClasses={vi.fn()}
-          onOpenAddTask={vi.fn()}
-          onViewTaskHistory={vi.fn()}
           asPage
         />,
       ),
@@ -737,8 +739,6 @@ describe('UI fixes regression checks', () => {
         tasks={tasks}
         classes={classes}
         onSaveClasses={vi.fn()}
-        onOpenAddTask={vi.fn()}
-        onViewTaskHistory={vi.fn()}
         asPage={false}
       />,
     );
@@ -883,8 +883,14 @@ describe('UI fixes regression checks', () => {
     expect(activeHtml).toContain(
       `1 task · ${task2A.effortWeight}/${settings.dailyCapacityPoints} pts`,
     );
-    expect(activeHtml).toContain('Scheduled for today (1 · 1 skipped)');
+    expect(activeHtml).toContain('Scheduled (1 · 1 skipped)');
+    expect(activeHtml).toContain('<span>Effort</span>');
+    expect(activeHtml).not.toContain('Scheduled for today');
+    expect(activeHtml).not.toContain("Today's effort");
+    expect(activeHtml).not.toContain('>Today<');
     expect(activeHtml).toContain('View all 6 overdue');
+    expect(activeHtml).toContain('Next 3 days');
+    expect(activeHtml).not.toContain('Up next (next 3 days)');
     expect(activeHtml).toContain('Plan week →');
 
     const skippedOnlyHtml = renderToStaticMarkup(
@@ -912,7 +918,7 @@ describe('UI fixes regression checks', () => {
         onOpenPlan={vi.fn()}
       />,
     );
-    expect(skippedOnlyHtml).toContain('All clear for today · 1 skipped');
+    expect(skippedOnlyHtml).toContain('All clear · 1 skipped');
     expect(skippedOnlyHtml).not.toContain('All 0 tasks for today are done!');
 
     const emptyHtml = renderToStaticMarkup(
@@ -931,6 +937,8 @@ describe('UI fixes regression checks', () => {
         onOpenPlan={vi.fn()}
       />,
     );
+    expect(emptyHtml).toContain('All clear');
+    expect(emptyHtml).not.toContain('All clear for today');
     expect(emptyHtml).toContain('Open Week in Plan');
   });
 

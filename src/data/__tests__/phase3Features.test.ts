@@ -131,7 +131,7 @@ describe('Phase 3: Starter packs, human-first codes, rebalance diffs, and UX com
         onOpenPastDue: () => {},
       }),
     );
-    expect(todayHtml).toContain('Scheduled for today');
+    expect(todayHtml).toContain('Scheduled (');
 
     const miniCalHtml = renderToStaticMarkup(
       React.createElement(MoveMiniCalendar, {

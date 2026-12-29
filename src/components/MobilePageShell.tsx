@@ -23,7 +23,7 @@ function isInteractiveSwipeBlocked(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
   return Boolean(
     target.closest(
-      'input, label, textarea, select, [data-no-swipe="true"], [contenteditable="true"]',
+      'input, label, textarea, select, button, [role="button"], [role="radio"], [data-no-swipe="true"], [contenteditable="true"]',
     ),
   );
 }
@@ -179,15 +179,19 @@ export const MobilePageShell: React.FC<MobilePageShellProps> = ({
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
       onTouchCancel={handleTouchEnd}
-      style={{
-        transform: dragOffset > 0 ? `translate3d(${dragOffset}px, 0, 0)` : undefined,
-        transition: isDragging
-          ? 'none'
-          : isExiting
-            ? 'transform 180ms cubic-bezier(0.32, 0.72, 0, 1)'
-            : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-      }}
-      className="mobile-page-enter relative flex min-h-dvh w-full flex-col bg-slate-50 text-slate-900"
+      style={
+        dragOffset > 0 || isExiting
+          ? {
+              transform: `translate3d(${dragOffset}px, 0, 0)`,
+              transition: isDragging
+                ? 'none'
+                : isExiting
+                  ? 'transform 180ms cubic-bezier(0.32, 0.72, 0, 1)'
+                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }
+          : undefined
+      }
+      className="mobile-page-enter relative flex min-h-svh w-full flex-col bg-slate-50 text-slate-900"
     >
       {/* Visual swipe-back edge indicator */}
       {dragOffset > 8 && (

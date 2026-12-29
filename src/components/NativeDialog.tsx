@@ -8,6 +8,7 @@ interface NativeDialogProps {
   closedBy?: 'any' | 'closerequest' | 'none';
   maxWidthClass?: string;
   variant?: 'modal' | 'drawer';
+  align?: 'center' | 'top';
   children: React.ReactNode;
 }
 
@@ -23,6 +24,7 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
   closedBy = 'any',
   maxWidthClass = 'max-w-lg',
   variant = 'modal',
+  align = 'center',
   children,
 }) => {
   const dialogRef = React.useRef<HTMLDialogElement | null>(null);
@@ -104,10 +106,11 @@ export const NativeDialog: React.FC<NativeDialogProps> = ({
 
   if (!isOpen) return null;
 
+  const modalMarginClass = align === 'top' ? 'mx-auto mt-3 mb-auto sm:mt-6' : 'm-auto';
   const layoutClass =
     variant === 'drawer'
       ? `ml-auto mr-0 my-0 h-dvh max-h-dvh w-full ${maxWidthClass} rounded-none border-l border-slate-200`
-      : `m-auto max-h-[calc(100dvh-1rem)] w-[calc(100%-1.5rem)] ${maxWidthClass} rounded-2xl border border-slate-200 sm:max-h-[calc(100dvh-2rem)]`;
+      : `${modalMarginClass} max-h-[calc(100dvh-1rem)] w-[calc(100%-1.5rem)] ${maxWidthClass} rounded-2xl border border-slate-200 sm:max-h-[calc(100dvh-2rem)]`;
 
   return (
     <dialog

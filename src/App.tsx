@@ -1100,7 +1100,7 @@ export function App() {
 
                     <button
                       type="button"
-                      onClick={() => nav.openCatalog('classes')}
+                      onClick={nav.openCatalog}
                       className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
                     >
                       <Layers className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
@@ -1604,9 +1604,6 @@ export function App() {
             onSaveClasses={store.handleSaveClasses}
             onCreateCategory={store.handleCreateCategory}
             onDeleteCategory={store.handleDeleteCategory}
-            onOpenAddTask={nav.openAddTask}
-            onViewTaskHistory={nav.openTaskDetail}
-            initialTab={nav.catalogTab}
             asPage={nav.isMobile}
           />
         </React.Suspense>

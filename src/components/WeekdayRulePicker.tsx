@@ -92,7 +92,10 @@ export const WeekdayRulePicker: React.FC<WeekdayRulePickerProps> = ({
         })}
       </div>
 
-      <p className="text-[11px] text-slate-600">
+      <p
+        className="truncate text-[11px] text-slate-600"
+        title={formatAllowedWeekdaysSummary(value)}
+      >
         Rule: <span className="font-medium text-slate-800">{formatAllowedWeekdaysSummary(value)}</span>
       </p>
     </div>

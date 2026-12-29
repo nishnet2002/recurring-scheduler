@@ -30,7 +30,6 @@ export function useAppNavigation({
   }, [isOnboardingOpen]);
 
   const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
-  const [catalogTab, setCatalogTab] = React.useState<'tasks' | 'classes'>('tasks');
   const [isAddOpen, setIsAddOpen] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const [isAboutOpen, setIsAboutOpen] = React.useState(false);
@@ -105,17 +104,13 @@ export function useAppNavigation({
     });
   }, []);
 
-  const openCatalog = React.useCallback(
-    (tab: 'tasks' | 'classes' = 'tasks') => {
-      setCatalogTab(tab);
-      if (isMobile) {
-        pushMobileRoute({ kind: 'catalog' });
-      } else {
-        setIsCatalogOpen(true);
-      }
-    },
-    [isMobile, pushMobileRoute],
-  );
+  const openCatalog = React.useCallback(() => {
+    if (isMobile) {
+      pushMobileRoute({ kind: 'catalog' });
+    } else {
+      setIsCatalogOpen(true);
+    }
+  }, [isMobile, pushMobileRoute]);
 
   const openAddTask = React.useCallback(() => {
     if (isMobile) pushMobileRoute({ kind: 'add' });
@@ -286,7 +281,6 @@ export function useAppNavigation({
     isMobile,
     showHomeShell,
     catalogOpen,
-    catalogTab,
     addOpen,
     settingsOpen,
     aboutOpen,
