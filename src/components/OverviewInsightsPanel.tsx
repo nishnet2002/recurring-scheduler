@@ -211,12 +211,22 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
                     ) : (
                       <Sparkles className="h-3.5 w-3.5 shrink-0 text-indigo-600" aria-hidden="true" />
                     )}
-                    <span>{s.title}</span>
+                    {s.taskId ? (
+                      <button
+                        type="button"
+                        onClick={() => onSelectTask(s.taskId!)}
+                        className="cursor-pointer text-left hover:text-indigo-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      >
+                        {s.title}
+                      </button>
+                    ) : (
+                      <span>{s.title}</span>
+                    )}
                   </div>
                   <p className="mt-0.5 text-[11px] text-slate-700">{s.detail}</p>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  {s.applyPatch && s.actionLabel && (
+                {s.applyPatch && s.actionLabel && (
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => onApplyAdvisorPatch(s.applyPatch!)}
@@ -224,17 +234,8 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
                     >
                       {s.actionLabel}
                     </button>
-                  )}
-                  {s.taskId && (
-                    <button
-                      type="button"
-                      onClick={() => onSelectTask(s.taskId!)}
-                      className="inline-flex min-h-8 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      View task
-                    </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

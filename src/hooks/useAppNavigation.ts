@@ -30,7 +30,7 @@ export function useAppNavigation({
   }, [isOnboardingOpen]);
 
   const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
-  const [catalogEditTaskId, setCatalogEditTaskId] = React.useState<string | null>(null);
+  const [catalogTab, setCatalogTab] = React.useState<'tasks' | 'classes'>('tasks');
   const [isAddOpen, setIsAddOpen] = React.useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false);
   const [isAboutOpen, setIsAboutOpen] = React.useState(false);
@@ -106,14 +106,11 @@ export function useAppNavigation({
   }, []);
 
   const openCatalog = React.useCallback(
-    (editTaskId?: string) => {
+    (tab: 'tasks' | 'classes' = 'tasks') => {
+      setCatalogTab(tab);
       if (isMobile) {
-        pushMobileRoute(
-          editTaskId ? { kind: 'catalog', editTaskId } : { kind: 'catalog' },
-        );
+        pushMobileRoute({ kind: 'catalog' });
       } else {
-        setCatalogEditTaskId(editTaskId ?? null);
-        if (editTaskId) setSelectedTaskId(null);
         setIsCatalogOpen(true);
       }
     },
@@ -179,7 +176,6 @@ export function useAppNavigation({
       goMobileBack();
     } else {
       setIsCatalogOpen(false);
-      setCatalogEditTaskId(null);
     }
   }, [isMobile, goMobileBack]);
 
@@ -260,11 +256,6 @@ export function useAppNavigation({
   const catalogOpen =
     !hideForMobileOnboarding &&
     (isMobile ? mobileRoute.kind === 'catalog' : isCatalogOpen);
-  const activeCatalogEditTaskId = isMobile
-    ? mobileRoute.kind === 'catalog'
-      ? mobileRoute.editTaskId ?? null
-      : null
-    : catalogEditTaskId;
   const addOpen =
     !hideForMobileOnboarding && (isMobile ? mobileRoute.kind === 'add' : isAddOpen);
   const settingsOpen =
@@ -295,7 +286,7 @@ export function useAppNavigation({
     isMobile,
     showHomeShell,
     catalogOpen,
-    activeCatalogEditTaskId,
+    catalogTab,
     addOpen,
     settingsOpen,
     aboutOpen,

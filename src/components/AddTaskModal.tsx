@@ -465,22 +465,13 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
         ariaLabel="Add a task"
         onBack={onClose}
         footer={
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 active:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              form={formId}
-              className="flex-1 cursor-pointer rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-xs active:bg-indigo-700"
-            >
-              Add task
-            </button>
-          </div>
+          <button
+            type="submit"
+            form={formId}
+            className="w-full cursor-pointer rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-xs active:bg-indigo-700"
+          >
+            Add task
+          </button>
         }
       >
         <form id={formId} onSubmit={handleSubmit} className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">

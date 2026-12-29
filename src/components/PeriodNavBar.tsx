@@ -11,6 +11,8 @@ interface PeriodNavBarProps {
   onToday: () => void;
   onNext: () => void;
   compact?: boolean;
+  /** Hide Prev/Today/Next buttons below `md` when the floating mobile nav pill handles them. */
+  hideControlsOnMobile?: boolean;
 }
 
 export const PeriodNavBar: React.FC<PeriodNavBarProps> = ({
@@ -23,6 +25,7 @@ export const PeriodNavBar: React.FC<PeriodNavBarProps> = ({
   onToday,
   onNext,
   compact = false,
+  hideControlsOnMobile = false,
 }) => {
   const prevLabel = mode === 'week' ? 'Previous week' : 'Previous month';
   const nextLabel = mode === 'week' ? 'Next week' : 'Next month';
@@ -33,7 +36,11 @@ export const PeriodNavBar: React.FC<PeriodNavBarProps> = ({
         compact ? 'justify-between rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-xs sm:px-4' : ''
       }`}
     >
-      <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white">
+      <div
+        className={`${
+          hideControlsOnMobile ? 'hidden md:inline-flex' : 'inline-flex'
+        } items-center rounded-lg border border-slate-300 bg-white`}
+      >
         <button
           type="button"
           disabled={disablePrev}

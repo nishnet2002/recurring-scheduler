@@ -3,15 +3,13 @@ import {
   AlertTriangle,
   Bug,
   Calendar,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Compass,
   Database,
-  ExternalLink,
   Info,
   Keyboard,
-  Lightbulb,
   Plus,
   RefreshCw,
   Search,
@@ -35,10 +33,7 @@ import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksOverviewPanel } from './components/TasksOverviewPanel';
 import { TodayFocusView } from './components/TodayFocusView';
 import { WeeklyCalendar } from './components/WeeklyCalendar';
-import {
-  GITHUB_BUG_REPORT_URL,
-  GITHUB_FEATURE_REQUEST_URL,
-} from './constants/links';
+import { GITHUB_BUG_REPORT_URL } from './constants/links';
 import {
   CURRENT_SCHEMA_VERSION,
   DISPLAY_VERSION,
@@ -154,6 +149,7 @@ export function App() {
 
   const calendarSectionRef = React.useRef<HTMLElement | null>(null);
   const searchInputRef = React.useRef<HTMLInputElement | null>(null);
+  const planMenuRef = React.useRef<HTMLDetailsElement | null>(null);
   const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const navActionsRef = React.useRef<{
     openMoveModal: (occ: TaskOccurrence, targetDate?: string) => void;
@@ -162,6 +158,26 @@ export function App() {
     openMoveModal: () => {},
     openAddTask: () => {},
   });
+
+  React.useEffect(() => {
+    const handlePointerDown = (event: MouseEvent) => {
+      const el = planMenuRef.current;
+      if (el?.open && !el.contains(event.target as Node)) {
+        el.open = false;
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && planMenuRef.current?.open) {
+        planMenuRef.current.open = false;
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, []);
 
   const store = useScheduleStore({
     onInitialPeriod: (weekStart, monthStart) => {
@@ -669,7 +685,7 @@ export function App() {
   const activeFilterCount =
     (classFilter !== 'ALL' ? 1 : 0) +
     (cadenceFilter !== 'ALL' ? 1 : 0) +
-    (statusFilter !== 'ALL' ? 1 : 0) +
+    (calendarView !== 'tasks' && statusFilter !== 'ALL' ? 1 : 0) +
     (searchQuery.trim() ? 1 : 0);
 
   return (
@@ -703,6 +719,7 @@ export function App() {
               <button
                 type="button"
                 onClick={store.handleUndo}
+                aria-label={`Undo: ${undoStack[0].label}`}
                 className="cursor-pointer rounded bg-white/80 px-2 py-1 font-semibold underline hover:bg-white"
               >
                 Undo
@@ -739,42 +756,7 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1.5 sm:flex-wrap sm:gap-2">
-              <button
-                type="button"
-                onClick={nav.openAddTask}
-                aria-label="Add task"
-                className="inline-flex min-h-10 cursor-pointer items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-9 sm:gap-1.5 sm:px-3.5 sm:py-2"
-              >
-                <Plus className="h-4 w-4" />
-                <span className="sm:hidden">Add</span>
-                <span className="hidden sm:inline">Add Task</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => nav.openCatalog()}
-                aria-label={`Tasks & Categories (${tasks.length})`}
-                title="Tasks & Categories"
-                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0 sm:gap-1.5 sm:px-3 sm:py-2"
-              >
-                <Tag className="h-4 w-4 text-slate-600" />
-                <span className="sr-only sm:not-sr-only">
-                  Tasks &amp; Categories ({tasks.length})
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={store.handleRebalanceFromToday}
-                aria-label="Adjust upcoming tasks"
-                title="Adjust upcoming tasks"
-                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0 sm:gap-1.5 sm:px-3 sm:py-2"
-              >
-                <Sparkles className="h-4 w-4 text-indigo-600" />
-                <span className="sr-only sm:not-sr-only">Adjust upcoming tasks</span>
-              </button>
-
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 disabled={undoStack.length === 0}
@@ -787,20 +769,54 @@ export function App() {
                 aria-label="Undo last change"
                 className="hidden min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:inline-flex sm:min-h-9 sm:min-w-0 sm:px-2.5 sm:py-2"
               >
-                <Undo2 className="h-4 w-4" />
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only sm:not-sr-only">Undo</span>
               </button>
 
-              <button
-                type="button"
-                onClick={nav.openAbout}
-                className="hidden min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 sm:inline-flex sm:min-h-9 sm:min-w-0"
-                title="About Us & GitHub feedback"
-                aria-label="About Us"
-              >
-                <Info className="h-4 w-4 text-slate-600" />
-                <span className="hidden lg:inline">About Us</span>
-              </button>
+              <details ref={planMenuRef} className="relative">
+                <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:min-h-9 sm:py-2 [&::-webkit-details-marker]:hidden">
+                  <span>Plan</span>
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                </summary>
+                <div className="absolute right-0 z-40 mt-1.5 w-60 rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (planMenuRef.current) planMenuRef.current.open = false;
+                      nav.openAddTask();
+                    }}
+                    aria-label="Add task"
+                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                  >
+                    <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span>Add Task</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (planMenuRef.current) planMenuRef.current.open = false;
+                      nav.openCatalog('tasks');
+                    }}
+                    aria-label={`Tasks & Categories (${tasks.length})`}
+                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <Tag className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+                    <span>Tasks &amp; Categories ({tasks.length})</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (planMenuRef.current) planMenuRef.current.open = false;
+                      store.handleRebalanceFromToday();
+                    }}
+                    aria-label="Adjust upcoming tasks"
+                    className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <Sparkles className="h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
+                    <span>Adjust upcoming tasks</span>
+                  </button>
+                </div>
+              </details>
 
               <button
                 type="button"
@@ -817,7 +833,7 @@ export function App() {
                     : 'Settings and backup'
                 }
               >
-                <Settings className="h-4 w-4" />
+                <Settings className="h-4 w-4" aria-hidden="true" />
                 {store.changesSinceBackup >= 20 && (
                   <span
                     aria-hidden="true"
@@ -830,7 +846,8 @@ export function App() {
         </header>
 
         <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
-          {(overdueOccurrences.length > 0 || atRiskTasks.length > 0) && (
+          {(overdueOccurrences.length > 0 || atRiskTasks.length > 0) &&
+            !(calendarView === 'today' && overdueOccurrences.length > 0) && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
               <div className="flex flex-wrap items-center gap-2">
                 <Clock className="h-4 w-4 shrink-0 text-amber-700" />
@@ -872,6 +889,7 @@ export function App() {
                   onPrev={() => handlePrevPeriod(false)}
                   onToday={() => jumpToToday(false)}
                   onNext={() => handleNextPeriod(false)}
+                  hideControlsOnMobile
                 />
               ) : (
                 <div>
@@ -960,8 +978,8 @@ export function App() {
               </div>
             </div>
 
-            {/* Mobile Filter Toggle & Persistent Mobile Undo */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 sm:hidden">
+            {/* Filter Toggle, Clear Shortcut & Mobile Persistent Undo */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -969,7 +987,7 @@ export function App() {
                   aria-expanded={showMobileFilters}
                   className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" />
+                  <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
                   <span>Filters</span>
                   {activeFilterCount > 0 && (
                     <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
@@ -978,31 +996,43 @@ export function App() {
                   )}
                 </button>
 
-                {undoStack.length > 0 && (
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClassFilter('ALL');
+                      setCadenceFilter('ALL');
+                      setStatusFilter('ALL');
+                      setSearchQuery('');
+                    }}
+                    className="inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    Clear
+                  </button>
+                )}
+
+                {undoStack.length > 0 && !toast && (
                   <button
                     type="button"
                     onClick={store.handleUndo}
                     aria-label={`Undo: ${undoStack[0].label}`}
                     title={`Undo: ${undoStack[0].label}`}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 sm:hidden"
                   >
                     <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Undo</span>
                   </button>
                 )}
               </div>
-              <span className="tabular-nums text-xs font-medium text-slate-600">
+              <span className="tabular-nums text-xs font-medium text-slate-600 sm:hidden">
                 {activeWorkload.count} tasks · {activeWorkload.points}/
                 {activeWorkload.targetPoints} pts
               </span>
             </div>
 
             {/* Search & Category/Frequency/Status Filters */}
-            <div
-              className={`${
-                showMobileFilters ? 'flex' : 'hidden'
-              } flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 sm:flex`}
-            >
+            {showMobileFilters && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -1060,7 +1090,9 @@ export function App() {
                   onChange={(e) =>
                     setCadenceFilter(e.target.value as 'ALL' | CadenceType)
                   }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs"
+                  className={`${
+                    calendarView === 'tasks' ? 'col-span-2 sm:col-span-1' : ''
+                  } w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs`}
                 >
                   <option value="ALL">All frequencies</option>
                   <option value="every_4_weeks">Every 4 Weeks</option>
@@ -1073,21 +1105,24 @@ export function App() {
                   <option value="annual">Annual</option>
                 </select>
 
-                <select
-                  aria-label="Filter by status"
-                  value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(e.target.value as 'ALL' | OccurrenceStatus)
-                  }
-                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs"
-                >
-                  <option value="ALL">All Statuses</option>
-                  <option value="pending">To do</option>
-                  <option value="completed">Done</option>
-                  <option value="skipped">Skipped</option>
-                </select>
+                {calendarView !== 'tasks' && (
+                  <select
+                    aria-label="Filter by status"
+                    value={statusFilter}
+                    onChange={(e) =>
+                      setStatusFilter(e.target.value as 'ALL' | OccurrenceStatus)
+                    }
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs"
+                  >
+                    <option value="ALL">All Statuses</option>
+                    <option value="pending">To do</option>
+                    <option value="completed">Done</option>
+                    <option value="skipped">Skipped</option>
+                  </select>
+                )}
               </div>
-            </div>
+              </div>
+            )}
 
             {(calendarView === 'week' || calendarView === 'month') && tasks.length > 0 && (
               <PeriodSnapshotStrip mode={calendarView} metrics={activeSnapshot} />
@@ -1205,11 +1240,11 @@ export function App() {
               taskAttentionMap={taskAttentionMap}
               searchQuery={searchQuery}
               classFilter={classFilter}
-              onSearchChange={setSearchQuery}
+              cadenceFilter={cadenceFilter}
               onSelectTask={nav.openTaskDetail}
-              onOpenAddTask={nav.openAddTask}
-              onOpenCatalog={() => nav.openCatalog()}
               onToggleComplete={store.handleToggleComplete}
+              onOpenAddTask={nav.openAddTask}
+              onOpenCategories={() => nav.openCatalog('classes')}
             />
           )}
 
@@ -1315,32 +1350,23 @@ export function App() {
           )}
         </main>
 
-        {/* About Us & Feedback Footer */}
-        <footer className="mx-auto max-w-[1440px] px-3 pt-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-2 sm:pb-6">
-          <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  About Us
-                </h2>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                  Open Source · Local-First
-                </span>
-                <span
-                  title={`Built ${formatBuildDate()} · Data schema v${CURRENT_SCHEMA_VERSION}`}
-                  className="tabular-nums rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600"
-                >
-                  {DISPLAY_VERSION}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-slate-600">
-                Recurring Schedule runs privately in your browser&apos;s IndexedDB—no
-                accounts or tracking. Found an issue or have an idea? Let us know on
-                GitHub.
-              </p>
-            </div>
+        {/* Compact Footer */}
+        <footer
+          className={`mx-auto max-w-[1440px] px-3 pt-1 sm:px-6 sm:pt-2 sm:pb-6 ${
+            calendarView === 'week' || calendarView === 'month'
+              ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
+              : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs shadow-2xs">
+            <span
+              title={`Built ${formatBuildDate()} · Data schema v${CURRENT_SCHEMA_VERSION}`}
+              className="tabular-nums font-mono text-[11px] font-medium text-slate-600"
+            >
+              {DISPLAY_VERSION}
+            </span>
 
-            <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={nav.openAbout}
@@ -1348,37 +1374,6 @@ export function App() {
               >
                 <Info className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
                 About Us
-              </button>
-
-              <a
-                href={GITHUB_BUG_REPORT_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-1.5 text-xs font-semibold text-rose-800 transition-colors hover:bg-rose-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                <Bug className="h-3.5 w-3.5" aria-hidden="true" />
-                Report a Bug
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
-
-              <a
-                href={GITHUB_FEATURE_REQUEST_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-800 transition-colors hover:bg-indigo-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
-                Request a Feature
-                <ExternalLink className="h-3 w-3" aria-hidden="true" />
-              </a>
-
-              <button
-                type="button"
-                onClick={() => store.setIsOnboardingOpen(true)}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-              >
-                <Compass className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
-                Quick Tour
               </button>
 
               <button
@@ -1394,8 +1389,8 @@ export function App() {
           </div>
         </footer>
 
-        {/* Mobile Compact Bottom Navigation Bar */}
-        {calendarView === 'week' || calendarView === 'month' ? (
+        {/* Mobile Compact Bottom Navigation Bar (Week & Month views only) */}
+        {(calendarView === 'week' || calendarView === 'month') && (
           <div
             aria-label="Mobile quick navigation"
             className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-full border border-slate-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur-xs md:hidden"
@@ -1429,19 +1424,6 @@ export function App() {
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => {
-              setCalendarView('week');
-              jumpToToday(false);
-            }}
-            aria-label="Jump to Today"
-            className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-colors hover:bg-indigo-700 md:hidden"
-          >
-            <Calendar className="h-3.5 w-3.5" />
-            Today
-          </button>
         )}
       </div>
 
@@ -1453,14 +1435,12 @@ export function App() {
             onClose={nav.closeCatalog}
             tasks={tasks}
             classes={classes}
-            onSaveTask={store.handleSaveTask}
-            onDeleteTask={store.handleDeleteTask}
             onSaveClasses={store.handleSaveClasses}
             onCreateCategory={store.handleCreateCategory}
             onDeleteCategory={store.handleDeleteCategory}
             onOpenAddTask={nav.openAddTask}
             onViewTaskHistory={nav.openTaskDetail}
-            initialEditTaskId={nav.activeCatalogEditTaskId}
+            initialTab={nav.catalogTab}
             asPage={nav.isMobile}
           />
         </React.Suspense>
@@ -1468,6 +1448,8 @@ export function App() {
 
       <TaskDetailDrawer
         task={nav.activeTask}
+        tasks={tasks}
+        classes={classes}
         classMeta={
           nav.activeTask
             ? classes.find((c) => c.classCode === nav.activeTask?.classCode)
@@ -1481,7 +1463,9 @@ export function App() {
         onToggleChecklistItem={store.handleToggleChecklistItem}
         onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
         onUpdateOccurrenceNote={store.handleUpdateOccurrenceNote}
-        onEditTask={(taskId) => nav.openCatalog(taskId)}
+        onSaveTask={store.handleSaveTask}
+        onDeleteTask={store.handleDeleteTask}
+        onCreateCategory={store.handleCreateCategory}
         asPage={nav.isMobile}
       />
 
@@ -1532,7 +1516,6 @@ export function App() {
             onImportJson={store.handleImportJson}
             onResetSeed={store.handleResetSeed}
             onOpenAbout={nav.openAbout}
-            onReplayTour={() => store.setIsOnboardingOpen(true)}
             lastBackupAt={store.lastBackupAt}
             storageDurability={store.storageDurability}
             classes={classes}

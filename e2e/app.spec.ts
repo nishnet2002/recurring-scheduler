@@ -83,12 +83,12 @@ test.describe('Recurring Schedule E2E', () => {
       await expect(desktopUndoBtn).toBeDisabled();
     }
 
-    // Open a task detail drawer/page, jump directly to Edit, save, and verify edit form closes
+    // Open a task detail drawer/page, edit inline, save, and verify updated name stays in Task Details
     const firstTaskCodeBtn = page
       .locator('button[title^="View history for "]')
       .first();
     await firstTaskCodeBtn.click();
-    await page.getByRole('button', { name: /^(Edit|Manage Task)$/ }).click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const saveTaskBtn = page.getByRole('button', { name: 'Save Task' });
     await expect(saveTaskBtn).toBeVisible();
 
@@ -96,20 +96,25 @@ test.describe('Recurring Schedule E2E', () => {
     await labelInput.fill('Updated Routine Name');
     await saveTaskBtn.click();
     await expect(saveTaskBtn).toHaveCount(0);
-    const catalogContainer = isMobile
-      ? page.getByRole('region', { name: 'Task Labels & Category Manager' })
+    const detailContainer = isMobile
+      ? page.getByRole('region', { name: /Task details for Updated Routine Name/ })
       : page.getByRole('dialog');
-    await expect(catalogContainer.getByText('Updated Routine Name')).toBeVisible();
+    await expect(
+      detailContainer.getByRole('heading', { name: 'Updated Routine Name', exact: true }),
+    ).toBeVisible();
 
     if (isMobile) {
-      expect(page.url()).toContain('#/catalog?edit=');
-      await page.getByRole('button', { name: 'Go back' }).click();
+      expect(page.url()).toContain('#/task/');
       await page.getByRole('button', { name: 'Go back' }).click();
     } else {
-      await page.getByRole('button', { name: 'Close Task Manager' }).click();
+      await page.getByRole('button', { name: 'Close task details' }).click();
     }
 
     // Move modal / page displays Quick reschedule shortcuts, visual mini-calendar, and live validation
+    const firstMoreActionsBtn = page
+      .locator('button[aria-label^="More actions for "]')
+      .first();
+    await firstMoreActionsBtn.click();
     const firstMoveBtn = page.locator('button[aria-label^="Move "]').first();
     await firstMoveBtn.click();
     await expect(page.getByText('Quick reschedule')).toBeVisible();
@@ -499,7 +504,8 @@ test.describe('Recurring Schedule E2E', () => {
     await page.getByRole('button', { name: 'Skip tour' }).click();
     await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
 
-    // 1. Open Tasks & Categories -> Categories tab and create "Health & Fitness"
+    // 1. Open Plan -> Tasks & Categories -> Categories tab and create "Health & Fitness"
+    await page.locator('header summary', { hasText: 'Plan' }).click();
     await page.getByRole('button', { name: /Tasks & Categories/ }).click();
     await page.getByRole('button', { name: /^Categories \(/ }).click();
     await page.getByLabel('Category Name', { exact: true }).fill('Health & Fitness');
@@ -509,18 +515,19 @@ test.describe('Recurring Schedule E2E', () => {
       page.getByRole('textbox', { name: 'Category name for Health & Fitness' }),
     ).toBeVisible();
 
-    // Close catalog and verify the new category appears in the header filter bar
+    // Close catalog and verify the new category appears in the collapsible filter bar
     if (isMobile) {
       await page.getByRole('button', { name: 'Go back' }).click();
-      await page.getByRole('button', { name: /Filters/ }).click();
     } else {
       await page.getByRole('button', { name: 'Close Task Manager' }).click();
     }
+    await page.getByRole('button', { name: /Filters/ }).click();
     await expect(
       page.getByRole('button', { name: 'Health & Fitness', exact: true }),
     ).toBeVisible();
 
-    // 2. Open Add Task -> create "Finance" inline -> add "Pay Rent" -> verify Task Name + Category Badge
+    // 2. Open Plan -> Add Task -> create "Finance" inline -> add "Pay Rent" -> verify Task Name + Category Badge
+    await page.locator('header summary', { hasText: 'Plan' }).click();
     await page.getByRole('button', { name: 'Add task' }).click();
     const addContainer = isMobile
       ? page.getByRole('region', { name: 'Add a task' })
@@ -546,10 +553,9 @@ test.describe('Recurring Schedule E2E', () => {
     await expect(payRentCard.getByText('Finance')).toBeVisible();
     await expect(payRentCard.getByText('FI1')).toHaveCount(0);
 
-    // 3. Re-open Tasks & Categories -> Categories tab: delete unused "Health & Fitness" directly
-    // and delete "Finance" by reassigning "Pay Rent" to another category
-    await page.getByRole('button', { name: /Tasks & Categories/ }).click();
-    await page.getByRole('button', { name: /^Categories \(/ }).click();
+    // 3. Re-open Categories directly from the Tasks planning tab: delete unused "Health & Fitness"
+    // directly and delete "Finance" by reassigning "Pay Rent" to another category
+    await page.getByRole('button', { name: 'Categories', exact: true }).click();
 
     await page.getByRole('button', { name: 'Delete category Health & Fitness' }).click();
     await expect(
