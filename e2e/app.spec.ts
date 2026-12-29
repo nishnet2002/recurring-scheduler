@@ -50,7 +50,9 @@ test.describe('Recurring Schedule E2E', () => {
       'aria-pressed',
       'true',
     );
-    await expect(page.getByText('Scheduled for today')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /^Scheduled \(/ }),
+    ).toBeVisible();
     await expect(
       page.getByRole('heading', { name: 'Welcome to Recurring Schedule' }),
     ).toHaveCount(0);
@@ -291,7 +293,9 @@ test.describe('Recurring Schedule E2E', () => {
       'aria-pressed',
       'true',
     );
-    await expect(page.getByText('Scheduled for today')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /^Scheduled \(/ }),
+    ).toBeVisible();
     await assertZeroSevereAxe('Dark Mode Today');
 
     // Direct entry-path hash opens straight into Plan -> Tasks
@@ -603,11 +607,11 @@ test.describe('Recurring Schedule E2E', () => {
       page.getByRole('textbox', { name: 'Category name for Health & Fitness' }),
     ).toBeVisible();
 
-    // Close catalog and verify the new category appears in the collapsible filter bar
+    // Close Categories and verify the new category appears in the collapsible filter bar
     if (isMobile) {
       await page.getByRole('button', { name: 'Go back' }).click();
     } else {
-      await page.getByRole('button', { name: 'Close Task Manager' }).click();
+      await page.getByRole('button', { name: 'Close Categories' }).click();
     }
     await page.getByRole('button', { name: /Filters/ }).click();
     await expect(

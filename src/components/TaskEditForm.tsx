@@ -128,10 +128,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
       aria-label={`Edit ${task.label}`}
       className="space-y-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/30 p-4"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-bold uppercase tracking-wider text-indigo-700">
-          Editing Task
-        </span>
+      <div className="flex items-center justify-end">
         <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
           <input
             type="checkbox"
@@ -203,7 +200,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
         {onCreateCategory && showInlineNewCategory && (
           <CategoryQuickCreate
             existingClasses={classes}
-            heading="Create & assign category"
+            heading="New category"
             submitLabel="Create"
             onCancel={() => setShowInlineNewCategory(false)}
             onCreate={async (input) => {
@@ -219,7 +216,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
       </div>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div>
+        <div className={draftTask.cadenceType === 'every_n_days' ? '' : 'sm:col-span-2'}>
           <label htmlFor={id('cadence')} className="block text-xs font-semibold text-slate-700">
             How often?
           </label>
@@ -339,7 +336,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
                   });
                   setRebalanceOnSave(true);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
               >
                 <option value={1}>1st</option>
                 <option value={2}>2nd</option>
@@ -360,7 +357,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
                   });
                   setRebalanceOnSave(true);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
               >
                 <option value={0}>Sunday</option>
                 <option value={1}>Monday</option>

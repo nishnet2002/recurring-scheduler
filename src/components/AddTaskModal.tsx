@@ -251,7 +251,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
         {onCreateCategory && showNewCategory && (
           <CategoryQuickCreate
             existingClasses={categoryChoices}
-            heading="Create & select a category"
+            heading="New category"
             submitLabel="Create"
             onCancel={() => setShowNewCategory(false)}
             onCreate={async (input) => {
@@ -336,7 +336,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
         </div>
 
         {cadenceType === 'every_n_days' && (
-          <div>
+          <div className="sm:col-span-2">
             <label className="block text-xs font-semibold text-slate-700">
               Repeat Every (Days)
             </label>
@@ -402,7 +402,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
                 aria-label="Which occurrence in month"
                 value={nthValue}
                 onChange={(e) => setNthValue(Number(e.target.value) as NthWeekdayRule['nth'])}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
               >
                 <option value={1}>1st</option>
                 <option value={2}>2nd</option>
@@ -414,7 +414,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
                 aria-label="Weekday of month"
                 value={nthWeekday}
                 onChange={(e) => setNthWeekday(Number(e.target.value))}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
               >
                 <option value={0}>Sunday</option>
                 <option value={1}>Monday</option>
@@ -461,7 +461,6 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
     return (
       <MobilePageShell
         title="Add task"
-        subtitle="New recurring task"
         ariaLabel="Add a task"
         onBack={onClose}
         footer={
@@ -487,6 +486,7 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
       onClose={onClose}
       ariaLabelledBy={titleId}
       maxWidthClass="max-w-lg"
+      align="top"
     >
       <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
         <div className="flex items-center gap-2">

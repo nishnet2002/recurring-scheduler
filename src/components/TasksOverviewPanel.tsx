@@ -106,14 +106,9 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
       className="space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">
-            All Tasks ({rows.length})
-          </h2>
-          <p className="text-xs text-slate-600">
-            Tap any task to view history, edit details, or adjust its schedule.
-          </p>
-        </div>
+        <h2 className="text-sm font-bold text-slate-900">
+          {rows.length} {rows.length === 1 ? 'task' : 'tasks'}
+        </h2>
 
         <select
           aria-label="Sort tasks"
@@ -121,9 +116,9 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
           onChange={(e) => setSortBy(e.target.value as 'next' | 'name' | 'completed')}
           className="min-h-9 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700"
         >
-          <option value="next">Sort: Next due</option>
-          <option value="name">Sort: Name (A–Z)</option>
-          <option value="completed">Sort: Most completed</option>
+          <option value="next">Next due</option>
+          <option value="name">Name (A–Z)</option>
+          <option value="completed">Most completed</option>
         </select>
       </div>
 
@@ -186,7 +181,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                   <div>
                     <div className="flex items-center gap-1 font-semibold text-slate-500">
                       <CalendarClock className="h-3 w-3 text-indigo-600" aria-hidden="true" />
-                      Next scheduled
+                      Next
                     </div>
                     {nextOcc ? (
                       <p className="mt-0.5 font-bold text-slate-900">
@@ -203,7 +198,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                   <div>
                     <div className="flex items-center gap-1 font-semibold text-slate-500">
                       <CheckCircle2 className="h-3 w-3 text-emerald-600" aria-hidden="true" />
-                      Last done
+                      Last
                     </div>
                     <p className="mt-0.5 font-bold text-slate-900">
                       {history.lastCompletedDate

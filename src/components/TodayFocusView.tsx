@@ -118,12 +118,14 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
           todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''
         }`
       : todayCompletedCount > 0
-        ? `All ${todayCompletedCount} ${
-            todayCompletedCount === 1 ? 'task' : 'tasks'
-          } done today!${todaySkippedCount > 0 ? ` (${todaySkippedCount} skipped)` : ''}`
+        ? `${
+            todayCompletedCount === 1
+              ? '1 task done!'
+              : `All ${todayCompletedCount} tasks done!`
+          }${todaySkippedCount > 0 ? ` (${todaySkippedCount} skipped)` : ''}`
         : todaySkippedCount > 0
-          ? `All clear for today · ${todaySkippedCount} skipped`
-          : 'No tasks scheduled today—enjoy the breathing room.';
+          ? `All clear · ${todaySkippedCount} skipped`
+          : 'No tasks scheduled—enjoy the breathing room.';
 
   const loadVisual = getLoadVisual(todayActivePoints, settings.dailyCapacityPoints);
   const fillPct = Math.min(
@@ -141,25 +143,22 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
       >
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="rounded-full bg-indigo-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                Today
-              </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-bold text-slate-900">
+                {formatFullDate(todayIso)}
+              </h2>
               <span
                 className={`rounded border px-2 py-0.5 text-[11px] font-bold ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
               >
                 {loadVisual.label}
               </span>
             </div>
-            <h2 className="mt-1.5 text-lg font-bold text-slate-900">
-              {formatFullDate(todayIso)}
-            </h2>
             <p className="mt-0.5 text-xs text-slate-700">{summarySubtitle}</p>
           </div>
 
           <div className="w-full max-w-[260px] rounded-xl border border-slate-200/80 bg-white/85 px-3.5 py-2.5 backdrop-blur-xs">
             <div className="tabular-nums flex items-center justify-between gap-2 text-xs font-semibold text-slate-800">
-              <span>Today&apos;s effort</span>
+              <span>Effort</span>
               <span>
                 {todayActiveCount} {todayActiveCount === 1 ? 'task' : 'tasks'} ·{' '}
                 {todayActivePoints}/{settings.dailyCapacityPoints} pts
@@ -272,7 +271,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
       {/* Today's Tasks */}
       <section aria-label="Today's scheduled tasks" className="space-y-2.5">
         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-          Scheduled for today ({todayActiveCount}
+          Scheduled ({todayActiveCount}
           {todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''})
         </h3>
 
@@ -280,7 +279,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
           <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
             <Sparkles className="h-7 w-7 text-emerald-600" aria-hidden="true" />
             <p className="mt-2 text-sm font-semibold text-slate-900">
-              All clear for today
+              All clear
             </p>
             <p className="mt-1 text-xs text-slate-600">
               Nothing due on {formatShortDate(todayIso)}. Check upcoming items below or
@@ -437,7 +436,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
         )}
       </section>
 
-      {/* Up Next (Next 3 Days) */}
+      {/* Next 3 Days */}
       {upNextOccurrences.length > 0 && (
         <section
           aria-label="Coming up in the next 3 days"
@@ -446,7 +445,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
               <CalendarClock className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-              <span>Up next (next 3 days)</span>
+              <span>Next 3 days</span>
             </div>
             {onOpenPlan && (
               <button

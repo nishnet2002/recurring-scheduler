@@ -408,7 +408,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             value={noteDraft}
             onChange={(e) => setNoteDraft(e.target.value)}
             placeholder="e.g., Changed filter MERV-13"
-            className="min-w-[160px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs focus:border-indigo-500 focus:outline-none"
+            className="min-w-[160px] flex-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-base focus:border-indigo-500 focus:outline-none sm:py-1 sm:text-xs"
           />
           <button
             type="submit"

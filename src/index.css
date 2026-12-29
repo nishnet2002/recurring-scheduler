@@ -49,6 +49,8 @@
     accent-color: var(--rs-accent);
     scrollbar-color: var(--rs-scrollbar-thumb) var(--rs-scrollbar-track);
     scrollbar-gutter: stable;
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
     -webkit-tap-highlight-color: transparent;
   }
 
@@ -87,8 +89,7 @@
   }
 
   .mobile-page-enter {
-    animation: mobilePageIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    will-change: transform;
+    animation: mobilePageIn 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   dialog.rs-modal:modal {
