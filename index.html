@@ -13,9 +13,20 @@
         if (storedScheme === 'light' || storedScheme === 'dark') {
           document.querySelector('meta[name="color-scheme"]').content = storedScheme;
         }
+        var paletteMap = {
+          pine: { light: '#F2F4F3', dark: '#101312' },
+          graphite: { light: '#F4F4F5', dark: '#111113' },
+          blueprint: { light: '#F2F5F9', dark: '#0E131B' },
+          terracotta: { light: '#F3F2F1', dark: '#141211' },
+          moss: { light: '#F3F5F2', dark: '#111410' },
+          'high-contrast': { light: '#F6F8F7', dark: '#090B0A' }
+        };
+        var storedPalette = localStorage.getItem('color-palette');
+        var resolvedPalette = storedPalette && paletteMap[storedPalette] ? storedPalette : 'pine';
         document.documentElement.dataset.theme = resolvedScheme;
+        document.documentElement.dataset.palette = resolvedPalette;
         var themeMeta = document.querySelector('meta[name="theme-color"]');
-        if (themeMeta) themeMeta.content = resolvedScheme === 'dark' ? '#101312' : '#F2F4F3';
+        if (themeMeta) themeMeta.content = paletteMap[resolvedPalette][resolvedScheme];
       } catch (e) {}
     </script>
     <title>Recurring Schedule — Smart 1-Year Task Planner</title>

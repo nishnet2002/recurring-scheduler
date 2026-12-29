@@ -1040,6 +1040,11 @@ describe('UI fixes regression checks', () => {
     expect(html).toMatch(/lucide-upload[^>]*>[\s\S]*?<\/svg>Export \.ics/);
     expect(html).toMatch(/lucide-upload[^>]*>[\s\S]*?<\/svg>Export Encrypted/);
     expect(html).toMatch(/lucide-download[^>]*>[\s\S]*?<\/svg>Import &amp; Merge Encrypted/);
+
+    expect(html).toContain('Color Theme');
+    for (const id of ['pine', 'graphite', 'blueprint', 'terracotta', 'moss', 'high-contrast']) {
+      expect(html).toContain(`data-swatch-palette="${id}"`);
+    }
   });
 });
 
