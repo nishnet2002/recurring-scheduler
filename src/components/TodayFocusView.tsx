@@ -22,6 +22,7 @@ import { getLoadVisual } from '../utils/loadGradient';
 import type { PlanTabId } from '../utils/mobileRoute';
 import type { TaskAttention } from '../utils/taskAttention';
 import { CategoryBadge } from './CategoryBadge';
+import { EffortGauge } from './EffortGauge';
 
 interface TodayFocusViewProps {
   todayIso: string;
@@ -42,7 +43,7 @@ interface TodayFocusViewProps {
 
 /**
  * Focused daily view highlighting today's tasks, overdue catch-up items,
- * daily workload progress, and a compact 3-day upcoming preview.
+ * segmented daily effort gauge, and a compact 3-day upcoming preview.
  */
 export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
   todayIso,
@@ -128,97 +129,103 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
           : 'No tasks scheduled—enjoy the breathing room.';
 
   const loadVisual = getLoadVisual(todayActivePoints, settings.dailyCapacityPoints);
-  const fillPct = Math.min(
-    100,
-    Math.round((todayActivePoints / Math.max(1, settings.dailyCapacityPoints)) * 100),
-  );
 
   return (
-    <div className="space-y-4">
-      {/* Today Header & Progress */}
+    <div className="space-y-6">
+      {/* Daily Focus Masthead */}
       <section
         aria-label="Today focus summary"
-        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5"
-        style={{ background: loadVisual.headerGradient }}
+        className="rs-panel rs-surface-card rounded-2xl p-5 sm:p-6"
       >
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-900">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-xl font-semibold leading-tight tracking-[-0.02em] text-[var(--rs-ink)] sm:text-2xl">
                 {formatFullDate(todayIso)}
               </h2>
               <span
-                className={`rounded border px-2 py-0.5 text-[11px] font-bold ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
               >
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: loadVisual.accentColor }}
+                />
                 {loadVisual.label}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-slate-700">{summarySubtitle}</p>
+            <p className="mt-1.5 text-sm text-[var(--rs-ink-secondary)]">{summarySubtitle}</p>
           </div>
 
-          <div className="w-full max-w-[260px] rounded-xl border border-slate-200/80 bg-white/85 px-3.5 py-2.5 backdrop-blur-xs">
-            <div className="tabular-nums flex items-center justify-between gap-2 text-xs font-semibold text-slate-800">
-              <span>Effort</span>
-              <span>
+          <div className="w-full shrink-0 sm:w-64 sm:border-l sm:border-[var(--rs-border)] sm:pl-6">
+            <div className="tabular-nums mb-2 flex items-baseline justify-between gap-2 text-xs">
+              <span className="font-semibold text-[var(--rs-ink-secondary)]">
+                <span>Effort</span>
+              </span>
+              <span className="font-medium text-[var(--rs-ink)]">
                 {todayActiveCount} {todayActiveCount === 1 ? 'task' : 'tasks'} ·{' '}
                 {todayActivePoints}/{settings.dailyCapacityPoints} pts
               </span>
             </div>
-            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
-              <div
-                className="h-full rounded-full transition-all duration-200"
-                style={{
-                  width: `${todayActivePoints > 0 ? Math.max(10, fillPct) : 0}%`,
-                  background: loadVisual.barGradient,
-                }}
-              />
-            </div>
+            <EffortGauge
+              points={todayActivePoints}
+              capacity={settings.dailyCapacityPoints}
+              label="Daily effort load"
+              size="md"
+            />
           </div>
         </div>
       </section>
 
-      {/* Overdue Catch-Up Quick List */}
+      {/* Overdue Catch-Up Queue */}
       {overdueOccurrences.length > 0 && (
         <section
           aria-label="Overdue tasks"
-          className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4"
+          className="overflow-hidden rounded-2xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-amber-900">
-              <Clock className="h-4 w-4 text-amber-700" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rs-warning-border)] px-4 py-3 sm:px-5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--rs-warning-ink)]">
+              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Overdue ({overdueOccurrences.length})</span>
             </div>
             <button
               type="button"
               onClick={onOpenPastDue}
-              className="cursor-pointer rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100/70"
+              className="min-h-9 cursor-pointer rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
             >
               Bulk Catch-Up
             </button>
           </div>
-          <div className="mt-3 space-y-2">
+
+          <ul className="divide-y divide-[var(--rs-warning-border)] bg-[var(--rs-surface)]">
             {overdueOccurrences.slice(0, 5).map((occ) => {
               const task = taskMap.get(occ.taskId);
               if (!task) return null;
               const cls = classMap.get(task.classCode);
               const color = cls?.colorHex ?? getDefaultClassColor(task.classCode);
               return (
-                <div
+                <li
                   key={occ.occurrenceId}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5"
-                  style={{ borderLeftWidth: '4px', borderLeftColor: color }}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
                 >
-                  <div className="min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => onSelectTask(task.id)}
-                      className="cursor-pointer text-left text-sm font-semibold text-slate-900 hover:text-indigo-700 hover:underline"
-                    >
-                      {task.label}
-                    </button>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="h-2 w-2 shrink-0 rounded-full ring-1 ring-black/10"
+                        style={{ backgroundColor: color }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => onSelectTask(task.id)}
+                        className="truncate cursor-pointer text-left text-sm font-semibold text-[var(--rs-ink)] hover:text-[var(--rs-accent-text)] hover:underline"
+                      >
+                        {task.label}
+                      </button>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 pl-4 text-[11px]">
                       <CategoryBadge classMeta={cls} classCode={task.classCode} size="xs" />
-                      <span className="font-medium text-rose-700">
+                      <span className="font-medium text-[var(--rs-danger-ink)]">
                         Was due {formatShortDate(occ.scheduledDate)}
                       </span>
                     </div>
@@ -227,7 +234,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleComplete(occ)}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
+                      className="rs-btn-done inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                       Done
@@ -235,7 +242,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onRequestSkip(occ)}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
                     >
                       <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
                       Skip
@@ -245,21 +252,22 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                       onClick={() => onOpenMoveModal(occ)}
                       title={`Move ${task.label}`}
                       aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
-                      className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                      className="rs-btn-secondary inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg"
                     >
                       <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
-                </div>
+                </li>
               );
             })}
-          </div>
+          </ul>
+
           {overdueOccurrences.length > 5 && (
-            <div className="mt-2.5 flex justify-end">
+            <div className="flex justify-end border-t border-[var(--rs-warning-border)] px-4 py-2 sm:px-5">
               <button
                 type="button"
                 onClick={onOpenPastDue}
-                className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100/70"
+                className="min-h-8 cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
               >
                 View all {overdueOccurrences.length} overdue
               </button>
@@ -268,20 +276,24 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
         </section>
       )}
 
-      {/* Today's Tasks */}
-      <section aria-label="Today's scheduled tasks" className="space-y-2.5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-          Scheduled ({todayActiveCount}
-          {todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''})
-        </h3>
+      {/* Scheduled Tasks */}
+      <section aria-label="Today's scheduled tasks" className="space-y-3">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <h3 className="text-xs font-semibold tracking-wide text-[var(--rs-ink-muted)] uppercase">
+            Scheduled ({todayActiveCount}
+            {todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''})
+          </h3>
+        </div>
 
         {todayOccurrences.length === 0 ? (
-          <div className="flex flex-col items-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center">
-            <Sparkles className="h-7 w-7 text-emerald-600" aria-hidden="true" />
-            <p className="mt-2 text-sm font-semibold text-slate-900">
+          <div className="rs-panel flex flex-col items-center rounded-2xl border-dashed border-[var(--rs-border-strong)] p-10 text-center">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--rs-success-bg)] text-[var(--rs-success-ink)]">
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <p className="mt-3 text-base font-semibold text-[var(--rs-ink)]">
               All clear
             </p>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 max-w-sm text-xs text-[var(--rs-ink-muted)]">
               Nothing due on {formatShortDate(todayIso)}. Check upcoming items below or
               open Plan to adjust your week.
             </p>
@@ -289,7 +301,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenPlan('week')}
-                className="mt-3 inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rs-btn-secondary mt-4 inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3.5 py-1.5 text-xs font-semibold"
               >
                 Open Week in Plan
               </button>
@@ -309,61 +321,76 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
               return (
                 <article
                   key={occ.occurrenceId}
-                  className={`flex flex-col gap-3 rounded-xl border p-3.5 shadow-2xs transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                  className={`rs-surface-card flex flex-col gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-start sm:justify-between ${
                     isCompleted
-                      ? 'border-emerald-200 bg-emerald-50/50'
+                      ? 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)]'
                       : isSkipped
-                        ? 'border-slate-200 bg-slate-50 opacity-75'
-                        : 'border-slate-200 bg-white'
+                        ? 'border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] opacity-80'
+                        : 'border-[var(--rs-border)] bg-[var(--rs-surface)] shadow-[var(--rs-shadow-xs)] hover:border-[var(--rs-border-strong)]'
                   }`}
-                  style={{ borderLeftWidth: '4px', borderLeftColor: color }}
                 >
                   <div className="min-w-0 flex-1">
-                    <button
-                      type="button"
-                      onClick={() => onSelectTask(task.id)}
-                      title={`View history for ${task.label}`}
-                      className={`block cursor-pointer text-left text-sm font-bold hover:underline ${
-                        isCompleted || isSkipped
-                          ? 'text-slate-500 line-through'
-                          : 'text-slate-900'
-                      }`}
-                    >
-                      {task.label}
-                    </button>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <CategoryBadge classMeta={cls} classCode={task.classCode} />
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
-                        {formatCadenceLabel(
-                          task.cadenceType,
-                          task.intervalDays,
-                          task.nthWeekdayRule,
-                          task.recurrenceMode,
-                        )}{' '}
-                        · {task.effortWeight} pt{task.effortWeight === 1 ? '' : 's'}
-                      </span>
-                      {attention?.isAtRisk && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">
-                          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                          {attention.consecutiveMisses}× missed
-                        </span>
-                      )}
+                    <div className="flex items-start gap-2.5">
+                      <span
+                        aria-hidden="true"
+                        className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10"
+                        style={{ backgroundColor: color }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => onSelectTask(task.id)}
+                          title={`View history for ${task.label}`}
+                          className={`block cursor-pointer text-left text-base font-semibold leading-snug hover:underline ${
+                            isCompleted
+                              ? 'text-[var(--rs-success-ink)] line-through'
+                              : isSkipped
+                                ? 'text-[var(--rs-ink-muted)] line-through'
+                                : 'text-[var(--rs-ink)] hover:text-[var(--rs-accent-text)]'
+                          }`}
+                        >
+                          {task.label}
+                        </button>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <CategoryBadge classMeta={cls} classCode={task.classCode} />
+                          <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                            {formatCadenceLabel(
+                              task.cadenceType,
+                              task.intervalDays,
+                              task.nthWeekdayRule,
+                              task.recurrenceMode,
+                            )}{' '}
+                            · {task.effortWeight} pt{task.effortWeight === 1 ? '' : 's'}
+                          </span>
+                          {attention?.isAtRisk && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                              {attention.consecutiveMisses}× missed
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
+
                     {task.checklist && task.checklist.length > 0 && !isSkipped && (
-                      <ul className="mt-2 rounded-lg border border-slate-200/80 bg-slate-50/70 p-1.5">
+                      <ul className="mt-3 ml-5 divide-y divide-[var(--rs-border)] border-t border-[var(--rs-border)] pt-1.5">
                         {task.checklist.map((step) => {
                           const checked = (occ.completedChecklistIds ?? []).includes(step.id);
                           return (
                             <li key={step.id}>
-                              <label className="flex min-h-9 cursor-pointer select-none touch-manipulation items-center gap-2 rounded-md px-1.5 py-1.5 text-xs text-slate-800 hover:bg-white/80">
+                              <label className="flex min-h-9 cursor-pointer select-none touch-manipulation items-center gap-2.5 rounded-md px-1 py-1.5 text-xs text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]">
                                 <input
                                   type="checkbox"
                                   checked={checked}
                                   disabled={!onToggleChecklistItem}
                                   onChange={() => onToggleChecklistItem?.(occ, step.id)}
-                                  className="h-4 w-4 shrink-0 rounded border-slate-300 text-indigo-600"
+                                  className="h-4 w-4 shrink-0 rounded border-[var(--rs-border-strong)]"
                                 />
-                                <span className={checked ? 'text-slate-500 line-through' : ''}>
+                                <span
+                                  className={
+                                    checked ? 'text-[var(--rs-ink-muted)] line-through' : ''
+                                  }
+                                >
                                   {step.text}
                                 </span>
                               </label>
@@ -372,10 +399,11 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                         })}
                       </ul>
                     )}
+
                     {occ.note && (
-                      <p className="mt-1.5 inline-flex items-center gap-1 text-xs text-slate-600">
+                      <p className="mt-2 ml-5 inline-flex items-center gap-1.5 text-xs text-[var(--rs-ink-secondary)]">
                         <StickyNote
-                          className="h-3.5 w-3.5 shrink-0 text-indigo-600"
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--rs-accent-text)]"
                           aria-hidden="true"
                         />
                         <span>{occ.note}</span>
@@ -383,15 +411,15 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                     )}
                   </div>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-5 sm:pl-0">
                     {!isSkipped && (
                       <button
                         type="button"
                         onClick={() => onToggleComplete(occ)}
-                        className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                        className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
                           isCompleted
-                            ? 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
-                            : 'bg-emerald-700 text-white hover:bg-emerald-800'
+                            ? 'border border-[var(--rs-success-border)] bg-[var(--rs-surface)] text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]'
+                            : 'rs-btn-done'
                         }`}
                       >
                         {isCompleted ? (
@@ -412,7 +440,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onRequestSkip(occ)}
-                          className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                          className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
                         >
                           <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
                           Skip
@@ -422,7 +450,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                           onClick={() => onOpenMoveModal(occ)}
                           title={`Move ${task.label}`}
                           aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
-                          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                          className="rs-btn-secondary inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg"
                         >
                           <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                         </button>
@@ -436,28 +464,28 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
         )}
       </section>
 
-      {/* Next 3 Days */}
+      {/* Next 3 Days Preview */}
       {upNextOccurrences.length > 0 && (
         <section
           aria-label="Coming up in the next 3 days"
-          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs"
+          className="rs-panel rs-surface-card rounded-2xl p-4 sm:p-5"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600">
-              <CalendarClock className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
+            <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[var(--rs-ink-muted)] uppercase">
+              <CalendarClock className="h-4 w-4 text-[var(--rs-accent-text)]" aria-hidden="true" />
               <span>Next 3 days</span>
-            </div>
+            </h3>
             {onOpenPlan && (
               <button
                 type="button"
                 onClick={() => onOpenPlan('week')}
-                className="cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                className="min-h-8 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-accent-text)] hover:bg-[var(--rs-accent-soft)]"
               >
                 Plan week →
               </button>
             )}
           </div>
-          <ul className="mt-3 divide-y divide-slate-100">
+          <ul className="divide-y divide-[var(--rs-border)] border-t border-[var(--rs-border)]">
             {upNextOccurrences.map((occ) => {
               const task = taskMap.get(occ.taskId);
               if (!task) return null;
@@ -467,23 +495,23 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
               return (
                 <li
                   key={occ.occurrenceId}
-                  className="flex items-center justify-between gap-2 py-2 text-xs"
+                  className="flex items-center justify-between gap-3 py-2.5 text-sm"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      className="h-2 w-2 shrink-0 rounded-full ring-1 ring-black/10"
                       style={{ backgroundColor: color }}
                       aria-hidden="true"
                     />
                     <button
                       type="button"
                       onClick={() => onSelectTask(task.id)}
-                      className="truncate cursor-pointer font-semibold text-slate-900 hover:text-indigo-700 hover:underline"
+                      className="truncate cursor-pointer font-medium text-[var(--rs-ink)] hover:text-[var(--rs-accent-text)] hover:underline"
                     >
                       {task.label}
                     </button>
                   </div>
-                  <span className="tabular-nums shrink-0 font-medium text-slate-500">
+                  <span className="tabular-nums shrink-0 text-xs font-medium text-[var(--rs-ink-muted)]">
                     {formatShortDate(occ.scheduledDate)}
                   </span>
                 </li>

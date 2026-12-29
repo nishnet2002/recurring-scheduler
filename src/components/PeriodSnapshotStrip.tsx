@@ -7,6 +7,10 @@ interface PeriodSnapshotStripProps {
   metrics: PeriodSnapshotMetrics;
 }
 
+/**
+ * Single hairline-divided telemetry rail summarizing the active week or month
+ * without nested mini-card clutter.
+ */
 export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
   mode,
   metrics,
@@ -17,80 +21,77 @@ export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
     : '—';
 
   return (
-    <div
+    <section
       aria-label={`${periodLabel} snapshot metrics`}
-      className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 sm:grid-cols-3 lg:grid-cols-6"
+      className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-[var(--rs-border)] pt-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-0 lg:divide-x lg:divide-[var(--rs-border)]"
     >
-      <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+      <div className="lg:pr-4">
+        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
           Completion
         </div>
-        <div className="tabular-nums mt-0.5 text-sm font-bold text-slate-900">
+        <div className="tabular-nums mt-0.5 text-sm font-semibold leading-snug text-[var(--rs-ink)]">
           {metrics.completed}/{metrics.total}{' '}
-          <span className="text-xs font-semibold text-emerald-700">
+          <span className="text-xs font-semibold text-[var(--rs-success-ink)]">
             ({metrics.completionRate}%)
           </span>
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+      <div className="lg:px-4">
+        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
           Remaining pts
         </div>
-        <div className="tabular-nums mt-0.5 text-sm font-bold text-slate-900">
+        <div className="tabular-nums mt-0.5 text-sm font-semibold leading-snug text-[var(--rs-ink)]">
           {metrics.remainingPoints}{' '}
-          <span className="text-xs font-normal text-slate-500">
+          <span className="text-xs font-normal text-[var(--rs-ink-muted)]">
             / {metrics.points} planned
           </span>
         </div>
       </div>
 
-      <div
-        className={`rounded-lg border px-2.5 py-2 ${
-          metrics.overdue > 0
-            ? 'border-rose-200 bg-rose-50/70'
-            : 'border-slate-200/80 bg-slate-50/70'
-        }`}
-      >
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+      <div className="lg:px-4">
+        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
           Overdue
         </div>
         <div
-          className={`tabular-nums mt-0.5 text-sm font-bold ${
-            metrics.overdue > 0 ? 'text-rose-700' : 'text-slate-900'
+          className={`tabular-nums mt-0.5 text-sm font-semibold leading-snug ${
+            metrics.overdue > 0 ? 'text-[var(--rs-danger-ink)]' : 'text-[var(--rs-ink)]'
           }`}
         >
           {metrics.overdue}
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+      <div className="lg:px-4">
+        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
           Skipped
         </div>
-        <div className="tabular-nums mt-0.5 text-sm font-bold text-slate-900">
+        <div className="tabular-nums mt-0.5 text-sm font-semibold leading-snug text-[var(--rs-ink)]">
           {metrics.skipped}
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+      <div className="lg:px-4">
+        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
           4W / monthly
         </div>
-        <div className="tabular-nums mt-0.5 text-sm font-bold text-violet-900">
+        <div className="tabular-nums mt-0.5 text-sm font-semibold leading-snug text-[var(--rs-periodic-ink)]">
           {metrics.fourWeekCompleted}/{metrics.fourWeekTotal}{' '}
-          <span className="text-xs font-normal text-slate-500">done</span>
+          <span className="text-xs font-normal text-[var(--rs-ink-muted)]">done</span>
         </div>
       </div>
 
-      <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 px-2.5 py-2">
-        <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+      <div className="lg:pl-4">
+        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
           Peak day
         </div>
-        <div className="tabular-nums mt-0.5 truncate text-sm font-bold text-slate-900" title={peakLabel}>
+        <div
+          className="tabular-nums mt-0.5 truncate text-sm font-semibold leading-snug text-[var(--rs-ink)]"
+          title={peakLabel}
+        >
           {peakLabel}
         </div>
       </div>
-    </div>
+    </section>
   );
 };

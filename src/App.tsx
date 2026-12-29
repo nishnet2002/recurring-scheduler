@@ -22,6 +22,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { AddTaskModal } from './components/AddTaskModal';
+import { EffortGauge } from './components/EffortGauge';
 import { EmptyScheduleState } from './components/EmptyScheduleState';
 import { MonthCalendar } from './components/MonthCalendar';
 import { MoveOccurrenceModal } from './components/MoveOccurrenceModal';
@@ -528,29 +529,31 @@ export function App() {
           : 'Could not open local schedule';
 
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="min-h-screen bg-[var(--rs-canvas)] text-[var(--rs-ink)]">
         <PwaUpdateBanner />
         <main className="flex min-h-screen items-center justify-center p-4">
           <div
             role="alert"
-            className="w-full max-w-md space-y-4 rounded-2xl border border-rose-200 bg-white p-6 shadow-lg"
+            className="rs-panel w-full max-w-md space-y-4 rounded-2xl border-[var(--rs-danger-border)] p-6 shadow-[var(--rs-shadow-lg)]"
           >
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-700">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--rs-danger-bg)] text-[var(--rs-danger-ink)]">
                 <AlertTriangle className="h-5 w-5" aria-hidden="true" />
               </span>
               <div className="min-w-0">
-                <h1 className="text-base font-bold text-slate-900">{title}</h1>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">{message}</p>
+                <h1 className="text-base font-semibold text-[var(--rs-ink)]">{title}</h1>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--rs-ink-secondary)]">
+                  {message}
+                </p>
               </div>
             </div>
 
             {technicalDetail && (
-              <details className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-700">
-                <summary className="cursor-pointer font-semibold text-slate-600">
+              <details className="rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-3 py-2 text-[11px] text-[var(--rs-ink-secondary)]">
+                <summary className="cursor-pointer font-semibold text-[var(--rs-ink)]">
                   Technical details ({DISPLAY_VERSION} · Schema v{CURRENT_SCHEMA_VERSION})
                 </summary>
-                <pre className="mt-1.5 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-slate-700">
+                <pre className="mt-1.5 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--rs-ink-secondary)]">
                   {technicalDetail}
                 </pre>
               </details>
@@ -563,7 +566,7 @@ export function App() {
                   onClick={() => {
                     void forceRefreshAppUpdate();
                   }}
-                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                  className="rs-btn-primary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold"
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   Update &amp; Reload
@@ -576,7 +579,7 @@ export function App() {
                   setConfirmDbReset(false);
                   store.retryLoad();
                 }}
-                className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold"
               >
                 Retry
               </button>
@@ -585,7 +588,7 @@ export function App() {
                 href={GITHUB_BUG_REPORT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-3.5 py-2 text-xs font-semibold text-[var(--rs-danger-ink)] hover:bg-[var(--rs-danger-hover)]"
               >
                 <Bug className="h-4 w-4" aria-hidden="true" />
                 Report Bug
@@ -593,18 +596,18 @@ export function App() {
             </div>
 
             {kind === 'storage-error' && (
-              <div className="border-t border-slate-200 pt-3">
+              <div className="border-t border-[var(--rs-border)] pt-3">
                 {!confirmDbReset ? (
                   <button
                     type="button"
                     onClick={() => setConfirmDbReset(true)}
-                    className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+                    className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-danger-ink)] hover:bg-[var(--rs-danger-hover)]"
                   >
                     Reset Local Storage
                   </button>
                 ) : (
                   <div className="space-y-2">
-                    <p className="text-[11px] font-medium text-rose-800">
+                    <p className="text-[11px] font-medium text-[var(--rs-danger-ink)]">
                       This clears local browser storage for Recurring Schedule and starts
                       fresh. Exported JSON backups are not affected.
                     </p>
@@ -615,14 +618,14 @@ export function App() {
                           setConfirmDbReset(false);
                           void store.handleResetCorruptedDatabase();
                         }}
-                        className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                        className="rs-btn-danger inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 text-xs font-semibold"
                       >
                         Confirm Reset Local Storage
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDbReset(false)}
-                        className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 text-xs font-semibold"
                       >
                         Cancel
                       </button>
@@ -639,21 +642,34 @@ export function App() {
 
   if (store.loading || !settings) {
     return (
-      <div className="min-h-screen bg-slate-50 text-slate-900">
+      <div className="min-h-screen bg-[var(--rs-canvas)] text-[var(--rs-ink)]">
         <PwaUpdateBanner />
-        <main className="flex min-h-screen items-center justify-center p-4">
-          <div className="w-full max-w-sm space-y-3 rounded-xl border border-slate-200 bg-white px-6 py-4 text-center shadow-xs">
-            <p className="text-sm font-medium text-slate-700">
-              Loading your schedule...
-            </p>
+        <main className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-5 px-4 py-6 sm:px-6">
+          <div className="rs-panel mx-auto mt-16 w-full max-w-md space-y-4 rounded-2xl p-6">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--rs-accent)] text-[var(--rs-accent-ink)]">
+                <Calendar className="h-4.5 w-4.5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-[var(--rs-ink)]">
+                  Loading your schedule...
+                </p>
+                <div className="mt-2 h-2 w-2/3 rounded bg-[var(--rs-surface-subtle)]" />
+              </div>
+            </div>
+            <div className="space-y-2 border-t border-[var(--rs-border)] pt-4" aria-hidden="true">
+              <div className="h-3 w-full rounded bg-[var(--rs-surface-subtle)]" />
+              <div className="h-3 w-5/6 rounded bg-[var(--rs-surface-subtle)]" />
+              <div className="h-3 w-3/4 rounded bg-[var(--rs-surface-subtle)]" />
+            </div>
             {store.loadSlowOrBlocked && (
               <div
                 role="status"
                 aria-live="polite"
-                className="space-y-3 border-t border-slate-200 pt-3 text-left"
+                className="space-y-3 border-t border-[var(--rs-border)] pt-3 text-left"
               >
-                <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                <div className="flex items-start gap-2 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] p-2.5 text-xs text-[var(--rs-warning-ink)]">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   <span>
                     Taking longer than usual — another open tab may still be using an
                     older version of Recurring Schedule. Close other tabs for this site,
@@ -664,7 +680,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={store.retryLoad}
-                    className="inline-flex min-h-9 cursor-pointer items-center rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 text-xs font-semibold"
                   >
                     Retry
                   </button>
@@ -673,7 +689,7 @@ export function App() {
                     onClick={() => {
                       void forceRefreshAppUpdate();
                     }}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                    className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
                   >
                     <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                     Refresh App Cache &amp; Reload
@@ -707,10 +723,6 @@ export function App() {
           fourWeekCount: currentMonthSnapshot.fourWeekTotal,
         };
   const weekVisual = getLoadVisual(activeWorkload.points, activeWorkload.targetPoints);
-  const weekFillPct = Math.min(
-    100,
-    Math.round((activeWorkload.points / Math.max(1, activeWorkload.targetPoints)) * 100),
-  );
   const horizonEnd = addDays(settings.horizonStartDate, settings.horizonDays - 1);
   const firstWeek = getWeekStart(settings.horizonStartDate, settings.weekStartsOn);
   const lastWeek = getWeekStart(horizonEnd, settings.weekStartsOn);
@@ -815,19 +827,22 @@ export function App() {
     appMode === 'plan' && (planTab === 'week' || planTab === 'month');
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
+    <div className="min-h-screen bg-[var(--rs-canvas)] text-[var(--rs-ink)]">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
       <PwaUpdateBanner />
 
       {/* Global Toast Notification (visible on both home and mobile pages) */}
       {toast && (
         <div
           role="status"
-          className={`fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg sm:inset-x-auto sm:top-20 sm:right-6 sm:bottom-auto ${
+          className={`fixed inset-x-3 bottom-20 z-50 mx-auto flex max-w-md flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium shadow-[var(--rs-shadow-lg)] sm:inset-x-auto sm:top-20 sm:right-6 sm:bottom-auto ${
             toast.tone === 'success'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+              ? 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] text-[var(--rs-success-ink)]'
               : toast.tone === 'warning'
-                ? 'border-amber-200 bg-amber-50 text-amber-900'
-                : 'border-indigo-200 bg-indigo-50 text-indigo-900'
+                ? 'border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)]'
+                : 'border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] text-[var(--rs-accent-soft-ink)]'
           }`}
         >
           <span className="min-w-0 flex-1">{toast.text}</span>
@@ -836,7 +851,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setIsRebalanceDiffOpen(true)}
-                className="cursor-pointer rounded bg-white/90 px-2 py-1 font-semibold underline hover:bg-white"
+                className="cursor-pointer rounded-md border border-current/20 bg-[var(--rs-surface)] px-2.5 py-1 font-semibold underline hover:opacity-90"
               >
                 See what changed
               </button>
@@ -846,7 +861,7 @@ export function App() {
                 type="button"
                 onClick={store.handleUndo}
                 aria-label={`Undo: ${undoStack[0].label}`}
-                className="cursor-pointer rounded bg-white/80 px-2 py-1 font-semibold underline hover:bg-white"
+                className="cursor-pointer rounded-md border border-current/20 bg-[var(--rs-surface)] px-2.5 py-1 font-semibold underline hover:opacity-90"
               >
                 Undo
               </button>
@@ -857,23 +872,26 @@ export function App() {
 
       <div className={nav.showHomeShell && !(nav.isMobile && Boolean(incomingPack)) ? '' : 'hidden'}>
         {/* Top Application Bar */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:gap-3 sm:px-6 sm:py-3">
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-xs sm:h-9 sm:w-9">
+        <header
+          className="sticky top-0 z-30 border-b border-[var(--rs-border)] backdrop-blur-xs"
+          style={{ backgroundColor: 'var(--rs-header-glass)' }}
+        >
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--rs-accent)] text-[var(--rs-accent-ink)] shadow-[var(--rs-shadow-xs)] sm:h-9 sm:w-9">
                 <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5" aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+                <h1 className="truncate text-base font-semibold tracking-tight text-[var(--rs-ink)]">
                   <span className="sr-only sm:not-sr-only">Recurring Schedule</span>
                 </h1>
                 {appMode === 'plan' && (
-                  <div className="hidden flex-wrap items-center gap-2 text-xs text-slate-600 lg:flex">
-                    <span className="inline-flex items-center gap-1 text-emerald-700">
-                      <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                  <div className="hidden flex-wrap items-center gap-2 text-xs text-[var(--rs-ink-muted)] lg:flex">
+                    <span className="inline-flex items-center gap-1 font-medium text-[var(--rs-success-ink)]">
+                      <Database className="h-3 w-3" aria-hidden="true" />
                       Saved in this browser
                     </span>
-                    <span aria-hidden="true">•</span>
+                    <span aria-hidden="true">·</span>
                     <span className="tabular-nums">
                       {formatShortDate(settings.horizonStartDate)} –{' '}
                       {formatShortDate(horizonEnd)} ({settings.horizonDays}d)
@@ -885,32 +903,42 @@ export function App() {
 
             <nav
               aria-label="App mode"
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-300 bg-slate-100 p-0.5"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-1"
             >
               <button
                 type="button"
                 aria-pressed={appMode === 'today'}
                 onClick={() => switchAppMode('today')}
-                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
                   appMode === 'today'
-                    ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
-                    : 'border-transparent text-slate-700 hover:text-slate-900'
+                    ? 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-xs)]'
+                    : 'border-transparent text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]'
                 }`}
               >
-                <Sun className="h-3.5 w-3.5" aria-hidden="true" />
+                <Sun
+                  className={`h-3.5 w-3.5 ${
+                    appMode === 'today' ? 'text-[var(--rs-accent-text)]' : ''
+                  }`}
+                  aria-hidden="true"
+                />
                 <span>Today</span>
               </button>
               <button
                 type="button"
                 aria-pressed={appMode === 'plan'}
                 onClick={() => switchAppMode('plan')}
-                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
+                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
                   appMode === 'plan'
-                    ? 'border-slate-900 bg-slate-900 text-white shadow-2xs'
-                    : 'border-transparent text-slate-700 hover:text-slate-900'
+                    ? 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-xs)]'
+                    : 'border-transparent text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]'
                 }`}
               >
-                <CalendarRange className="h-3.5 w-3.5" aria-hidden="true" />
+                <CalendarRange
+                  className={`h-3.5 w-3.5 ${
+                    appMode === 'plan' ? 'text-[var(--rs-accent-text)]' : ''
+                  }`}
+                  aria-hidden="true"
+                />
                 <span>Plan</span>
               </button>
             </nav>
@@ -926,7 +954,7 @@ export function App() {
                     : 'Nothing to undo'
                 }
                 aria-label="Undo last change"
-                className="hidden min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 sm:inline-flex sm:min-h-9 sm:min-w-0 sm:px-2.5 sm:py-2"
+                className="rs-btn-secondary hidden min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 sm:inline-flex sm:min-h-9 sm:min-w-0 sm:px-3 sm:py-2"
               >
                 <Undo2 className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only sm:not-sr-only">Undo</span>
@@ -935,7 +963,7 @@ export function App() {
               <button
                 type="button"
                 onClick={nav.openSettings}
-                className="relative inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white p-2 text-slate-700 transition-colors hover:bg-slate-50 sm:min-h-9 sm:min-w-0"
+                className="rs-btn-secondary relative inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg p-2 sm:min-h-9 sm:min-w-9"
                 title={
                   store.changesSinceBackup >= 20
                     ? `Settings and backup (${store.changesSinceBackup} changes since last backup)`
@@ -951,7 +979,7 @@ export function App() {
                 {store.changesSinceBackup >= 20 && (
                   <span
                     aria-hidden="true"
-                    className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-600"
+                    className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[var(--rs-surface)] bg-[var(--rs-warning-solid)]"
                   />
                 )}
               </button>
@@ -959,7 +987,11 @@ export function App() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1440px] space-y-3 px-3 py-3 sm:space-y-4 sm:px-6 sm:py-5">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 focus:outline-none sm:space-y-5 sm:px-6 sm:py-6"
+        >
           {tasks.length === 0 ? (
             <EmptyScheduleState
               onAddFirstTask={nav.openAddTask}
@@ -970,18 +1002,18 @@ export function App() {
           ) : appMode === 'today' ? (
             <>
               {atRiskTasks.length > 0 && overdueOccurrences.length === 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-4 py-2.5 text-xs text-[var(--rs-warning-ink)]">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Clock className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="font-semibold">Attention needed</span>
-                    <span className="rounded-full border border-rose-200 bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                    <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
                       {atRiskTasks.length} missed 3+ times in a row
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={nav.openPastDue}
-                    className="cursor-pointer rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/60"
+                    className="cursor-pointer rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
                   >
                     Review &amp; Catch Up
                   </button>
@@ -995,7 +1027,7 @@ export function App() {
                     onClick={store.handleUndo}
                     aria-label={`Undo: ${undoStack[0].label}`}
                     title={`Undo: ${undoStack[0].label}`}
-                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                    className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-accent-soft-ink)] hover:bg-[var(--rs-accent-soft-hover)]"
                   >
                     <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Undo</span>
@@ -1023,9 +1055,9 @@ export function App() {
           ) : (
             <>
               {(overdueOccurrences.length > 0 || atRiskTasks.length > 0) && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-4 py-2.5 text-xs text-[var(--rs-warning-ink)]">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Clock className="h-4 w-4 shrink-0 text-amber-700" aria-hidden="true" />
+                    <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="font-semibold">
                       {overdueOccurrences.length > 0
                         ? `${overdueOccurrences.length} past-due ${
@@ -1034,7 +1066,7 @@ export function App() {
                         : 'Attention needed'}
                     </span>
                     {atRiskTasks.length > 0 && (
-                      <span className="rounded-full border border-rose-200 bg-rose-100 px-2 py-0.5 text-[11px] font-semibold text-rose-800">
+                      <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
                         {atRiskTasks.length} missed 3+ times in a row
                       </span>
                     )}
@@ -1042,7 +1074,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={nav.openPastDue}
-                    className="cursor-pointer rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 hover:bg-amber-100/60"
+                    className="cursor-pointer rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
                   >
                     Review &amp; Catch Up
                   </button>
@@ -1051,7 +1083,7 @@ export function App() {
 
               <section
                 ref={calendarSectionRef}
-                className="scroll-mt-20 space-y-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs sm:p-4"
+                className="rs-panel rs-surface-card scroll-mt-20 space-y-3.5 rounded-2xl p-3.5 sm:p-5"
               >
                 {/* Row 1: Plan tabs + Planning Actions toolbar */}
                 <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -1059,7 +1091,7 @@ export function App() {
                     role="tablist"
                     aria-label="Schedule view"
                     onKeyDown={handleTablistKeyDown}
-                    className="flex w-full flex-nowrap overflow-x-auto rounded-lg border border-slate-300 bg-white p-0.5 sm:inline-flex sm:w-auto sm:shrink-0"
+                    className="flex w-full flex-nowrap overflow-x-auto rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-1 sm:inline-flex sm:w-auto sm:shrink-0"
                   >
                     {PLAN_TABS.map((tab, idx) => {
                       const selected = planTab === tab.id;
@@ -1074,10 +1106,10 @@ export function App() {
                           aria-selected={selected}
                           tabIndex={selected ? 0 : -1}
                           onClick={() => selectPlanTab(tab.id)}
-                          className={`min-h-10 flex-1 shrink-0 cursor-pointer rounded-md px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap sm:min-h-11 sm:flex-none sm:px-3.5 ${
+                          className={`min-h-10 flex-1 shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap sm:min-h-10 sm:flex-none sm:px-4 ${
                             selected
-                              ? 'bg-slate-900 text-white'
-                              : 'text-slate-700 hover:bg-slate-50'
+                              ? 'bg-[var(--rs-surface)] text-[var(--rs-accent-text)] shadow-[var(--rs-shadow-xs)]'
+                              : 'text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]'
                           }`}
                         >
                           {tab.label}
@@ -1091,7 +1123,7 @@ export function App() {
                       type="button"
                       onClick={nav.openAddTask}
                       aria-label="Add task"
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       <span className="sm:hidden">Add</span>
@@ -1101,9 +1133,9 @@ export function App() {
                     <button
                       type="button"
                       onClick={nav.openCatalog}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
                     >
-                      <Layers className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                      <Layers className="h-3.5 w-3.5 text-[var(--rs-ink-muted)]" aria-hidden="true" />
                       <span>Categories</span>
                     </button>
 
@@ -1112,17 +1144,17 @@ export function App() {
                       onClick={store.handleRebalanceFromToday}
                       aria-label="Rebalance upcoming tasks"
                       title="Rebalance upcoming tasks"
-                      className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                      className="rs-btn-secondary inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                      <Sparkles className="h-3.5 w-3.5 text-[var(--rs-accent-text)]" aria-hidden="true" />
                       <span className="hidden lg:inline">Rebalance</span>
                     </button>
                   </div>
                 </div>
 
-                {/* Row 2: Period navigation & workload (Week / Month only) */}
+                {/* Row 2: Period navigation & inline EffortGauge (Week / Month only) */}
                 {showPlanPeriodNav && (
-                  <div className="flex flex-col gap-3 border-t border-slate-100 pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 border-t border-[var(--rs-border)] pt-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                     <PeriodNavBar
                       mode={planTab === 'week' ? 'week' : 'month'}
                       label={periodLabel}
@@ -1135,33 +1167,28 @@ export function App() {
                       hideControlsOnMobile
                     />
 
-                    <div
-                      className="hidden w-[240px] shrink-0 flex-col gap-1 rounded-xl border border-slate-200 px-3.5 py-2 sm:flex"
-                      style={{ background: weekVisual.headerGradient }}
-                    >
-                      <div className="flex items-center justify-between gap-3 text-xs">
-                        <span className="font-semibold text-slate-800">
+                    <div className="hidden w-[272px] shrink-0 flex-col gap-1.5 sm:flex sm:border-l sm:border-[var(--rs-border)] sm:pl-5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-semibold text-[var(--rs-ink-secondary)]">
                           {activeWorkload.title}
                         </span>
                         <span
-                          className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
+                          className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
                         >
                           {weekVisual.label}
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-900/10">
-                        <div
-                          className="h-full rounded-full transition-all duration-200"
-                          style={{
-                            width: `${activeWorkload.points > 0 ? Math.max(8, weekFillPct) : 0}%`,
-                            background: weekVisual.barGradient,
-                          }}
-                        />
-                      </div>
-                      <div className="tabular-nums flex justify-between text-[11px] font-medium text-slate-700">
+                      <EffortGauge
+                        points={activeWorkload.points}
+                        capacity={activeWorkload.targetPoints}
+                        label={activeWorkload.title}
+                        size="md"
+                        maxSegments={12}
+                      />
+                      <div className="tabular-nums flex justify-between text-[11px] font-medium text-[var(--rs-ink-muted)]">
                         <span>
-                          {activeWorkload.count} tasks • {activeWorkload.points}/
-                          {activeWorkload.targetPoints} points
+                          {activeWorkload.count} tasks · {activeWorkload.points}/
+                          {activeWorkload.targetPoints} pts
                         </span>
                         <span>{activeWorkload.fourWeekCount} 4-week</span>
                       </div>
@@ -1170,18 +1197,21 @@ export function App() {
                 )}
 
                 {/* Row 3: Filter Toggle, Clear Shortcut & Mobile Persistent Undo */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rs-border)] pt-3">
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setShowMobileFilters((v) => !v)}
                       aria-expanded={showMobileFilters}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                      <SlidersHorizontal
+                        className="h-3.5 w-3.5 text-[var(--rs-ink-muted)]"
+                        aria-hidden="true"
+                      />
                       <span>Filters</span>
                       {activeFilterCount > 0 && (
-                        <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        <span className="rounded-full bg-[var(--rs-accent)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-accent-ink)]">
                           {activeFilterCount}
                         </span>
                       )}
@@ -1196,7 +1226,7 @@ export function App() {
                           setStatusFilter('ALL');
                           setSearchQuery('');
                         }}
-                        className="inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        className="rs-btn-ghost inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1 text-xs font-semibold"
                       >
                         Clear
                       </button>
@@ -1208,7 +1238,7 @@ export function App() {
                         onClick={store.handleUndo}
                         aria-label={`Undo: ${undoStack[0].label}`}
                         title={`Undo: ${undoStack[0].label}`}
-                        className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100 sm:hidden"
+                        className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-accent-soft-ink)] hover:bg-[var(--rs-accent-soft-hover)] sm:hidden"
                       >
                         <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Undo</span>
@@ -1216,7 +1246,7 @@ export function App() {
                     )}
                   </div>
                   {showPlanPeriodNav && (
-                    <span className="tabular-nums text-xs font-medium text-slate-600 sm:hidden">
+                    <span className="tabular-nums text-xs font-medium text-[var(--rs-ink-muted)] sm:hidden">
                       {activeWorkload.count} tasks · {activeWorkload.points}/
                       {activeWorkload.targetPoints} pts
                     </span>
@@ -1225,15 +1255,15 @@ export function App() {
 
                 {/* Search & Category/Frequency/Status Filters */}
                 {showMobileFilters && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--rs-border)] pt-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         onClick={() => setClassFilter('ALL')}
-                        className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                        className={`min-h-8 cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold ${
                           classFilter === 'ALL'
-                            ? 'border-slate-900 bg-slate-900 text-white'
-                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                            ? 'border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] text-[var(--rs-accent-soft-ink)]'
+                            : 'border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-hover)]'
                         }`}
                       >
                         All categories
@@ -1247,15 +1277,16 @@ export function App() {
                             key={code}
                             type="button"
                             onClick={() => setClassFilter(code)}
-                            className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                            className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
                               active
-                                ? 'border-slate-900 bg-slate-900 text-white'
-                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                                ? 'border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] text-[var(--rs-accent-soft-ink)]'
+                                : 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)]'
                             }`}
                           >
                             <span
-                              className="h-2 w-2 rounded-full"
+                              className="h-2 w-2 rounded-full ring-1 ring-black/10"
                               style={{ backgroundColor: color }}
+                              aria-hidden="true"
                             />
                             {formatCategoryShortName(cls, code)}
                           </button>
@@ -1265,7 +1296,10 @@ export function App() {
 
                     <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                       <div className="relative col-span-2 sm:col-span-1">
-                        <Search className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-slate-400 sm:top-2" />
+                        <Search
+                          className="pointer-events-none absolute top-2.5 left-2.5 h-3.5 w-3.5 text-[var(--rs-ink-muted)] sm:top-2"
+                          aria-hidden="true"
+                        />
                         <input
                           ref={searchInputRef}
                           type="search"
@@ -1273,7 +1307,7 @@ export function App() {
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Search tasks (press /)"
                           aria-label="Search tasks"
-                          className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-2.5 pl-8 text-base focus:border-indigo-500 focus:outline-none sm:w-44 sm:py-1.5 sm:text-xs"
+                          className="rs-input w-full rounded-lg py-2 pr-2.5 pl-8 text-base sm:w-48 sm:py-1.5 sm:text-xs"
                         />
                       </div>
 
@@ -1283,9 +1317,9 @@ export function App() {
                         onChange={(e) =>
                           setCadenceFilter(e.target.value as 'ALL' | CadenceType)
                         }
-                        className={`${
+                        className={`rs-input ${
                           planTab === 'tasks' ? 'col-span-2 sm:col-span-1' : ''
-                        } w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs`}
+                        } w-full rounded-lg px-2.5 py-2 text-base font-medium sm:w-auto sm:py-1.5 sm:text-xs`}
                       >
                         <option value="ALL">All frequencies</option>
                         <option value="every_4_weeks">Every 4 Weeks</option>
@@ -1305,7 +1339,7 @@ export function App() {
                           onChange={(e) =>
                             setStatusFilter(e.target.value as 'ALL' | OccurrenceStatus)
                           }
-                          className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-700 sm:w-auto sm:py-1.5 sm:text-xs"
+                          className="rs-input w-full rounded-lg px-2.5 py-2 text-base font-medium sm:w-auto sm:py-1.5 sm:text-xs"
                         >
                           <option value="ALL">All Statuses</option>
                           <option value="pending">To do</option>
@@ -1326,208 +1360,216 @@ export function App() {
               </section>
 
               {planTab === 'week' && (
-            <>
-              <WeeklyCalendar
-                weekStart={selectedWeekStart}
-                occurrences={filteredOccurrences}
-                allOccurrences={occurrences}
-                tasks={tasks}
-                classes={classes}
-                settings={settings}
-                todayIso={todayIso}
-                taskAttentionMap={taskAttentionMap}
-                scrollToTodaySignal={scrollToTodaySignal}
-                onToggleComplete={store.handleToggleComplete}
-                onRequestSkip={nav.openSkipModal}
-                onTogglePin={store.handleTogglePin}
-                onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
-                onDropMove={store.handleDropMove}
-                onSelectTask={nav.openTaskDetail}
-              />
+                <>
+                  <WeeklyCalendar
+                    weekStart={selectedWeekStart}
+                    occurrences={filteredOccurrences}
+                    allOccurrences={occurrences}
+                    tasks={tasks}
+                    classes={classes}
+                    settings={settings}
+                    todayIso={todayIso}
+                    taskAttentionMap={taskAttentionMap}
+                    scrollToTodaySignal={scrollToTodaySignal}
+                    onToggleComplete={store.handleToggleComplete}
+                    onRequestSkip={nav.openSkipModal}
+                    onTogglePin={store.handleTogglePin}
+                    onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
+                    onDropMove={store.handleDropMove}
+                    onSelectTask={nav.openTaskDetail}
+                  />
 
-              <nav aria-label="Bottom schedule navigation" className="hidden md:block">
-                <PeriodNavBar
-                  mode="week"
-                  label={periodLabel}
-                  disablePrev={disablePrevPeriod}
-                  disableNext={disableNextPeriod}
-                  onPrev={() => handlePrevPeriod(true)}
-                  onToday={() => jumpToToday(true)}
-                  onNext={() => handleNextPeriod(true)}
-                  compact
-                />
-              </nav>
-            </>
-          )}
-
-          {planTab === 'month' && (
-            <>
-              <MonthCalendar
-                monthStart={selectedMonthStart}
-                occurrences={filteredOccurrences}
-                allOccurrences={occurrences}
-                tasks={tasks}
-                classes={classes}
-                settings={settings}
-                todayIso={todayIso}
-                taskAttentionMap={taskAttentionMap}
-                scrollToTodaySignal={scrollToTodaySignal}
-                onToggleComplete={store.handleToggleComplete}
-                onRequestSkip={nav.openSkipModal}
-                onTogglePin={store.handleTogglePin}
-                onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
-                onSelectTask={nav.openTaskDetail}
-                onDropMove={store.handleDropMove}
-                onSelectWeek={(weekStart) => {
-                  selectWeek(weekStart);
-                  selectPlanTab('week');
-                }}
-              />
-
-              <nav aria-label="Bottom schedule navigation" className="hidden md:block">
-                <PeriodNavBar
-                  mode="month"
-                  label={periodLabel}
-                  disablePrev={disablePrevPeriod}
-                  disableNext={disableNextPeriod}
-                  onPrev={() => handlePrevPeriod(true)}
-                  onToday={() => jumpToToday(true)}
-                  onNext={() => handleNextPeriod(true)}
-                  compact
-                />
-              </nav>
-            </>
-          )}
-
-          {planTab === 'tasks' && (
-            <TasksOverviewPanel
-              tasks={tasks}
-              classes={classes}
-              occurrences={scheduleOccurrences}
-              todayIso={todayIso}
-              taskAttentionMap={taskAttentionMap}
-              searchQuery={searchQuery}
-              classFilter={classFilter}
-              cadenceFilter={cadenceFilter}
-              onSelectTask={nav.openTaskDetail}
-              onToggleComplete={store.handleToggleComplete}
-            />
-          )}
-
-          {planTab === 'overview' && (
-            <div className="space-y-3 sm:space-y-4">
-              <section
-                aria-label="Schedule overview"
-                className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3"
-              >
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-600">
-                    <span>4-week conflicts</span>
-                    <ShieldCheck
-                      className={`h-4 w-4 ${
-                        metrics.fourWeekOverlaps === 0
-                          ? 'text-emerald-600'
-                          : 'text-rose-600'
-                      }`}
+                  <nav aria-label="Bottom schedule navigation" className="hidden md:block">
+                    <PeriodNavBar
+                      mode="week"
+                      label={periodLabel}
+                      disablePrev={disablePrevPeriod}
+                      disableNext={disableNextPeriod}
+                      onPrev={() => handlePrevPeriod(true)}
+                      onToday={() => jumpToToday(true)}
+                      onNext={() => handleNextPeriod(true)}
+                      compact
                     />
-                  </div>
-                  <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
-                    {metrics.fourWeekOverlaps}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    {metrics.fourWeekWithAnyOverlap} days share tasks
-                  </p>
-                </div>
+                  </nav>
+                </>
+              )}
 
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                  <div className="text-xs font-medium text-slate-600">
-                    Repeat-too-soon conflicts
-                  </div>
-                  <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
-                    {metrics.cooldownViolations}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Repeats spaced at least 4 weeks apart
-                  </p>
-                </div>
+              {planTab === 'month' && (
+                <>
+                  <MonthCalendar
+                    monthStart={selectedMonthStart}
+                    occurrences={filteredOccurrences}
+                    allOccurrences={occurrences}
+                    tasks={tasks}
+                    classes={classes}
+                    settings={settings}
+                    todayIso={todayIso}
+                    taskAttentionMap={taskAttentionMap}
+                    scrollToTodaySignal={scrollToTodaySignal}
+                    onToggleComplete={store.handleToggleComplete}
+                    onRequestSkip={nav.openSkipModal}
+                    onTogglePin={store.handleTogglePin}
+                    onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
+                    onSelectTask={nav.openTaskDetail}
+                    onDropMove={store.handleDropMove}
+                    onSelectWeek={(weekStart) => {
+                      selectWeek(weekStart);
+                      selectPlanTab('week');
+                    }}
+                  />
 
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                  <div className="text-xs font-medium text-slate-600">Busiest day</div>
-                  <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
-                    {metrics.peakDailyTasks} tasks • {metrics.peakDailyLoad} pts
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Daily target: {settings.dailyCapacityPoints} points
-                  </p>
-                </div>
+                  <nav aria-label="Bottom schedule navigation" className="hidden md:block">
+                    <PeriodNavBar
+                      mode="month"
+                      label={periodLabel}
+                      disablePrev={disablePrevPeriod}
+                      disableNext={disableNextPeriod}
+                      onPrev={() => handlePrevPeriod(true)}
+                      onToday={() => jumpToToday(true)}
+                      onNext={() => handleNextPeriod(true)}
+                      compact
+                    />
+                  </nav>
+                </>
+              )}
 
-                <div className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-                  <div className="text-xs font-medium text-slate-600">Tasks done</div>
-                  <p className="tabular-nums mt-1 text-xl font-bold text-slate-900">
-                    {completedCount}{' '}
-                    <span className="text-sm font-normal text-slate-500">
-                      / {metrics.totalActiveOccurrences}
-                    </span>
-                  </p>
-                  <p className="text-[11px] text-slate-500">Saved in this browser</p>
-                </div>
-              </section>
-
-              <React.Suspense
-                fallback={
-                  <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-                    Loading year heatmap...
-                  </div>
-                }
-              >
-                <YearHeatmap
-                  occurrences={filteredScheduleOccurrences}
-                  tasks={tasks}
-                  settings={settings}
-                  selectedWeekStart={selectedWeekStart}
-                  onSelectWeek={(weekStart) => {
-                    selectWeek(weekStart);
-                    selectPlanTab('week');
-                  }}
-                />
-              </React.Suspense>
-
-              <React.Suspense
-                fallback={
-                  <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
-                    Loading insights &amp; advisor...
-                  </div>
-                }
-              >
-                <OverviewInsightsPanel
+              {planTab === 'tasks' && (
+                <TasksOverviewPanel
                   tasks={tasks}
                   classes={classes}
                   occurrences={scheduleOccurrences}
-                  settings={settings}
                   todayIso={todayIso}
-                  onApplyAdvisorPatch={(patch) => void store.handleApplyAdvisorPatch(patch)}
+                  taskAttentionMap={taskAttentionMap}
+                  searchQuery={searchQuery}
+                  classFilter={classFilter}
+                  cadenceFilter={cadenceFilter}
                   onSelectTask={nav.openTaskDetail}
-                  onOpenPackPreview={(pack) => setIncomingPack(pack)}
+                  onToggleComplete={store.handleToggleComplete}
                 />
-              </React.Suspense>
-            </div>
-          )}
+              )}
+
+              {planTab === 'overview' && (
+                <div className="space-y-4">
+                  {/* Single architectural hairline-divided Summary Strip */}
+                  <section
+                    aria-label="Schedule overview"
+                    className="rs-panel rs-surface-card grid grid-cols-2 divide-y divide-[var(--rs-border)] overflow-hidden rounded-2xl sm:grid-cols-4 sm:divide-x sm:divide-y-0"
+                  >
+                    <div className="border-r border-[var(--rs-border)] p-4 sm:border-r-0 sm:p-5">
+                      <div className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--rs-ink-muted)]">
+                        <span>4-week conflicts</span>
+                        <ShieldCheck
+                          className={`h-4 w-4 shrink-0 ${
+                            metrics.fourWeekOverlaps === 0
+                              ? 'text-[var(--rs-success-ink)]'
+                              : 'text-[var(--rs-danger-ink)]'
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <p className="tabular-nums mt-1.5 text-2xl font-semibold tracking-tight text-[var(--rs-ink)]">
+                        {metrics.fourWeekOverlaps}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--rs-ink-muted)]">
+                        {metrics.fourWeekWithAnyOverlap} days share tasks
+                      </p>
+                    </div>
+
+                    <div className="p-4 sm:p-5">
+                      <div className="text-xs font-medium text-[var(--rs-ink-muted)]">
+                        Repeat-too-soon conflicts
+                      </div>
+                      <p className="tabular-nums mt-1.5 text-2xl font-semibold tracking-tight text-[var(--rs-ink)]">
+                        {metrics.cooldownViolations}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--rs-ink-muted)]">
+                        Repeats spaced at least 4 weeks apart
+                      </p>
+                    </div>
+
+                    <div className="border-r border-[var(--rs-border)] p-4 sm:border-r-0 sm:p-5">
+                      <div className="text-xs font-medium text-[var(--rs-ink-muted)]">
+                        Busiest day
+                      </div>
+                      <p className="tabular-nums mt-1.5 text-2xl font-semibold tracking-tight text-[var(--rs-ink)]">
+                        {metrics.peakDailyTasks} tasks · {metrics.peakDailyLoad} pts
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--rs-ink-muted)]">
+                        Daily target: {settings.dailyCapacityPoints} points
+                      </p>
+                    </div>
+
+                    <div className="p-4 sm:p-5">
+                      <div className="text-xs font-medium text-[var(--rs-ink-muted)]">
+                        Tasks done
+                      </div>
+                      <p className="tabular-nums mt-1.5 text-2xl font-semibold tracking-tight text-[var(--rs-ink)]">
+                        {completedCount}{' '}
+                        <span className="text-sm font-normal text-[var(--rs-ink-muted)]">
+                          / {metrics.totalActiveOccurrences}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--rs-ink-muted)]">
+                        Saved in this browser
+                      </p>
+                    </div>
+                  </section>
+
+                  <React.Suspense
+                    fallback={
+                      <div className="rs-panel rounded-2xl p-6 text-center text-xs text-[var(--rs-ink-muted)]">
+                        Loading year heatmap...
+                      </div>
+                    }
+                  >
+                    <YearHeatmap
+                      occurrences={filteredScheduleOccurrences}
+                      tasks={tasks}
+                      settings={settings}
+                      selectedWeekStart={selectedWeekStart}
+                      onSelectWeek={(weekStart) => {
+                        selectWeek(weekStart);
+                        selectPlanTab('week');
+                      }}
+                    />
+                  </React.Suspense>
+
+                  <React.Suspense
+                    fallback={
+                      <div className="rs-panel rounded-2xl p-6 text-center text-xs text-[var(--rs-ink-muted)]">
+                        Loading insights &amp; advisor...
+                      </div>
+                    }
+                  >
+                    <OverviewInsightsPanel
+                      tasks={tasks}
+                      classes={classes}
+                      occurrences={scheduleOccurrences}
+                      settings={settings}
+                      todayIso={todayIso}
+                      onApplyAdvisorPatch={(patch) => void store.handleApplyAdvisorPatch(patch)}
+                      onSelectTask={nav.openTaskDetail}
+                      onOpenPackPreview={(pack) => setIncomingPack(pack)}
+                    />
+                  </React.Suspense>
+                </div>
+              )}
             </>
           )}
         </main>
 
-        {/* Compact Footer */}
+        {/* Quiet Hairline Footer */}
         <footer
-          className={`mx-auto max-w-[1440px] px-3 pt-1 sm:px-6 sm:pt-2 sm:pb-6 ${
+          className={`mx-auto max-w-[1440px] border-t border-[var(--rs-border)] px-3 pt-4 sm:px-6 sm:pt-4 sm:pb-6 ${
             showPlanPeriodNav
               ? 'pb-[calc(5.5rem+env(safe-area-inset-bottom))]'
               : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs shadow-2xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span
               title={`Built ${formatBuildDate()} · Data schema v${CURRENT_SCHEMA_VERSION}`}
-              className="tabular-nums font-mono text-[11px] font-medium text-slate-600"
+              className="tabular-nums font-mono text-[11px] font-medium text-[var(--rs-ink-muted)]"
             >
               {DISPLAY_VERSION}
             </span>
@@ -1536,9 +1578,9 @@ export function App() {
               <button
                 type="button"
                 onClick={nav.openAbout}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                className="rs-btn-ghost inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
               >
-                <Info className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                <Info className="h-3.5 w-3.5 text-[var(--rs-accent-text)]" aria-hidden="true" />
                 About Us
               </button>
 
@@ -1546,9 +1588,9 @@ export function App() {
                 type="button"
                 onClick={() => setIsShortcutsOpen(true)}
                 title="Keyboard shortcuts (?)"
-                className="hidden min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 sm:inline-flex"
+                className="rs-btn-ghost hidden min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold sm:inline-flex"
               >
-                <Keyboard className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
+                <Keyboard className="h-3.5 w-3.5 text-[var(--rs-ink-muted)]" aria-hidden="true" />
                 Shortcuts
               </button>
             </div>
@@ -1557,26 +1599,27 @@ export function App() {
 
         {/* Mobile Compact Bottom Navigation Bar (Plan Week & Month views only) */}
         {showPlanPeriodNav && (
-          <div
+          <nav
             aria-label="Mobile quick navigation"
-            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-full border border-slate-200 bg-white/95 px-2 py-1.5 shadow-lg backdrop-blur-xs md:hidden"
+            className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 flex items-center justify-between gap-2 rounded-full border border-[var(--rs-border)] px-2 py-1.5 shadow-[var(--rs-shadow-lg)] backdrop-blur-xs md:hidden"
+            style={{ backgroundColor: 'var(--rs-header-glass)' }}
           >
             <button
               type="button"
               disabled={disablePrevPeriod}
               onClick={() => handlePrevPeriod(true)}
               aria-label={planTab === 'week' ? 'Previous week' : 'Previous month'}
-              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)] disabled:opacity-40"
             >
-              <ChevronLeft className="h-5 w-5" />
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={() => jumpToToday(false)}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-indigo-600 px-5 text-xs font-semibold text-white shadow-xs hover:bg-indigo-700"
+              className="rs-btn-primary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full px-5 text-xs font-semibold"
             >
-              <Calendar className="h-3.5 w-3.5" />
+              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Today</span>
             </button>
 
@@ -1585,11 +1628,11 @@ export function App() {
               disabled={disableNextPeriod}
               onClick={() => handleNextPeriod(true)}
               aria-label={planTab === 'week' ? 'Next week' : 'Next month'}
-              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)] disabled:opacity-40"
             >
-              <ChevronRight className="h-5 w-5" />
+              <ChevronRight className="h-5 w-5" aria-hidden="true" />
             </button>
-          </div>
+          </nav>
         )}
       </div>
 

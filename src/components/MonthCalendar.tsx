@@ -178,9 +178,12 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   return (
     <section aria-label="Monthly schedule" className="space-y-3">
       {/* Desktop Weekday Header */}
-      <div className="hidden grid-cols-7 gap-2 rounded-xl border border-slate-200 bg-white px-2 py-2 shadow-2xs lg:grid">
+      <div className="rs-panel hidden grid-cols-7 gap-2 rounded-xl px-2 py-2 lg:grid">
         {weekdayDates.map((date) => (
-          <div key={date} className="text-center text-xs font-bold uppercase tracking-wide text-slate-600">
+          <div
+            key={date}
+            className="text-center text-xs font-semibold uppercase tracking-wide text-[var(--rs-ink-secondary)]"
+          >
             {formatWeekdayShort(date)}
           </div>
         ))}
@@ -195,49 +198,54 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
           return (
             <div
               key={week.weekIndex}
-              className={`overflow-hidden rounded-xl border bg-white shadow-xs ${
-                hasToday ? 'border-indigo-300' : 'border-slate-200'
+              className={`rs-surface-card overflow-hidden rounded-xl border bg-[var(--rs-surface)] shadow-[var(--rs-shadow-xs)] ${
+                hasToday ? 'border-[var(--rs-accent-soft-border)]' : 'border-[var(--rs-border)]'
               }`}
             >
               {/* Week Divider Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50/90 px-3 py-1.5 text-xs">
+              <div
+                data-month-week-header="true"
+                className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-3 py-2 text-xs"
+              >
                 <div className="flex items-center gap-2">
                   {onSelectWeek ? (
                     <button
                       type="button"
-                      onClick={() => onSelectWeek(getWeekStart(week.firstDate, settings.weekStartsOn))}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded px-1 py-0.5 text-left hover:bg-indigo-50 hover:text-indigo-700"
+                      onClick={() =>
+                        onSelectWeek(getWeekStart(week.firstDate, settings.weekStartsOn))
+                      }
+                      className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left hover:bg-[var(--rs-accent-soft)] hover:text-[var(--rs-accent-soft-ink)]"
                       title={`Open Week ${week.weekIndex} in Week view`}
                     >
-                      <span className="font-bold text-slate-800">
+                      <span className="font-semibold text-[var(--rs-ink)]">
                         Week {week.weekIndex}
                       </span>
-                      <span className="tabular-nums text-slate-600">
+                      <span className="tabular-nums text-[var(--rs-ink-secondary)]">
                         {formatShortDate(week.firstDate)} – {formatShortDate(week.lastDate)}
                       </span>
                     </button>
                   ) : (
                     <>
-                      <span className="font-bold text-slate-800">
+                      <span className="font-semibold text-[var(--rs-ink)]">
                         Week {week.weekIndex}
                       </span>
-                      <span className="tabular-nums text-slate-600">
+                      <span className="tabular-nums text-[var(--rs-ink-secondary)]">
                         {formatShortDate(week.firstDate)} – {formatShortDate(week.lastDate)}
                       </span>
                     </>
                   )}
                   {hasToday && (
-                    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-semibold text-indigo-800">
+                    <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-accent-soft-ink)]">
                       Current week
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="tabular-nums text-[11px] font-medium text-slate-600">
+                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-secondary)]">
                     {week.taskCount} {week.taskCount === 1 ? 'task' : 'tasks'} · {week.points} pts
                   </span>
                   <span
-                    className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
+                    className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
                   >
                     {weekVisual.label}
                   </span>
@@ -245,14 +253,17 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
               </div>
 
               {/* 7-Day Grid for This Week */}
-              <div className="grid grid-cols-1 divide-y divide-slate-200 sm:grid-cols-2 sm:gap-px sm:divide-y-0 sm:bg-slate-200 lg:grid-cols-7">
+              <div
+                data-month-week-grid="true"
+                className="grid grid-cols-1 divide-y divide-[var(--rs-border)] sm:grid-cols-2 sm:gap-px sm:divide-y-0 sm:bg-[var(--rs-border)] lg:grid-cols-7"
+              >
                 {week.cells.map((date, cellIdx) => {
                   if (!date) {
                     return (
                       <div
                         key={`empty-${week.weekIndex}-${cellIdx}`}
                         aria-hidden="true"
-                        className="hidden min-h-32 bg-slate-50/80 lg:block"
+                        className="hidden min-h-32 bg-[var(--rs-surface-subtle)]/70 lg:block"
                       />
                     );
                   }
@@ -264,22 +275,27 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                   const dropInfo = dragValidationByDate.get(date);
                   const isDragOver = dragOverDate === date;
 
-                  let dropZoneClass = 'bg-white';
+                  let dropZoneClass = 'bg-[var(--rs-surface)]';
                   if (onDropMove && draggingOcc && date !== draggingOcc.scheduledDate && dropInfo) {
                     if (isDragOver) {
                       if (dropInfo.severity === 'error') {
-                        dropZoneClass = 'bg-rose-50/80 ring-2 ring-inset ring-rose-400';
+                        dropZoneClass =
+                          'bg-[var(--rs-danger-bg)] ring-2 ring-inset ring-[var(--rs-danger-solid)]';
                       } else if (dropInfo.severity === 'warning') {
-                        dropZoneClass = 'bg-amber-50/80 ring-2 ring-inset ring-amber-400';
+                        dropZoneClass =
+                          'bg-[var(--rs-warning-bg)] ring-2 ring-inset ring-[var(--rs-warning-solid)]';
                       } else {
-                        dropZoneClass = 'bg-emerald-50/80 ring-2 ring-inset ring-emerald-400';
+                        dropZoneClass =
+                          'bg-[var(--rs-success-bg)] ring-2 ring-inset ring-[var(--rs-success-solid)]';
                       }
                     } else if (dropInfo.severity === 'optimal') {
-                      dropZoneClass = 'bg-emerald-50/25';
+                      dropZoneClass = 'bg-[var(--rs-success-bg)]/35';
                     } else if (dropInfo.severity === 'error') {
-                      dropZoneClass = 'bg-rose-50/25';
+                      dropZoneClass = 'bg-[var(--rs-danger-bg)]/35';
                     }
                   }
+
+                  const blackout = isDateInBlackout(date, settings.blackoutWindows);
 
                   return (
                     <div
@@ -304,24 +320,27 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         if (occId) onDropMove(occId, date);
                       }}
                       className={`relative flex min-h-28 scroll-mt-24 flex-col transition-colors duration-150 sm:min-h-36 ${dropZoneClass} ${
-                        isToday && !isDragOver ? 'ring-2 ring-inset ring-indigo-600/80' : ''
+                        isToday && !isDragOver ? 'ring-2 ring-inset ring-[var(--rs-accent)]' : ''
                       }`}
                     >
                       {/* Day Header Strip */}
                       <div
-                        className="flex items-center justify-between gap-1.5 border-b border-slate-100 px-2.5 py-1.5"
+                        className="flex items-center justify-between gap-1.5 border-b border-[var(--rs-border)] px-2.5 py-1.5"
                         style={{
-                          background:
-                            dayStats.points > 0 ? loadVisual.headerGradient : undefined,
+                          backgroundColor: isToday
+                            ? 'var(--rs-accent-soft)'
+                            : dayStats.points > 0
+                              ? loadVisual.headerGradient
+                              : undefined,
                         }}
                       >
-                        <span className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
-                          <span className="text-[11px] font-semibold uppercase text-slate-700 lg:hidden">
+                        <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink)]">
+                          <span className="text-[11px] font-semibold uppercase text-[var(--rs-ink-secondary)] lg:hidden">
                             {formatWeekdayShort(date)}
                           </span>
                           <span className="tabular-nums">{Number(date.slice(-2))}</span>
                           {isToday && (
-                            <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                            <span className="rounded-full bg-[var(--rs-accent)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-accent-ink)]">
                               Today
                             </span>
                           )}
@@ -329,43 +348,39 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         {dayStats.points > 0 && (
                           <span
                             title={`${dayStats.points} effort ${dayStats.points === 1 ? 'point' : 'points'}`}
-                            className={`tabular-nums rounded border px-1.5 py-0.5 text-[10px] font-semibold ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
+                            className={`tabular-nums rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
                           >
                             {dayStats.points} pt
                           </span>
                         )}
                       </div>
 
-                      {(() => {
-                        const blackout = isDateInBlackout(date, settings.blackoutWindows);
-                        if (!blackout) return null;
-                        return (
-                          <div className="mx-2 mt-1.5 truncate rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-800">
-                            Away · {blackout.label}
-                          </div>
-                        );
-                      })()}
+                      {blackout && (
+                        <div className="mx-2 mt-1.5 truncate rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--rs-info-ink)]">
+                          Away · {blackout.label}
+                        </div>
+                      )}
 
                       {/* Day Tasks */}
                       <div className="relative flex flex-1 flex-col gap-1.5 p-2">
                         {isDragOver && dropInfo && (
                           <div
                             role="status"
-                            className={`pointer-events-none absolute inset-x-1 top-1 z-20 rounded border px-1.5 py-1 text-[10px] font-medium shadow-sm ${
+                            className={`pointer-events-none absolute inset-x-1 top-1 z-20 rounded border px-1.5 py-1 text-[11px] font-medium shadow-[var(--rs-shadow-sm)] ${
                               dropInfo.severity === 'error'
-                                ? 'border-rose-300 bg-rose-100/95 text-rose-900'
+                                ? 'border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] text-[var(--rs-danger-ink)]'
                                 : dropInfo.severity === 'warning'
-                                  ? 'border-amber-300 bg-amber-100/95 text-amber-900'
-                                  : 'border-emerald-300 bg-emerald-100/95 text-emerald-900'
+                                  ? 'border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)]'
+                                  : 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] text-[var(--rs-success-ink)]'
                             }`}
                           >
                             <div className="flex items-start gap-1">
                               {dropInfo.severity === 'error' ? (
-                                <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0" />
+                                <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                               ) : dropInfo.severity === 'warning' ? (
-                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                               ) : (
-                                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" />
+                                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
                               )}
                               <span>{dropInfo.reasons[0]}</span>
                             </div>
@@ -375,7 +390,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         {dayOccurrences.length === 0 ? (
                           <div
                             aria-hidden="true"
-                            className="flex flex-1 items-center justify-center text-[11px] text-slate-300"
+                            className="flex flex-1 items-center justify-center text-xs text-[var(--rs-ink-muted)]/60"
                           >
                             —
                           </div>
@@ -384,7 +399,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                             const task = taskMap.get(occurrence.taskId);
                             if (!task) return null;
                             const cls = classMap.get(task.classCode);
-                            const classColor = cls?.colorHex ?? '#4F46E5';
+                            const classColor = cls?.colorHex ?? '#0F6B5E';
                             const isCompleted = occurrence.status === 'completed';
                             const isSkipped = occurrence.status === 'skipped';
                             const isOverdue =
@@ -406,45 +421,55 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                   setDraggingId(null);
                                   setDragOverDate(null);
                                 }}
-                                className={`overflow-hidden rounded-md border border-l-4 p-1.5 shadow-2xs ${
+                                className={`overflow-hidden rounded-lg border p-2 transition-colors ${
                                   isCompleted
-                                    ? 'border-emerald-200 bg-emerald-50/60'
+                                    ? 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)]'
                                     : isSkipped
-                                      ? 'border-dashed border-slate-300 bg-slate-100/80 opacity-75'
+                                      ? 'border-dashed border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] opacity-80'
                                       : onDropMove
-                                        ? 'cursor-grab border-slate-200 bg-white active:cursor-grabbing'
-                                        : 'border-slate-200 bg-white'
+                                        ? 'cursor-grab border-[var(--rs-border)] bg-[var(--rs-surface)] hover:border-[var(--rs-border-strong)] active:cursor-grabbing'
+                                        : 'border-[var(--rs-border)] bg-[var(--rs-surface)]'
                                 }`}
-                                style={{ borderLeftColor: classColor }}
                               >
                                 <div className="flex items-start justify-between gap-1">
-                                  {onSelectTask ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => onSelectTask(task.id)}
-                                      className={`min-w-0 flex-1 cursor-pointer truncate text-left text-[11px] font-bold hover:underline focus-visible:outline-2 focus-visible:outline-indigo-600 ${
-                                        isCompleted || isSkipped
-                                          ? 'text-slate-500 line-through'
-                                          : 'text-slate-900'
-                                      }`}
-                                      title={`View history for ${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)}`}
-                                      aria-label={`View history for ${task.label} (${task.id})`}
-                                    >
-                                      {task.label}
-                                    </button>
-                                  ) : (
-                                    <p
-                                      className={`min-w-0 flex-1 truncate text-[11px] font-bold ${
-                                        isCompleted || isSkipped
-                                          ? 'text-slate-500 line-through'
-                                          : 'text-slate-900'
-                                      }`}
-                                      title={`${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)}`}
-                                    >
-                                      {task.label}
-                                    </p>
-                                  )}
-                                  <span className="shrink-0 tabular-nums text-[10px] text-slate-500">
+                                  <div className="flex min-w-0 flex-1 items-start gap-1.5">
+                                    <span
+                                      aria-hidden="true"
+                                      className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full ring-1 ring-black/10"
+                                      style={{ backgroundColor: classColor }}
+                                    />
+                                    {onSelectTask ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => onSelectTask(task.id)}
+                                        className={`min-w-0 flex-1 cursor-pointer truncate text-left text-xs font-semibold leading-snug hover:underline ${
+                                          isCompleted
+                                            ? 'text-[var(--rs-success-ink)] line-through'
+                                            : isSkipped
+                                              ? 'text-[var(--rs-ink-muted)] line-through'
+                                              : 'text-[var(--rs-ink)] hover:text-[var(--rs-accent-text)]'
+                                        }`}
+                                        title={`View history for ${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)}`}
+                                        aria-label={`View history for ${task.label} (${task.id})`}
+                                      >
+                                        {task.label}
+                                      </button>
+                                    ) : (
+                                      <p
+                                        className={`min-w-0 flex-1 truncate text-xs font-semibold leading-snug ${
+                                          isCompleted
+                                            ? 'text-[var(--rs-success-ink)] line-through'
+                                            : isSkipped
+                                              ? 'text-[var(--rs-ink-muted)] line-through'
+                                              : 'text-[var(--rs-ink)]'
+                                        }`}
+                                        title={`${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)}`}
+                                      >
+                                        {task.label}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <span className="shrink-0 tabular-nums text-[11px] text-[var(--rs-ink-muted)]">
                                     {task.effortWeight}p
                                   </span>
                                 </div>
@@ -456,13 +481,13 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                     size="xs"
                                   />
                                   {is4W && (
-                                    <span className="shrink-0 rounded bg-violet-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-violet-800">
+                                    <span className="shrink-0 rounded border border-[var(--rs-periodic-border)] bg-[var(--rs-periodic-bg)] px-1 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-periodic-ink)]">
                                       4W
                                     </span>
                                   )}
                                   {task.recurrenceMode === 'floating' && (
                                     <span
-                                      className="shrink-0 rounded border border-sky-200 bg-sky-50 px-1 py-0.5 text-[9px] font-semibold leading-none text-sky-800"
+                                      className="shrink-0 rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-info-ink)]"
                                       title="Floating recurrence"
                                     >
                                       Float
@@ -470,7 +495,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                   )}
                                   {task.checklist && task.checklist.length > 0 && (
                                     <span
-                                      className="shrink-0 tabular-nums rounded bg-slate-100 px-1 py-0.5 text-[9px] font-medium leading-none text-slate-700"
+                                      className="shrink-0 tabular-nums rounded border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-1 py-0.5 text-[11px] font-medium leading-none text-[var(--rs-ink-secondary)]"
                                       title="Checklist progress"
                                     >
                                       {(occurrence.completedChecklistIds ?? []).filter((id) =>
@@ -480,44 +505,47 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                     </span>
                                   )}
                                   {occurrence.isPinned && (
-                                    <Lock className="h-2.5 w-2.5 shrink-0 text-amber-700" />
+                                    <Lock
+                                      className="h-3 w-3 shrink-0 text-[var(--rs-warning-ink)]"
+                                      aria-hidden="true"
+                                    />
                                   )}
                                   {isOverdue && (
-                                    <span className="shrink-0 rounded bg-rose-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-rose-800">
+                                    <span className="shrink-0 rounded border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-1 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-danger-ink)]">
                                       Due
                                     </span>
                                   )}
                                   {occurrence.status === 'pending' && attention?.isAtRisk && (
                                     <span
-                                      className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1 py-0.5 text-[9px] font-semibold leading-none text-amber-900"
+                                      className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-1 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-warning-ink)]"
                                       title={`Missed or skipped ${attention.consecutiveMisses} times in a row`}
                                     >
-                                      <AlertTriangle className="h-2.5 w-2.5" />
+                                      <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
                                       {attention.consecutiveMisses}×
                                     </span>
                                   )}
                                 </div>
 
                                 {isCompleted ? (
-                                  <div className="mt-1 flex items-center justify-between border-t border-emerald-200/70 pt-1 text-[10px] font-medium text-emerald-800">
+                                  <div className="mt-1.5 flex items-center justify-between border-t border-[var(--rs-success-border)] pt-1 text-[11px] font-medium text-[var(--rs-success-ink)]">
                                     <span>Done</span>
                                     <button
                                       type="button"
                                       onClick={() => onToggleComplete(occurrence)}
                                       title="Mark as not done"
                                       aria-label={`Undo completion for ${task.id}`}
-                                      className="inline-flex h-5 cursor-pointer items-center gap-0.5 rounded px-1 text-slate-600 hover:bg-emerald-100"
+                                      className="inline-flex min-h-6 cursor-pointer items-center gap-0.5 rounded px-1 text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
                                     >
-                                      <RotateCcw className="h-3 w-3" />
+                                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
                                       Undo
                                     </button>
                                   </div>
                                 ) : isSkipped ? (
-                                  <div className="mt-1 border-t border-slate-200 pt-1 text-[10px] text-slate-500">
+                                  <div className="mt-1.5 border-t border-[var(--rs-border)] pt-1 text-[11px] text-[var(--rs-ink-muted)]">
                                     Skipped
                                   </div>
                                 ) : (
-                                  <div className="mt-1 border-t border-slate-100 pt-1">
+                                  <div className="mt-1.5 border-t border-[var(--rs-border)] pt-1">
                                     <div className="flex items-center justify-between gap-1">
                                       <div className="flex items-center gap-0.5">
                                         <button
@@ -525,7 +553,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                           onClick={() => onToggleComplete(occurrence)}
                                           title="Mark done"
                                           aria-label={`Mark ${task.id} done`}
-                                          className="inline-flex h-6 cursor-pointer items-center gap-1 rounded bg-emerald-50 px-1.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-1.5 text-[11px] font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
                                         >
                                           <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                                           Done
@@ -535,7 +563,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                           onClick={() => onRequestSkip(occurrence)}
                                           title="Skip this task"
                                           aria-label={`Skip ${task.id}`}
-                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-amber-50 hover:text-amber-800"
+                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--rs-ink-muted)] hover:bg-[var(--rs-warning-bg)] hover:text-[var(--rs-warning-ink)]"
                                         >
                                           <FastForward className="h-3 w-3" aria-hidden="true" />
                                         </button>
@@ -552,14 +580,14 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                         aria-expanded={expandedOccId === occurrence.occurrenceId}
                                         aria-label={`More actions for ${task.id}`}
                                         title="Move or pin"
-                                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]"
                                       >
                                         <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
                                       </button>
                                     </div>
 
                                     {expandedOccId === occurrence.occurrenceId && (
-                                      <div className="mt-1 flex items-center justify-end gap-0.5 border-t border-slate-100 pt-1">
+                                      <div className="mt-1 flex items-center justify-end gap-0.5 border-t border-[var(--rs-border)] pt-1">
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -568,7 +596,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                           }}
                                           title="Move to another date"
                                           aria-label={`Move ${task.id}`}
-                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]"
                                         >
                                           <ArrowRightLeft className="h-3 w-3" aria-hidden="true" />
                                         </button>
@@ -578,12 +606,14 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                             setExpandedOccId(null);
                                             onTogglePin(occurrence);
                                           }}
-                                          title={occurrence.isPinned ? 'Unpin date' : 'Keep on this date'}
+                                          title={
+                                            occurrence.isPinned ? 'Unpin date' : 'Keep on this date'
+                                          }
                                           aria-label={`${occurrence.isPinned ? 'Unpin' : 'Keep'} ${task.id} on this date`}
                                           className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded ${
                                             occurrence.isPinned
-                                              ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
-                                              : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+                                              ? 'bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]'
+                                              : 'text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]'
                                           }`}
                                         >
                                           {occurrence.isPinned ? (

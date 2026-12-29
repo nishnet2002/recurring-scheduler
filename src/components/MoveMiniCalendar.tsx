@@ -63,7 +63,7 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
   const monthDates = React.useMemo(() => getMonthDates(viewMonth), [viewMonth]);
   const leadingEmpty = React.useMemo(() => {
     if (monthDates.length === 0) return 0;
-    const dow = getDayOfWeekUTC(monthDates[0]); // 0=Sun..6=Sat
+    const dow = getDayOfWeekUTC(monthDates[0]);
     return settings.weekStartsOn === 1 ? (dow + 6) % 7 : dow;
   }, [monthDates, settings.weekStartsOn]);
 
@@ -117,7 +117,7 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
   return (
     <div
       aria-label="Visual move date calendar"
-      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3"
+      className="rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-3"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <button
@@ -125,11 +125,11 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
           disabled={viewMonth <= firstMonth}
           onClick={() => setViewMonth(addMonths(viewMonth, -1))}
           aria-label="Previous calendar month"
-          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rs-btn-secondary inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
-        <span className="text-xs font-bold text-slate-900">
+        <span className="text-xs font-semibold text-[var(--rs-ink)]">
           {formatMonthYear(viewMonth)}
         </span>
         <button
@@ -137,13 +137,13 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
           disabled={viewMonth >= lastMonth}
           onClick={() => setViewMonth(addMonths(viewMonth, 1))}
           aria-label="Next calendar month"
-          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+          className="rs-btn-secondary inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-500">
+      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-[var(--rs-ink-muted)]">
         {headers.map((h, i) => (
           <div key={`${h}-${i}`} className="py-0.5">
             {h}
@@ -162,34 +162,35 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
           const isDisabled = status === 'out';
 
           let cellClass =
-            'border-slate-200 bg-white text-slate-800 hover:border-indigo-400';
-          let dotClass = '';
+            'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] hover:border-[var(--rs-accent)]';
+          let dotBg = '';
 
           if (status === 'out') {
-            cellClass = 'border-transparent bg-transparent text-slate-400 opacity-40';
+            cellClass = 'border-transparent bg-transparent text-[var(--rs-ink-muted)] opacity-35';
           } else if (status === 'disallowed') {
             cellClass =
-              'border-slate-200/70 bg-slate-100 text-slate-500 line-through opacity-75 hover:border-slate-400';
+              'border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] text-[var(--rs-ink-muted)] line-through opacity-75 hover:border-[var(--rs-border-strong)]';
           } else if (status === 'conflict') {
             cellClass =
-              'border-rose-200 bg-rose-50 text-rose-900 hover:border-rose-400';
-            dotClass = 'bg-rose-500';
+              'border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] text-[var(--rs-danger-ink)] hover:border-[var(--rs-danger-solid)]';
+            dotBg = 'var(--rs-danger-solid)';
           } else if (status === 'busy') {
             cellClass =
-              'border-amber-200 bg-amber-50 text-amber-900 hover:border-amber-400';
-            dotClass = 'bg-amber-500';
+              'border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)] hover:border-[var(--rs-warning-solid)]';
+            dotBg = 'var(--rs-warning-solid)';
           } else if (status === 'optimal') {
             cellClass =
-              'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-400';
-            dotClass = 'bg-emerald-500';
+              'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] text-[var(--rs-success-ink)] hover:border-[var(--rs-success-solid)]';
+            dotBg = 'var(--rs-load-light-fill)';
           } else if (status === 'current') {
-            cellClass = 'border-slate-400 bg-slate-100 font-bold text-slate-900';
+            cellClass =
+              'border-[var(--rs-border-strong)] bg-[var(--rs-surface-hover)] font-semibold text-[var(--rs-ink)]';
           }
 
           if (isSelected) {
             cellClass =
-              'border-indigo-600 bg-indigo-600 font-bold text-white ring-2 ring-indigo-300';
-            dotClass = 'bg-white';
+              'border-[var(--rs-accent)] bg-[var(--rs-accent)] font-semibold text-[var(--rs-accent-ink)] ring-2 ring-[var(--rs-accent-soft-border)]';
+            dotBg = 'var(--rs-accent-ink)';
           }
 
           return (
@@ -201,14 +202,15 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
               title={`${iso} — ${label}`}
               aria-label={`${iso}, ${label}`}
               aria-pressed={isSelected}
-              className={`tabular-nums relative flex h-9 cursor-pointer flex-col items-center justify-center rounded-lg border text-xs transition-colors disabled:cursor-not-allowed ${cellClass} ${
-                isToday && !isSelected ? 'ring-1 ring-indigo-500' : ''
+              className={`tabular-nums relative flex h-9 cursor-pointer flex-col items-center justify-center rounded-lg border text-xs disabled:cursor-not-allowed ${cellClass} ${
+                isToday && !isSelected ? 'ring-1 ring-[var(--rs-accent)]' : ''
               }`}
             >
               <span>{dayNum}</span>
-              {dotClass && (
+              {dotBg && (
                 <span
-                  className={`mt-0.5 h-1.5 w-1.5 rounded-full ${dotClass}`}
+                  className="mt-0.5 h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: dotBg }}
                   aria-hidden="true"
                 />
               )}
@@ -218,21 +220,36 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
       </div>
 
       {/* Compact Legend */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-slate-200 pt-2 text-[10px] font-medium text-slate-600">
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-[var(--rs-border)] pt-2 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: 'var(--rs-load-light-fill)' }}
+            aria-hidden="true"
+          />
           Optimal
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true" />
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: 'var(--rs-warning-solid)' }}
+            aria-hidden="true"
+          />
           Busy
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+          <span
+            className="h-2 w-2 rounded-full"
+            style={{ backgroundColor: 'var(--rs-danger-solid)' }}
+            aria-hidden="true"
+          />
           Conflict
         </span>
         <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-2 w-2 rounded-xs bg-slate-300" aria-hidden="true" />
+          <span
+            className="inline-block h-2 w-2 rounded-[2px] bg-[var(--rs-border-strong)]"
+            aria-hidden="true"
+          />
           Disallowed
         </span>
       </div>

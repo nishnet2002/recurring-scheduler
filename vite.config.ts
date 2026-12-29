@@ -73,7 +73,7 @@ export default defineConfig({
       registerType: 'prompt',
       manifest: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,jpg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,jpg,webmanifest,woff2}'],
         cleanupOutdatedCaches: true,
         navigateFallback: 'index.html',
       },

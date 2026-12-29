@@ -1,0 +1,597 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T19:12:00Z",
+  "title": "Design System: Recurring Schedule",
+  "extensions": {
+    "colorMeta": {
+      "canvas-light": {
+        "role": "neutral",
+        "displayName": "Mineral Porcelain",
+        "canonical": "#f2f4f3",
+        "tonalRamp": [
+          "#19201d",
+          "#2c3833",
+          "#44544e",
+          "#63766f",
+          "#8a9b95",
+          "#b5c1bc",
+          "#dce2df",
+          "#f2f4f3"
+        ]
+      },
+      "surface-light": {
+        "role": "neutral",
+        "displayName": "Working Sheet",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#1c201f",
+          "#343b39",
+          "#515a57",
+          "#737d79",
+          "#9ba3a0",
+          "#c2c8c6",
+          "#e4e8e7",
+          "#ffffff"
+        ]
+      },
+      "surface-subtle-light": {
+        "role": "neutral",
+        "displayName": "Subtle Trough",
+        "canonical": "#eaeeec",
+        "tonalRamp": [
+          "#18201d",
+          "#2a3631",
+          "#41514a",
+          "#5f736a",
+          "#869890",
+          "#b2bfb9",
+          "#d6ddd9",
+          "#eaeeec"
+        ]
+      },
+      "border-light": {
+        "role": "neutral",
+        "displayName": "Hairline Rule",
+        "canonical": "#dce2df",
+        "tonalRamp": [
+          "#161d1a",
+          "#28332f",
+          "#3e4d47",
+          "#5c6f67",
+          "#80938b",
+          "#aab7b1",
+          "#cfd7d3",
+          "#dce2df"
+        ]
+      },
+      "border-strong-light": {
+        "role": "neutral",
+        "displayName": "Control Stroke",
+        "canonical": "#8b9892",
+        "tonalRamp": [
+          "#141917",
+          "#252e2a",
+          "#3a4641",
+          "#53625c",
+          "#708079",
+          "#8b9892",
+          "#bdc6c2",
+          "#e8ecea"
+        ]
+      },
+      "ink-light": {
+        "role": "neutral",
+        "displayName": "Pine Ink",
+        "canonical": "#141817",
+        "tonalRamp": [
+          "#0c0f0e",
+          "#141817",
+          "#2b3331",
+          "#48524f",
+          "#6a7571",
+          "#939d99",
+          "#c2c9c6",
+          "#eaeeec"
+        ]
+      },
+      "ink-secondary-light": {
+        "role": "neutral",
+        "displayName": "Slate Pine",
+        "canonical": "#434d49",
+        "tonalRamp": [
+          "#121715",
+          "#242b28",
+          "#434d49",
+          "#5c6863",
+          "#7d8883",
+          "#a2aca8",
+          "#cbd2cf",
+          "#edf0ef"
+        ]
+      },
+      "ink-muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Moss",
+        "canonical": "#56625e",
+        "tonalRamp": [
+          "#141a18",
+          "#27302d",
+          "#3e4945",
+          "#56625e",
+          "#76837e",
+          "#9aa5a1",
+          "#c5cdc9",
+          "#ecefee"
+        ]
+      },
+      "primary-light": {
+        "role": "primary",
+        "displayName": "Deep Pine Teal",
+        "canonical": "#0f6b5e",
+        "tonalRamp": [
+          "#072722",
+          "#093c35",
+          "#0b564b",
+          "#0f6b5e",
+          "#228c7d",
+          "#51b0a2",
+          "#9fd2c8",
+          "#e2f1ee"
+        ]
+      },
+      "primary-hover-light": {
+        "role": "primary",
+        "displayName": "Deep Pine Hover",
+        "canonical": "#0b564b",
+        "tonalRamp": [
+          "#06221e",
+          "#093a33",
+          "#0b564b",
+          "#117263",
+          "#249483",
+          "#56b5a6",
+          "#a2d6cc",
+          "#e4f2ef"
+        ]
+      },
+      "primary-soft-light": {
+        "role": "primary",
+        "displayName": "Pine Mist",
+        "canonical": "#e2f1ee",
+        "tonalRamp": [
+          "#082c26",
+          "#0d473e",
+          "#13685b",
+          "#248c7c",
+          "#50aa9c",
+          "#86c8be",
+          "#bce2dc",
+          "#e2f1ee"
+        ]
+      },
+      "canvas-dark": {
+        "role": "neutral",
+        "displayName": "Pine Obsidian",
+        "canonical": "#101312",
+        "tonalRamp": [
+          "#090b0a",
+          "#101312",
+          "#202624",
+          "#36403d",
+          "#56635e",
+          "#818f8a",
+          "#b6c0bc",
+          "#e6ebe9"
+        ]
+      },
+      "surface-dark": {
+        "role": "neutral",
+        "displayName": "Obsidian Sheet",
+        "canonical": "#171b1a",
+        "tonalRamp": [
+          "#0c0f0e",
+          "#171b1a",
+          "#262d2b",
+          "#3d4845",
+          "#5f6c68",
+          "#899692",
+          "#bdc6c3",
+          "#eaeeec"
+        ]
+      },
+      "surface-subtle-dark": {
+        "role": "neutral",
+        "displayName": "Dark Trough",
+        "canonical": "#202624",
+        "tonalRamp": [
+          "#0f1312",
+          "#202624",
+          "#2e3734",
+          "#46534e",
+          "#677671",
+          "#929f9b",
+          "#c3ccc9",
+          "#ecf0ee"
+        ]
+      },
+      "border-dark": {
+        "role": "neutral",
+        "displayName": "Dark Hairline",
+        "canonical": "#2c3432",
+        "tonalRamp": [
+          "#111514",
+          "#202624",
+          "#2c3432",
+          "#475350",
+          "#697773",
+          "#929e9a",
+          "#c3cbc8",
+          "#ecf0ee"
+        ]
+      },
+      "border-strong-dark": {
+        "role": "neutral",
+        "displayName": "Dark Control Stroke",
+        "canonical": "#5c6964",
+        "tonalRamp": [
+          "#111614",
+          "#212826",
+          "#37413d",
+          "#5c6964",
+          "#74827d",
+          "#9aa6a2",
+          "#c7cfcc",
+          "#eef1f0"
+        ]
+      },
+      "ink-dark": {
+        "role": "neutral",
+        "displayName": "Ivory Ink",
+        "canonical": "#eef2f0",
+        "tonalRamp": [
+          "#161c1a",
+          "#29322f",
+          "#404d48",
+          "#5f6e68",
+          "#85938e",
+          "#afb9b5",
+          "#d4dbd8",
+          "#eef2f0"
+        ]
+      },
+      "ink-secondary-dark": {
+        "role": "neutral",
+        "displayName": "Silver Sage",
+        "canonical": "#c2cbc7",
+        "tonalRamp": [
+          "#141917",
+          "#252e2b",
+          "#3c4743",
+          "#586661",
+          "#7b8984",
+          "#a1ada8",
+          "#c2cbc7",
+          "#ebefed"
+        ]
+      },
+      "ink-muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Sage",
+        "canonical": "#98a49f",
+        "tonalRamp": [
+          "#131816",
+          "#252d2a",
+          "#3a4541",
+          "#55635e",
+          "#76847f",
+          "#98a49f",
+          "#c5cdc9",
+          "#ebeeed"
+        ]
+      },
+      "primary-dark": {
+        "role": "primary",
+        "displayName": "Luminous Pine Teal",
+        "canonical": "#2cc4ae",
+        "tonalRamp": [
+          "#06211d",
+          "#0c423a",
+          "#14665a",
+          "#1f9080",
+          "#2cc4ae",
+          "#65dac9",
+          "#a3ebe0",
+          "#e3f8f4"
+        ]
+      },
+      "primary-text-dark": {
+        "role": "primary",
+        "displayName": "Teal Readout",
+        "canonical": "#52dac5",
+        "tonalRamp": [
+          "#06231f",
+          "#0d463e",
+          "#166c5f",
+          "#239685",
+          "#3bc1ad",
+          "#52dac5",
+          "#9bece0",
+          "#e3f8f5"
+        ]
+      },
+      "primary-soft-dark": {
+        "role": "primary",
+        "displayName": "Abyss Pine",
+        "canonical": "#112d28",
+        "tonalRamp": [
+          "#0a1c19",
+          "#112d28",
+          "#1a463f",
+          "#266056",
+          "#3b8477",
+          "#67a99d",
+          "#a6d2c9",
+          "#e2f0ed"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Success Green",
+        "canonical": "#0f7a56",
+        "tonalRamp": [
+          "#06281c",
+          "#0a422f",
+          "#0b6345",
+          "#0f7a56",
+          "#229d74",
+          "#55c09b",
+          "#9bd4bc",
+          "#e7f5ef"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Amber Warning",
+        "canonical": "#b45309",
+        "tonalRamp": [
+          "#2d1603",
+          "#522806",
+          "#7c3f08",
+          "#b45309",
+          "#d4761c",
+          "#e8a34f",
+          "#f3cfa0",
+          "#fcf2df"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Rose Alert",
+        "canonical": "#b4183b",
+        "tonalRamp": [
+          "#2d0710",
+          "#550c1d",
+          "#84122d",
+          "#b4183b",
+          "#d43b5d",
+          "#e3758d",
+          "#e9a3b2",
+          "#fdedf0"
+        ]
+      },
+      "info": {
+        "role": "tertiary",
+        "displayName": "Sky Info",
+        "canonical": "#0284c7",
+        "tonalRamp": [
+          "#062436",
+          "#0b4160",
+          "#125c86",
+          "#0284c7",
+          "#36a4dc",
+          "#70c2eb",
+          "#98c5e3",
+          "#e9f3fa"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display Masthead",
+        "purpose": "Primary Today view date heading on tablet and desktop viewports."
+      },
+      "headline": {
+        "displayName": "Display / Page Heading",
+        "purpose": "Current view mastheads (Today, period dates) with balanced wrapping."
+      },
+      "title": {
+        "displayName": "Modal / Section Title",
+        "purpose": "Dialog headers, day column dates, and card headings."
+      },
+      "body": {
+        "displayName": "Body / Task Label",
+        "purpose": "Task titles, prose guidance, and default desktop controls."
+      },
+      "label": {
+        "displayName": "Micro-Label / Header",
+        "purpose": "Section kickers, telemetry labels, legend ticks, and badge text (11px minimum)."
+      },
+      "mono": {
+        "displayName": "Numeric & Codes",
+        "purpose": "Task IDs, build versions, sync codes, keyboard keycaps, and date ranges."
+      }
+    },
+    "shadows": [
+      {
+        "name": "rs-shadow-xs",
+        "value": "0 1px 2px rgb(16 24 23 / 0.05)",
+        "purpose": "Subtle grounding on panels and primary buttons in light mode."
+      },
+      {
+        "name": "rs-shadow-sm",
+        "value": "0 2px 8px -2px rgb(16 24 23 / 0.08), 0 1px 2px rgb(16 24 23 / 0.04)",
+        "purpose": "Skip link and elevated inline popovers."
+      },
+      {
+        "name": "rs-shadow-lg",
+        "value": "0 12px 32px -8px rgb(16 24 23 / 0.16), 0 4px 10px -4px rgb(16 24 23 / 0.08)",
+        "purpose": "Dropdown menus, PWA update banner, and error boundary card."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "150ms ease",
+        "purpose": "Background, border, color, shadow, and opacity transitions on interactive controls."
+      },
+      {
+        "name": "dialog-transition",
+        "value": "180ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Top-layer modal and slide-over drawer transitions via @starting-style and allow-discrete."
+      },
+      {
+        "name": "mobile-page-enter",
+        "value": "190ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Horizontal sheet entry on mobile page routes when motion is permitted."
+      },
+      {
+        "name": "press-scale",
+        "value": "scale(0.985)",
+        "purpose": "Tactile active button press scoped to prefers-reduced-motion: no-preference."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "container-max",
+        "value": "1440px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action trigger such as Add Task, Save Settings, or Next in onboarding.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg><span>Add Task</span></button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 6px; background: var(--rs-accent, #0f6b5e); color: var(--rs-accent-ink, #ffffff); border: 1px solid transparent; border-radius: 8px; padding: 8px 14px; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgb(16 24 23 / 0.05); transition: background-color 150ms ease, scale 150ms ease; } .ds-btn-primary:hover { background: var(--rs-accent-hover, #0b564b); } .ds-btn-primary:focus-visible { outline: 2px solid var(--rs-focus-ring, #0f6b5e); outline-offset: 2px; } .ds-btn-primary:active { scale: 0.985; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral bordered action such as Move, Cancel, Export JSON, or Edit.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Move Task</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; gap: 6px; background: var(--rs-surface, #ffffff); color: var(--rs-ink, #141817); border: 1px solid var(--rs-border-strong, #8b9892); border-radius: 8px; padding: 8px 12px; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, scale 150ms ease; } .ds-btn-secondary:hover { background: var(--rs-surface-subtle, #eaeeec); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--rs-focus-ring, #0f6b5e); outline-offset: 2px; } .ds-btn-secondary:active { scale: 0.985; }"
+    },
+    {
+      "name": "Done Action Button",
+      "kind": "button",
+      "refersTo": "button-done",
+      "description": "High-confidence semantic completion button for scheduled occurrences.",
+      "html": "<button type=\"button\" class=\"ds-btn-done\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m9 12 2 2 4-4\"/></svg><span>Mark Done</span></button>",
+      "css": ".ds-btn-done { display: inline-flex; align-items: center; gap: 6px; background: var(--rs-success-solid, #0f7a56); color: var(--rs-success-solid-ink, #ffffff); border: 1px solid transparent; border-radius: 8px; padding: 6px 12px; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, scale 150ms ease; } .ds-btn-done:hover { background: var(--rs-success-solid-hover, #0b6345); } .ds-btn-done:focus-visible { outline: 2px solid var(--rs-focus-ring, #0f6b5e); outline-offset: 2px; } .ds-btn-done:active { scale: 0.985; }"
+    },
+    {
+      "name": "Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Standard form control with strong hairline outline and focus ring.",
+      "html": "<input type=\"text\" class=\"ds-input\" placeholder=\"e.g., Replace HVAC filter\" aria-label=\"Task name\" />",
+      "css": ".ds-input { width: 100%; background: var(--rs-surface, #ffffff); color: var(--rs-ink, #141817); border: 1px solid var(--rs-border-strong, #8b9892); border-radius: 8px; padding: 8px 12px; font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; transition: border-color 150ms ease; } .ds-input::placeholder { color: var(--rs-ink-muted, #56625e); } .ds-input:hover { border-color: var(--rs-ink-muted, #56625e); } .ds-input:focus-visible { border-color: var(--rs-focus-ring, #0f6b5e); outline: 2px solid var(--rs-focus-ring, #0f6b5e); outline-offset: 0; }"
+    },
+    {
+      "name": "Category Status Chip",
+      "kind": "chip",
+      "refersTo": "status-chip",
+      "description": "Compact pill badge using a circular color pip instead of heavy left-stripe card borders.",
+      "html": "<span class=\"ds-chip\"><span class=\"ds-chip-dot\" aria-hidden=\"true\"></span>Home Care</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; border: 1px solid var(--rs-accent-soft-border, #9fd2c8); background: var(--rs-accent-soft, #e2f1ee); color: var(--rs-accent-soft-ink, #09463d); padding: 2px 10px; font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; font-weight: 600; line-height: 1.4; } .ds-chip-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--rs-accent, #0f6b5e); }"
+    },
+    {
+      "name": "Segmented Effort Gauge",
+      "kind": "custom",
+      "refersTo": "panel-surface",
+      "description": "Signature capacity meter displaying discrete 2px-radius point pips with an overflow divider when load exceeds capacity.",
+      "html": "<div class=\"ds-gauge\" role=\"meter\" aria-label=\"Daily effort\" aria-valuemin=\"0\" aria-valuemax=\"3\" aria-valuenow=\"4\"><span class=\"ds-pip ds-pip-filled\"></span><span class=\"ds-pip ds-pip-filled\"></span><span class=\"ds-pip ds-pip-filled\"></span><span class=\"ds-divider\" aria-hidden=\"true\"></span><span class=\"ds-pip ds-pip-overflow\"></span></div>",
+      "css": ".ds-gauge { display: flex; align-items: center; gap: 4px; width: 100%; max-width: 180px; } .ds-pip { flex: 1; height: 8px; border-radius: 2px; background: var(--rs-meter-track, #e1e7e4); } .ds-pip-filled { background: var(--rs-load-elevated-fill, #c2780c); } .ds-pip-overflow { background: var(--rs-load-heavy-fill, #c42748); } .ds-divider { width: 1px; height: 12px; background: var(--rs-ink-muted, #56625e); flex-shrink: 0; }"
+    },
+    {
+      "name": "Segmented Mode Switcher",
+      "kind": "nav",
+      "description": "Primary header switcher between Today and Plan modes with non-color-only active emphasis.",
+      "html": "<div class=\"ds-seg\" role=\"tablist\" aria-label=\"App mode\"><button type=\"button\" role=\"tab\" aria-selected=\"true\" class=\"ds-seg-tab ds-seg-active\">Today</button><button type=\"button\" role=\"tab\" aria-selected=\"false\" class=\"ds-seg-tab\">Plan</button></div>",
+      "css": ".ds-seg { display: inline-flex; padding: 2px; border-radius: 8px; border: 1px solid var(--rs-border-strong, #8b9892); background: var(--rs-surface-subtle, #eaeeec); font-family: 'IBM Plex Sans', sans-serif; } .ds-seg-tab { position: relative; border: 0; background: transparent; color: var(--rs-ink-secondary, #434d49); padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; } .ds-seg-active { background: var(--rs-surface, #ffffff); color: var(--rs-ink, #141817); box-shadow: 0 1px 2px rgb(16 24 23 / 0.05); } .ds-seg-active::after { content: ''; position: absolute; inset: auto 8px 2px; border-bottom: 2px solid var(--rs-accent, #0f6b5e); border-radius: 9999px; } .ds-seg-tab:focus-visible { outline: 2px solid var(--rs-focus-ring, #0f6b5e); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Quiet Almanac",
+    "overview": "Recurring Schedule is a calm, durable planning instrument inspired by printed mineral-paper almanacs and botanical index cards. Rather than competing for attention with bright dashboards, thick side-tabs, or nested shadow boxes, it pairs crisp cool-mineral surfaces with disciplined hairline rules and a single grounded Deep Pine Teal accent so recurring routines feel steady, legible, and manageable across an entire year.\n\nLight mode rests on Mineral Porcelain (#f2f4f3) with crisp white working sheets and Pine Ink (#141817) typography; dark mode flips natively via CSS custom properties and light-dark() onto Pine Obsidian (#101312) with Ivory Ink (#eef2f0) and luminous Teal (#2cc4ae) accents—never using !important utility overrides or harsh indigo-on-black contrast clichés.",
+    "keyCharacteristics": [
+      "Cool mineral paper canvas in light mode; deep pine-charcoal obsidian in dark mode.",
+      "Zero left-stripe side-tab borders on cards; categories speak through compact leading dots and tinted pills.",
+      "Flat hairline-divided telemetry rails and lists instead of repetitive nested mini-cards.",
+      "Discrete segmented effort meters (EffortGauge) acting as the product's signature visual motif.",
+      "Self-hosted IBM Plex Sans and IBM Plex Mono fonts cached locally for 100% offline legibility."
+    ],
+    "rules": [
+      {
+        "name": "The Category Dot Rule",
+        "body": "User-defined category colors appear only as compact circular pips (8px–10px) or soft tinted category pills—never as heavy 4px left-stripe card borders that fracture horizontal alignment.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single Semantic Source Rule",
+        "body": "Every component consumes --rs-* custom properties (light-dark() with explicit [data-theme=\"dark\"] and prefers-color-scheme fallbacks). Dark mode must never rely on !important Tailwind class overrides.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Almanac Rule",
+        "body": "All capacity counters, dates, point totals, chart axes, and calendar numbers apply font-variant-numeric: tabular-nums so vertical columns stay rock-steady when toggling filters or weeks.",
+        "section": "typography"
+      },
+      {
+        "name": "The Zero Nested Card Rule",
+        "body": "Containers inside a panel communicate grouping through whitespace, subtle background shifts, or single 1px hairline dividers (border-t / divide-y)—never by nesting bordered shadowed cards inside bordered shadowed cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do reference --rs-* CSS custom properties for every surface, border, ink, accent, and status role so Light, Dark, and System modes remain unified.",
+      "Do keep all UI text at or above 11px (0.6875rem) and apply tabular-nums to dates, effort totals, and chart labels.",
+      "Do express category color through compact dots (8px–10px) and soft tinted pills, and express hierarchy inside panels with divide-y / divide-x hairlines.",
+      "Do use EffortGauge (role=\"meter\") to visualize daily and weekly effort load against target capacity.",
+      "Do preserve 16px (text-base) on mobile form inputs to avoid automatic browser zoom and keep touch targets comfortable (min-h-9 to min-h-11).",
+      "Do keep QR code SVGs on pure #FFFFFF backgrounds with #101312 modules in both themes so camera scanners always succeed."
+    ],
+    "donts": [
+      "Don't use !important dark-mode Tailwind overrides, Inter, indigo/violet clichés, or warm cream/beige page canvases.",
+      "Don't apply border-l-4 or thick borderLeftWidth left-stripe side-tab borders on cards or list rows.",
+      "Don't nest bordered shadowed mini-cards inside outer bordered cards.",
+      "Don't use bare focus:outline-none on interactive controls without providing a :focus-visible ring.",
+      "Don't communicate active tab state, overload, or status using color alone—always pair with shape, divider, text, or accessible aria-* semantics.",
+      "Don't emit duplicate primary CTA buttons (such as multiple visible Add task triggers in Plan mode)."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "72b28ddd9f717d9c0ca41501416163e5823a19ee3d03389baae0b9cfc728ada5"
+  }
+}

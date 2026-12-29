@@ -126,10 +126,10 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
     <form
       onSubmit={commitTaskEdit}
       aria-label={`Edit ${task.label}`}
-      className="space-y-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/30 p-4"
+      className="space-y-3.5 rounded-xl border border-[var(--rs-accent-soft-border)] bg-[var(--rs-surface-subtle)] p-4"
     >
       <div className="flex items-center justify-end">
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
+        <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[var(--rs-ink-secondary)]">
           <input
             type="checkbox"
             checked={draftTask.isActive}
@@ -137,14 +137,17 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
               setDraftTask({ ...draftTask, isActive: e.target.checked });
               setRebalanceOnSave(true);
             }}
-            className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+            className="h-4 w-4 rounded border-[var(--rs-border-strong)]"
           />
           Active
         </label>
       </div>
 
       <div>
-        <label htmlFor={id('label')} className="block text-xs font-semibold text-slate-700">
+        <label
+          htmlFor={id('label')}
+          className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+        >
           Task Name
         </label>
         <input
@@ -152,7 +155,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
           type="text"
           value={draftTask.label}
           onChange={(e) => setDraftTask({ ...draftTask, label: e.target.value })}
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+          className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base font-medium sm:py-1.5 sm:text-sm"
           placeholder="Descriptive task label"
           required
         />
@@ -162,7 +165,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
         <div className="flex items-center justify-between gap-2">
           <label
             htmlFor={id('category')}
-            className="block text-xs font-semibold text-slate-700"
+            className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
           >
             Category
           </label>
@@ -170,7 +173,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
             <button
               type="button"
               onClick={() => setShowInlineNewCategory(true)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold text-[var(--rs-accent-text)] hover:bg-[var(--rs-accent-soft)]"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               New Category
@@ -179,7 +182,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
         </div>
         <div className="flex items-center gap-2">
           <span
-            className="h-5 w-5 shrink-0 rounded-full border border-slate-200"
+            className="h-4 w-4 shrink-0 rounded-full border border-[var(--rs-border)]"
             style={{ backgroundColor: draftColor }}
             aria-hidden="true"
           />
@@ -188,7 +191,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
             aria-label="Task category"
             value={draftTask.classCode}
             onChange={(e) => setDraftTask({ ...draftTask, classCode: e.target.value })}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-800 focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+            className="rs-input w-full rounded-lg px-3 py-2 text-base font-medium sm:py-1.5 sm:text-sm"
           >
             {distinctClasses.map((code) => (
               <option key={code} value={code}>
@@ -217,14 +220,17 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className={draftTask.cadenceType === 'every_n_days' ? '' : 'sm:col-span-2'}>
-          <label htmlFor={id('cadence')} className="block text-xs font-semibold text-slate-700">
+          <label
+            htmlFor={id('cadence')}
+            className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+          >
             How often?
           </label>
           <select
             id={id('cadence')}
             value={draftTask.cadenceType}
             onChange={(e) => handleCadenceChange(e.target.value as CadenceType)}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+            className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-sm"
           >
             <option value="every_4_weeks">Every 4 Weeks (28d)</option>
             <option value="monthly">Calendar Monthly</option>
@@ -241,7 +247,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
           <div>
             <label
               htmlFor={id('interval')}
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
             >
               Interval Days
             </label>
@@ -260,13 +266,16 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
                 const parsed = Math.min(365, Math.max(1, Number(draftIntervalInput) || 1));
                 setDraftIntervalInput(String(parsed));
               }}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
+              className="rs-input tabular-nums mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-sm"
             />
           </div>
         )}
 
         <div>
-          <label htmlFor={id('mode')} className="block text-xs font-semibold text-slate-700">
+          <label
+            htmlFor={id('mode')}
+            className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+          >
             Schedule Mode
           </label>
           <select
@@ -279,7 +288,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
               });
               setRebalanceOnSave(true);
             }}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
+            className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-sm"
           >
             <option value="fixed">Fixed schedule</option>
             <option value="floating">Floating (after completion)</option>
@@ -287,7 +296,10 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
         </div>
 
         <div>
-          <label htmlFor={id('skip')} className="block text-xs font-semibold text-slate-700">
+          <label
+            htmlFor={id('skip')}
+            className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+          >
             Default Skip Policy
           </label>
           <select
@@ -296,7 +308,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
             onChange={(e) =>
               setDraftTask({ ...draftTask, skipPolicy: e.target.value as SkipPolicy })
             }
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:py-1.5 sm:text-sm"
+            className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-sm"
           >
             <option value="skip_cycle">Skip cycle &amp; smooth future load</option>
             <option value="reschedule_soonest">Reschedule replacement soonest</option>
@@ -305,8 +317,8 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
       </div>
 
       {NTH_CADENCES.includes(draftTask.cadenceType) && (
-        <div className="rounded-lg border border-slate-200 bg-white p-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+        <div className="rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface)] p-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--rs-ink-secondary)]">
             <input
               type="checkbox"
               checked={Boolean(draftTask.nthWeekdayRule)}
@@ -317,7 +329,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
                 });
                 setRebalanceOnSave(true);
               }}
-              className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+              className="h-4 w-4 rounded border-[var(--rs-border-strong)]"
             />
             Pin to Nth weekday of month (e.g., 1st Saturday)
           </label>
@@ -336,7 +348,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
                   });
                   setRebalanceOnSave(true);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
+                className="rs-input rounded-lg px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
               >
                 <option value={1}>1st</option>
                 <option value={2}>2nd</option>
@@ -357,7 +369,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
                   });
                   setRebalanceOnSave(true);
                 }}
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
+                className="rs-input rounded-lg px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
               >
                 <option value={0}>Sunday</option>
                 <option value={1}>Monday</option>
@@ -399,7 +411,10 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
       />
 
       <div>
-        <label htmlFor={id('notes')} className="block text-xs font-semibold text-slate-700">
+        <label
+          htmlFor={id('notes')}
+          className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+        >
           Notes
         </label>
         <textarea
@@ -407,26 +422,26 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
           rows={2}
           value={draftTask.notes}
           onChange={(e) => setDraftTask({ ...draftTask, notes: e.target.value })}
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+          className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-sm"
         />
       </div>
 
-      <label className="inline-flex cursor-pointer items-center gap-1.5 pt-1 text-xs text-slate-700">
+      <label className="inline-flex cursor-pointer items-center gap-1.5 pt-1 text-xs text-[var(--rs-ink-secondary)]">
         <input
           type="checkbox"
           checked={rebalanceOnSave}
           onChange={(e) => setRebalanceOnSave(e.target.checked)}
-          className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+          className="h-4 w-4 rounded border-[var(--rs-border-strong)]"
         />
         Adjust upcoming tasks to keep days balanced
       </label>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-indigo-100 pt-3">
+      <div className="flex flex-wrap items-center gap-2 border-t border-[var(--rs-border)] pt-3">
         {onDelete && (
           <button
             type="button"
             onClick={() => onDelete(task.id)}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 sm:py-1.5"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--rs-danger-ink)] hover:bg-[var(--rs-danger-bg)] sm:py-1.5"
             aria-label={`Delete task ${task.label}`}
           >
             <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -437,13 +452,13 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-9 cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:py-1.5"
+            className="rs-btn-secondary min-h-9 cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold sm:py-1.5"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 sm:py-1.5"
+            className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center justify-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold sm:py-1.5"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
             Save Task

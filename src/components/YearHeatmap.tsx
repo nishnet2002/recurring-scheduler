@@ -88,30 +88,32 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
   return (
     <section
       aria-label="Year-at-a-glance schedule overview"
-      className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+      className="rs-panel rs-surface-card rounded-2xl p-4 sm:p-5"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-slate-900">
+          <h2 className="text-sm font-semibold text-[var(--rs-ink)]">
             Year at a glance ({weeks.length} weeks)
           </h2>
-          <p className="text-xs text-slate-600">
-            Choose a week to jump to it. Color shows the planned effort compared with the{' '}
+          <p className="mt-0.5 text-xs text-[var(--rs-ink-muted)]">
+            Choose a week to jump to it. Color reflects effort against the{' '}
             {settings.weeklyCapacityPoints}-point weekly target.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-          <span className="font-medium text-slate-700">Load scale:</span>
+        <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--rs-ink-secondary)]">
+          <span className="font-semibold text-[var(--rs-ink)]">Load scale:</span>
           {[
-            { label: 'Light', color: '#34D399' },
-            { label: 'Balanced', color: '#38BDF8' },
-            { label: 'Elevated', color: '#FBBF24' },
-            { label: 'Heavy', color: '#F43F5E' },
+            { label: 'Free', token: 'var(--rs-heat-0)' },
+            { label: 'Light', token: 'var(--rs-heat-1)' },
+            { label: 'Balanced', token: 'var(--rs-heat-2)' },
+            { label: 'Elevated', token: 'var(--rs-heat-3)' },
+            { label: 'Heavy', token: 'var(--rs-heat-4)' },
           ].map((item) => (
             <span key={item.label} className="inline-flex items-center gap-1">
               <span
-                className="inline-block h-2.5 w-2.5 rounded-xs border border-black/10"
-                style={{ backgroundColor: item.color }}
+                className="inline-block h-2.5 w-2.5 rounded-[2px] border border-black/10"
+                style={{ backgroundColor: item.token }}
+                aria-hidden="true"
               />
               {item.label}
             </span>
@@ -127,8 +129,10 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
             return (
               <div
                 key={w.weekStart}
-                className={`flex flex-col gap-1 rounded p-0.5 transition-colors ${
-                  isSelected ? 'bg-indigo-50 ring-2 ring-indigo-600' : ''
+                className={`flex flex-col gap-1 rounded-[5px] p-0.5 transition-colors ${
+                  isSelected
+                    ? 'bg-[var(--rs-accent-soft)] ring-2 ring-[var(--rs-accent)]'
+                    : ''
                 }`}
               >
                 {w.dailyPoints.map((dp, di) => {
@@ -136,14 +140,14 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
                   const visual = getLoadVisual(dp, settings.dailyCapacityPoints);
                   const tileColor =
                     dp === 0
-                      ? 'var(--rs-heat-empty, #F1F5F9)'
+                      ? 'var(--rs-heat-0)'
                       : dp <= settings.dailyCapacityPoints * 0.5
-                        ? '#6EE7B7'
+                        ? 'var(--rs-heat-1)'
                         : dp <= settings.dailyCapacityPoints
-                          ? '#38BDF8'
+                          ? 'var(--rs-heat-2)'
                           : dp <= settings.dailyCapacityPoints * 1.35
-                            ? '#FBBF24'
-                            : '#F43F5E';
+                            ? 'var(--rs-heat-3)'
+                            : 'var(--rs-heat-4)';
 
                   return (
                     <button
@@ -153,7 +157,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
                       title={`${formatShortDate(dayIso)} (Week ${w.weekIndex}): ${dp} pts (${visual.label})`}
                       aria-label={`Week ${w.weekIndex}, ${formatShortDate(dayIso)}, ${dp} points, ${visual.label}`}
                       aria-pressed={isSelected}
-                      className="h-3 w-3 cursor-pointer rounded-[2px] border border-black/5 transition-transform hover:scale-125 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600"
+                      className="h-3 w-3 cursor-pointer rounded-[3px] border border-black/8 transition-transform hover:scale-125 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--rs-focus-ring)]"
                       style={{ backgroundColor: tileColor }}
                     />
                   );

@@ -263,7 +263,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
-          <label className="block text-xs font-semibold text-slate-700">
+          <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
             Week Starts On
           </label>
           <select
@@ -274,7 +274,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 weekStartsOn: Number(e.target.value) as 0 | 1,
               })
             }
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:text-sm"
+            className="rs-input mt-1 w-full rounded-lg px-2.5 py-2 text-base sm:text-sm"
           >
             <option value={1}>Monday</option>
             <option value={0}>Sunday</option>
@@ -282,7 +282,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700">
+          <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
             Daily Load Target (pts)
           </label>
           <input
@@ -296,12 +296,12 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               const val = Math.min(20, Math.max(1, Number(dailyInput) || 3));
               setDailyInput(String(val));
             }}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:text-sm"
+            className="rs-input tabular-nums mt-1 w-full rounded-lg px-2.5 py-2 text-base sm:text-sm"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700">
+          <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
             Weekly Load Target (pts)
           </label>
           <input
@@ -315,7 +315,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               const val = Math.min(80, Math.max(3, Number(weeklyInput) || 12));
               setWeeklyInput(String(val));
             }}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:text-sm"
+            className="rs-input tabular-nums mt-1 w-full rounded-lg px-2.5 py-2 text-base sm:text-sm"
           />
         </div>
       </div>
@@ -325,18 +325,18 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           <button
             type="button"
             onClick={saveAndClose}
-            className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold"
           >
             Save Settings
           </button>
         </div>
       )}
 
-      <hr className="border-slate-200" />
+      <hr className="border-[var(--rs-border)]" />
 
       {/* Appearance (Light / Dark / System) */}
       <fieldset className="space-y-2">
-        <legend className="text-xs font-bold uppercase tracking-wider text-slate-600">
+        <legend className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
           Appearance
         </legend>
         <div className="grid grid-cols-3 gap-2">
@@ -371,42 +371,48 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 onClick={() => setThemePref(id)}
                 className={`flex min-h-11 cursor-pointer flex-col items-start gap-0.5 rounded-xl border p-2.5 text-left transition-colors ${
                   active
-                    ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600'
-                    : 'border-slate-200 bg-white hover:bg-slate-50'
+                    ? 'border-[var(--rs-accent)] bg-[var(--rs-accent-soft)] ring-1 ring-[var(--rs-accent)]'
+                    : 'border-[var(--rs-border)] bg-[var(--rs-surface)] hover:bg-[var(--rs-surface-subtle)]'
                 }`}
               >
-                <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                  <Icon className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink)]">
+                  <Icon
+                    className="h-3.5 w-3.5 text-[var(--rs-accent-text)]"
+                    aria-hidden="true"
+                  />
                   {label}
                 </span>
-                <span className="text-[10px] text-slate-500">{hint}</span>
+                <span className="text-[11px] text-[var(--rs-ink-muted)]">{hint}</span>
               </button>
             );
           })}
         </div>
       </fieldset>
 
-      <hr className="border-slate-200" />
+      <hr className="border-[var(--rs-border)]" />
 
       {/* Vacation & Blackout Windows */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-1.5">
-          <Palmtree className="h-4 w-4 text-amber-700" aria-hidden="true" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          <Palmtree
+            className="h-4 w-4 text-[var(--rs-warning-ink)]"
+            aria-hidden="true"
+          />
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
             Vacation &amp; Blackout Windows
           </h3>
         </div>
-        <p className="text-xs text-slate-600">
-          Tasks scheduled during these dates are redistributed to adjacent days and
-          never count as missed streaks. Click <strong>Save Settings</strong> to
-          rebalance.
+        <p className="text-xs text-[var(--rs-ink-secondary)]">
+          Tasks scheduled during these dates are redistributed to adjacent days and never
+          count as missed streaks. Click{' '}
+          <strong className="text-[var(--rs-ink)]">Save Settings</strong> to rebalance.
         </p>
 
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-end">
           <div className="sm:col-span-4">
             <label
               htmlFor={blackoutStartId}
-              className="block text-[11px] font-semibold text-slate-700"
+              className="block text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
             >
               Start date
             </label>
@@ -419,13 +425,13 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 setBlackoutStart(nextStart);
                 if (nextStart && blackoutEnd < nextStart) setBlackoutEnd(nextStart);
               }}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
+              className="rs-input mt-1 w-full rounded-lg px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
             />
           </div>
           <div className="sm:col-span-4">
             <label
               htmlFor={blackoutEndId}
-              className="block text-[11px] font-semibold text-slate-700"
+              className="block text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
             >
               End date
             </label>
@@ -435,13 +441,13 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               value={blackoutEnd}
               min={blackoutStart || undefined}
               onChange={(e) => setBlackoutEnd(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
+              className="rs-input mt-1 w-full rounded-lg px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
             />
           </div>
           <div className="sm:col-span-4">
             <label
               htmlFor={blackoutLabelId}
-              className="block text-[11px] font-semibold text-slate-700"
+              className="block text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
             >
               Label (optional)
             </label>
@@ -453,14 +459,14 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 onChange={(e) => setBlackoutLabel(e.target.value)}
                 placeholder="e.g. Trip"
                 maxLength={40}
-                className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
+                className="rs-input min-w-0 flex-1 rounded-lg px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
               />
               <button
                 type="button"
                 onClick={handleAddBlackout}
                 disabled={!blackoutStart || !blackoutEnd || blackoutStart > blackoutEnd}
                 aria-label="Add blackout window"
-                className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-amber-700 px-2.5 text-xs font-semibold text-white hover:bg-amber-800 disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-8"
+                className="rs-btn-primary inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center rounded-lg px-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:min-h-8"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -469,15 +475,15 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         </div>
 
         {(draft.blackoutWindows ?? []).length > 0 ? (
-          <ul className="space-y-1.5">
+          <ul className="divide-y divide-[var(--rs-warning-border)] rounded-xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)]">
             {(draft.blackoutWindows ?? []).map((bw) => (
               <li
                 key={bw.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950"
+                className="flex items-center justify-between gap-2 px-3 py-2 text-xs text-[var(--rs-ink)]"
               >
                 <div className="min-w-0">
                   <span className="font-semibold">{bw.label || 'Away'}</span>{' '}
-                  <span className="tabular-nums text-[11px] text-amber-900">
+                  <span className="tabular-nums font-mono text-[11px] text-[var(--rs-warning-ink)]">
                     ({bw.startDate} – {bw.endDate})
                   </span>
                 </div>
@@ -492,7 +498,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                     })
                   }
                   aria-label={`Remove ${bw.label || 'blackout window'}`}
-                  className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-md text-amber-900 hover:bg-amber-100"
+                  className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-md text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
@@ -500,21 +506,26 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             ))}
           </ul>
         ) : (
-          <p className="text-[11px] text-slate-500">No vacation windows configured.</p>
+          <p className="text-[11px] text-[var(--rs-ink-muted)]">
+            No vacation windows configured.
+          </p>
         )}
       </div>
 
       {onApplyStarterPack && (
         <>
-          <hr className="border-slate-200" />
+          <hr className="border-[var(--rs-border)]" />
           <div className="space-y-2.5">
             <div className="flex items-center gap-1.5">
-              <Layers className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              <Layers
+                className="h-4 w-4 text-[var(--rs-accent-text)]"
+                aria-hidden="true"
+              />
+              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
                 Starter Template Packs
               </h3>
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[var(--rs-ink-secondary)]">
               Add a curated routine pack into your existing schedule without wiping
               current tasks, or load it fresh.
             </p>
@@ -523,7 +534,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 aria-label="Choose a starter pack"
                 value={selectedPackId}
                 onChange={(e) => setSelectedPackId(e.target.value as StarterPackId)}
-                className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800"
+                className="rs-input flex-1 rounded-lg px-3 py-2 text-base font-medium sm:text-sm"
               >
                 {STARTER_PACKS.filter((p) => p.id !== 'blank').map((pack) => (
                   <option key={pack.id} value={pack.id}>
@@ -538,7 +549,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                     onApplyStarterPack(selectedPackId, 'merge');
                     onClose();
                   }}
-                  className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 sm:flex-none"
+                  className="rs-btn-primary inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold sm:flex-none"
                 >
                   Merge Pack
                 </button>
@@ -548,7 +559,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                     onApplyStarterPack(selectedPackId, 'replace');
                     onClose();
                   }}
-                  className="inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:flex-none"
+                  className="rs-btn-secondary inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold sm:flex-none"
                 >
                   Replace
                 </button>
@@ -558,40 +569,47 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         </>
       )}
 
-      <hr className="border-slate-200" />
+      <hr className="border-[var(--rs-border)]" />
 
       <div className="space-y-2.5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
           Saved in this browser
         </h3>
-        <p className="text-xs leading-relaxed text-slate-600">
+        <p className="text-xs leading-relaxed text-[var(--rs-ink-secondary)]">
           Your tasks and schedule are stored automatically in this browser&apos;s{' '}
-          <strong>IndexedDB</strong>. Clearing <strong>browsing history alone</strong>{' '}
-          keeps your data intact, but clearing <strong>cookies &amp; site data</strong>{' '}
-          (or closing Private/Incognito windows) erases it. Export a JSON backup at any
-          time.
+          <strong className="text-[var(--rs-ink)]">IndexedDB</strong>. Clearing{' '}
+          <strong className="text-[var(--rs-ink)]">browsing history alone</strong> keeps
+          your data intact, but clearing{' '}
+          <strong className="text-[var(--rs-ink)]">cookies &amp; site data</strong> (or
+          closing Private/Incognito windows) erases it. Export a JSON backup at any time.
         </p>
 
-        <div className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs sm:grid-cols-2">
-          <div className="flex items-center gap-2">
+        <div className="rs-panel-subtle grid grid-cols-1 divide-y divide-[var(--rs-border)] rounded-xl text-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          <div className="flex items-center gap-2 p-3">
             <ShieldCheck
               className={`h-4 w-4 shrink-0 ${
-                storageDurability === 'persistent' ? 'text-emerald-600' : 'text-slate-500'
+                storageDurability === 'persistent'
+                  ? 'text-[var(--rs-success-ink)]'
+                  : 'text-[var(--rs-ink-muted)]'
               }`}
               aria-hidden="true"
             />
             <div>
-              <div className="text-[11px] font-medium text-slate-500">Storage durability</div>
-              <div className="font-semibold text-slate-800">{durabilityLabel}</div>
+              <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                Storage durability
+              </div>
+              <div className="font-semibold text-[var(--rs-ink)]">{durabilityLabel}</div>
             </div>
           </div>
-          <div>
-            <div className="text-[11px] font-medium text-slate-500">Last JSON backup</div>
-            <div className="font-semibold text-slate-800">
+          <div className="p-3">
+            <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
+              Last JSON backup
+            </div>
+            <div className="font-semibold text-[var(--rs-ink)]">
               {formatBackupTimestamp(lastBackupAt)}
             </div>
             {changesSinceBackup >= 20 && (
-              <div className="mt-1 inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+              <div className="mt-1 inline-flex items-center rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
                 {changesSinceBackup} changes since backup
               </div>
             )}
@@ -602,7 +620,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           <button
             type="button"
             onClick={onExportJson}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
             Export JSON Backup
@@ -611,7 +629,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"
           >
             <Download className="h-4 w-4" aria-hidden="true" />
             Import JSON Backup
@@ -634,7 +652,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             <button
               type="button"
               onClick={() => setConfirmReset(true)}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100"
+              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--rs-danger-ink)] hover:bg-[var(--rs-danger-hover)]"
             >
               <RefreshCw className="h-4 w-4" aria-hidden="true" />
               Reset to Default Seed
@@ -646,7 +664,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 onResetSeed();
                 onClose();
               }}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-rose-700 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-800"
+              className="rs-btn-danger inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"
             >
               Confirm Reset All Data
             </button>
@@ -660,7 +678,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         onReconnectAutoBackupFile &&
         onUnlinkAutoBackupFile && (
           <>
-            <hr className="border-slate-200" />
+            <hr className="border-[var(--rs-border)]" />
             <SyncTransferSection
               currentState={{ classes, tasks, occurrences, settings }}
               changesSinceBackup={changesSinceBackup}
@@ -675,26 +693,29 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           </>
         )}
 
-      <hr className="border-slate-200" />
+      <hr className="border-[var(--rs-border)]" />
 
       {/* Calendar Export (.ics) & Daily Digest Reminders */}
       <div className="space-y-4">
         <div className="space-y-2.5">
           <div className="flex items-center gap-1.5">
-            <CalendarPlus className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+            <CalendarPlus
+              className="h-4 w-4 text-[var(--rs-accent-text)]"
+              aria-hidden="true"
+            />
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
               Calendar Export (.ics)
             </h3>
           </div>
-          <p className="text-xs text-slate-600">
-            Export upcoming tasks as an RFC 5545 <code>.ics</code> file for Apple
-            Calendar, Google Calendar, or Outlook.
+          <p className="text-xs text-[var(--rs-ink-secondary)]">
+            Export upcoming tasks as an RFC 5545 <code className="font-mono">.ics</code>{' '}
+            file for Apple Calendar, Google Calendar, or Outlook.
           </p>
           <div className="flex flex-wrap items-end gap-2">
             <div>
               <label
                 htmlFor={icsRangeId}
-                className="block text-[11px] font-semibold text-slate-700"
+                className="block text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
               >
                 Date range
               </label>
@@ -702,47 +723,54 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 id={icsRangeId}
                 value={icsRange}
                 onChange={(e) => setIcsRange(Number(e.target.value) as 30 | 90 | 365)}
-                className="mt-1 rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-sm font-medium text-slate-800 sm:py-1.5 sm:text-xs"
+                className="rs-input mt-1 rounded-lg px-2.5 py-2 text-base font-medium sm:py-1.5 sm:text-xs"
               >
                 <option value={30}>Next 30 days</option>
                 <option value={90}>Next 90 days</option>
                 <option value={365}>Next 365 days</option>
               </select>
             </div>
-            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 sm:min-h-8">
+            <label className="rs-panel-subtle inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium text-[var(--rs-ink-secondary)] sm:min-h-8">
               <input
                 type="checkbox"
                 checked={icsIncludeAlarm}
                 onChange={(e) => setIcsIncludeAlarm(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                className="h-4 w-4 rounded border-[var(--rs-border-strong)]"
               />
               Include reminder alert
             </label>
             <button
               type="button"
               onClick={handleExportIcs}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-700 sm:min-h-8 sm:py-1.5"
+              className="rs-btn-primary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold sm:min-h-8 sm:py-1.5"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               Export .ics
             </button>
           </div>
           {icsStatusMsg && (
-            <p role="status" aria-live="polite" className="text-xs text-emerald-800">
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-xs text-[var(--rs-success-ink)]"
+            >
               {icsStatusMsg}
             </p>
           )}
         </div>
 
-        <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+        <div className="rs-panel-subtle space-y-2 rounded-xl p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <Bell className="h-4 w-4 text-indigo-600" aria-hidden="true" />
-              <h4 className="text-xs font-bold text-slate-800">
+              <Bell
+                className="h-4 w-4 text-[var(--rs-accent-text)]"
+                aria-hidden="true"
+              />
+              <h4 className="text-xs font-semibold text-[var(--rs-ink)]">
                 Daily Digest Notification (Opt-in)
               </h4>
             </div>
-            <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+            <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-muted)]">
               {notifPerm === 'granted'
                 ? 'Allowed'
                 : notifPerm === 'denied'
@@ -752,12 +780,12 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                     : 'Not requested'}
             </span>
           </div>
-          <p className="text-[11px] text-slate-600">
-            Shows a local browser summary once per day when the app is open — zero
-            push servers or cloud tracking.
+          <p className="text-[11px] text-[var(--rs-ink-secondary)]">
+            Shows a local browser summary once per day when the app is open — zero push
+            servers or cloud tracking.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-800">
+            <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[var(--rs-ink)]">
               <input
                 type="checkbox"
                 checked={Boolean(draft.reminders?.enabled)}
@@ -765,14 +793,14 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 onChange={(e) => {
                   void handleToggleReminders(e.target.checked);
                 }}
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                className="h-4 w-4 rounded border-[var(--rs-border-strong)]"
               />
               Enable daily digest
             </label>
             <div className="flex items-center gap-1.5">
               <label
                 htmlFor={reminderTimeId}
-                className="text-[11px] font-semibold text-slate-700"
+                className="text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
               >
                 Digest time
               </label>
@@ -789,7 +817,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                     },
                   })
                 }
-                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs"
+                className="rs-input rounded-lg px-2 py-1 text-base sm:text-xs"
               />
             </div>
             <button
@@ -797,28 +825,32 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               onClick={() => {
                 void handleTestNotification();
               }}
-              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
             >
               Send Test
             </button>
           </div>
           {reminderStatusMsg && (
-            <p role="status" aria-live="polite" className="text-[11px] text-slate-700">
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-[11px] text-[var(--rs-ink-secondary)]"
+            >
               {reminderStatusMsg}
             </p>
           )}
         </div>
       </div>
 
-      <hr className="border-slate-200" />
+      <hr className="border-[var(--rs-border)]" />
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
             App Version &amp; Updates
           </h3>
           <span
             title={`Built ${formatBuildDate()}`}
-            className="tabular-nums rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700"
+            className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
           >
             {DISPLAY_VERSION} · Schema v{CURRENT_SCHEMA_VERSION}
           </span>
@@ -830,10 +862,10 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             onClick={() => {
               void handleCheckUpdate();
             }}
-            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+            className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:cursor-wait disabled:opacity-60"
           >
             <RefreshCw
-              className={`h-4 w-4 text-indigo-600 ${
+              className={`h-4 w-4 text-[var(--rs-accent-text)] ${
                 updateCheckState === 'checking' ? 'animate-spin' : ''
               }`}
               aria-hidden="true"
@@ -847,15 +879,18 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 if (!isPageMode) onClose();
                 onOpenAbout();
               }}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"
             >
-              <Info className="h-4 w-4 text-indigo-600" aria-hidden="true" />
+              <Info
+                className="h-4 w-4 text-[var(--rs-accent-text)]"
+                aria-hidden="true"
+              />
               About Us &amp; GitHub Feedback
             </button>
           )}
         </div>
         {updateCheckState !== 'idle' && updateCheckState !== 'checking' && (
-          <p role="status" className="text-xs text-slate-600">
+          <p role="status" className="text-xs text-[var(--rs-ink-secondary)]">
             {updateCheckState === 'update-found'
               ? 'Update found — click Update in the notification banner to reload.'
               : updateCheckState === 'up-to-date'
@@ -878,15 +913,13 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
           <button
             type="button"
             onClick={saveAndClose}
-            className="w-full cursor-pointer rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-xs active:bg-indigo-700"
+            className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold"
           >
             Save Settings
           </button>
         }
       >
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          {body}
-        </div>
+        <div className="rs-panel rounded-xl p-4">{body}</div>
       </MobilePageShell>
     );
   }
@@ -898,17 +931,23 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
       ariaLabelledBy={titleId}
       maxWidthClass="max-w-lg"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
+      <div
+        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4"
+        style={{ backgroundColor: 'var(--rs-header-glass)' }}
+      >
         <div className="flex items-center gap-2">
-          <Settings className="h-5 w-5 text-slate-700" aria-hidden="true" />
-          <h1 id={titleId} className="text-base font-bold text-slate-900">
+          <Settings
+            className="h-5 w-5 text-[var(--rs-ink-secondary)]"
+            aria-hidden="true"
+          />
+          <h1 id={titleId} className="text-base font-semibold text-[var(--rs-ink)]">
             Settings &amp; Browser Backup
           </h1>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
           aria-label="Close settings"
         >
           <X className="h-5 w-5" aria-hidden="true" />

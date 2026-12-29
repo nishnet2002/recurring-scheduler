@@ -98,17 +98,17 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
 
   const body = (
     <div className="space-y-4">
-      <div className="rounded-lg bg-slate-50 px-3 py-2.5 text-xs text-slate-700">
+      <div className="rounded-lg bg-[var(--rs-surface-subtle)] px-3 py-2.5 text-xs text-[var(--rs-ink-secondary)]">
         Planned for{' '}
-        <strong className="text-slate-900">
+        <strong className="text-[var(--rs-ink)]">
           {formatFullDate(occurrence.scheduledDate)}
         </strong>
       </div>
 
       {quickOptions.length > 0 && (
         <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-            <Sparkles className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink-secondary)]">
+            <Sparkles className="h-3.5 w-3.5 text-[var(--rs-accent-text)]" aria-hidden="true" />
             <span>Quick reschedule</span>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -116,10 +116,10 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
               const selected = targetDate === opt.date;
               const dotColor =
                 opt.severity === 'error'
-                  ? 'bg-rose-500'
+                  ? 'var(--rs-danger-solid)'
                   : opt.severity === 'warning'
-                    ? 'bg-amber-500'
-                    : 'bg-emerald-500';
+                    ? 'var(--rs-warning-solid)'
+                    : 'var(--rs-load-light-fill)';
               return (
                 <button
                   key={opt.id}
@@ -129,17 +129,21 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
                     setTargetDate(opt.date);
                     setOverrideHard(false);
                   }}
-                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left transition-colors sm:flex-col sm:items-start sm:gap-0.5 ${
+                  className={`flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left sm:flex-col sm:items-start sm:gap-0.5 ${
                     selected
-                      ? 'border-indigo-600 bg-indigo-50/80 ring-1 ring-indigo-600'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                      ? 'border-[var(--rs-accent)] bg-[var(--rs-accent-soft)] ring-1 ring-[var(--rs-accent)]'
+                      : 'border-[var(--rs-border)] bg-[var(--rs-surface)] hover:bg-[var(--rs-surface-subtle)]'
                   }`}
                 >
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
-                    <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} aria-hidden="true" />
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink)]">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: dotColor }}
+                      aria-hidden="true"
+                    />
                     {opt.label}
                   </span>
-                  <span className="tabular-nums text-[11px] font-medium text-slate-600">
+                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-muted)]">
                     {formatShortDate(opt.date)} · {opt.dayPoints} pt
                     {opt.dayPoints === 1 ? '' : 's'}
                   </span>
@@ -165,7 +169,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
       />
 
       <div>
-        <label className="block text-xs font-semibold text-slate-700">
+        <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
           Or enter a specific date
         </label>
         <input
@@ -177,7 +181,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
             setTargetDate(e.target.value);
             setOverrideHard(false);
           }}
-          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base focus:border-indigo-500 focus:outline-none sm:text-sm"
+          className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:text-sm"
         />
       </div>
 
@@ -185,19 +189,19 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
         <div
           className={`rounded-xl border p-3 text-xs ${
             validation.severity === 'error'
-              ? 'border-rose-300 bg-rose-50 text-rose-900'
+              ? 'border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] text-[var(--rs-danger-ink)]'
               : validation.severity === 'warning'
-                ? 'border-amber-300 bg-amber-50 text-amber-900'
-                : 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                ? 'border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)]'
+                : 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] text-[var(--rs-success-ink)]'
           }`}
         >
-          <div className="flex items-center gap-1.5 font-bold">
+          <div className="flex items-center gap-1.5 font-semibold">
             {validation.severity === 'error' ? (
-              <ShieldAlert className="h-4 w-4 text-rose-600" />
+              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : validation.severity === 'warning' ? (
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
             <span>
               {validation.severity === 'error'
@@ -214,12 +218,12 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
           </ul>
 
           {validation.hardViolation && (
-            <label className="mt-2.5 flex cursor-pointer items-center gap-2 border-t border-rose-200 pt-2 font-semibold text-rose-900">
+            <label className="mt-2.5 flex cursor-pointer items-center gap-2 border-t border-[var(--rs-danger-border)] pt-2 font-semibold">
               <input
                 type="checkbox"
                 checked={overrideHard}
                 onChange={(e) => setOverrideHard(e.target.checked)}
-                className="h-4 w-4 rounded border-rose-400 text-rose-600"
+                className="h-4 w-4 rounded border-[var(--rs-danger-border)]"
               />
               Move it here anyway
             </label>
@@ -227,38 +231,36 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
         </div>
       )}
 
-      <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 text-xs">
-        <label className="flex cursor-pointer items-start gap-2.5 py-1">
+      <div className="divide-y divide-[var(--rs-border)] rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] px-3 text-xs">
+        <label className="flex cursor-pointer items-start gap-2.5 py-2.5">
           <input
             type="radio"
             name="moveMode"
             checked={!rebalanceFollowing}
             onChange={() => setRebalanceFollowing(false)}
-            className="mt-0.5 text-indigo-600"
+            className="mt-0.5"
           />
           <span>
-            <strong className="block text-slate-900">
-              Move just this task
-            </strong>
-            <span className="text-slate-600">
+            <strong className="block text-[var(--rs-ink)]">Move just this task</strong>
+            <span className="text-[var(--rs-ink-muted)]">
               Leave later tasks on their current dates.
             </span>
           </span>
         </label>
 
-        <label className="flex cursor-pointer items-start gap-2.5 py-1">
+        <label className="flex cursor-pointer items-start gap-2.5 py-2.5">
           <input
             type="radio"
             name="moveMode"
             checked={rebalanceFollowing}
             onChange={() => setRebalanceFollowing(true)}
-            className="mt-0.5 text-indigo-600"
+            className="mt-0.5"
           />
           <span>
-            <strong className="block text-slate-900">
+            <strong className="block text-[var(--rs-ink)]">
               Move this and adjust later tasks
             </strong>
-            <span className="text-slate-600">
+            <span className="text-[var(--rs-ink-muted)]">
               Shift later tasks to keep the schedule balanced.
             </span>
           </span>
@@ -279,15 +281,13 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
             type="button"
             disabled={!canSubmit}
             onClick={confirmAndClose}
-            className="w-full cursor-pointer rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white active:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
+            className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
             Confirm Move
           </button>
         }
       >
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
-          {body}
-        </div>
+        <div className="rs-panel rounded-xl p-4">{body}</div>
       </MobilePageShell>
     );
   }
@@ -299,17 +299,20 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
       ariaLabelledBy={titleId}
       maxWidthClass="max-w-md"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4">
+      <div
+        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4"
+        style={{ backgroundColor: 'var(--rs-header-glass)' }}
+      >
         <div className="flex min-w-0 items-center gap-2">
-          <ArrowRightLeft className="h-5 w-5 shrink-0 text-indigo-600" aria-hidden="true" />
-          <h1 id={titleId} className="truncate text-base font-bold text-slate-900">
+          <ArrowRightLeft className="h-5 w-5 shrink-0 text-[var(--rs-accent-text)]" aria-hidden="true" />
+          <h1 id={titleId} className="truncate text-base font-semibold text-[var(--rs-ink)]">
             Move {task.label}
           </h1>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
           aria-label="Close move modal"
         >
           <X className="h-5 w-5" aria-hidden="true" />
@@ -323,7 +326,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="rs-btn-secondary cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold"
           >
             Cancel
           </button>
@@ -331,7 +334,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
             type="button"
             disabled={!canSubmit}
             onClick={confirmAndClose}
-            className="cursor-pointer rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
+            className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
             Confirm Move
           </button>

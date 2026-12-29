@@ -83,14 +83,14 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
   };
 
   return (
-    <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5">
+    <div className="space-y-3 rounded-xl border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold text-slate-900">{heading}</span>
+        <span className="text-xs font-semibold text-[var(--rs-ink)]">{heading}</span>
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
-            className="cursor-pointer rounded px-2 py-0.5 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900"
+            className="cursor-pointer rounded-md px-2 py-0.5 text-xs font-semibold text-[var(--rs-accent-soft-ink)] hover:bg-[var(--rs-surface)]"
           >
             Cancel
           </button>
@@ -100,7 +100,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
       {error && (
         <p
           role="alert"
-          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-medium text-rose-800"
+          className="rounded-lg border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2.5 py-1.5 text-xs font-medium text-[var(--rs-danger-ink)]"
         >
           {error}
         </p>
@@ -108,7 +108,10 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className={showDescription ? '' : 'sm:col-span-2'}>
-          <label htmlFor={nameId} className="block text-xs font-semibold text-slate-700">
+          <label
+            htmlFor={nameId}
+            className="block text-xs font-semibold text-[var(--rs-accent-soft-ink)]"
+          >
             Category Name
           </label>
           <input
@@ -127,14 +130,18 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
               }
             }}
             placeholder="e.g., Health & Fitness, Finance, Home"
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base font-medium text-slate-900 focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+            className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base font-medium sm:py-1.5 sm:text-sm"
           />
         </div>
 
         {showDescription && (
           <div>
-            <label htmlFor={descId} className="block text-xs font-semibold text-slate-700">
-              Description <span className="font-normal text-slate-600">(optional)</span>
+            <label
+              htmlFor={descId}
+              className="block text-xs font-semibold text-[var(--rs-accent-soft-ink)]"
+            >
+              Description{' '}
+              <span className="font-normal opacity-85">(optional)</span>
             </label>
             <input
               id={descId}
@@ -149,7 +156,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
                 }
               }}
               placeholder="What belongs in this category?"
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 focus:border-indigo-500 focus:outline-none sm:py-1.5 sm:text-sm"
+              className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-sm"
             />
           </div>
         )}
@@ -157,7 +164,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <span className="block text-[11px] font-semibold text-slate-700">
+          <span className="block text-[11px] font-semibold text-[var(--rs-accent-soft-ink)]">
             Accent Color
           </span>
           <div
@@ -176,8 +183,10 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
                   aria-checked={selected}
                   aria-label={`${swatchName} color`}
                   onClick={() => setColorHex(hex)}
-                  className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
-                    selected ? 'scale-105 ring-2 ring-indigo-600 ring-offset-2' : 'hover:scale-105'
+                  className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-white transition-transform ${
+                    selected
+                      ? 'scale-105 ring-2 ring-[var(--rs-focus-ring)] ring-offset-2 ring-offset-[var(--rs-accent-soft)]'
+                      : 'hover:scale-105'
                   }`}
                   style={{ backgroundColor: hex }}
                 >
@@ -187,7 +196,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
             })}
             <label
               htmlFor={customColorId}
-              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-slate-300 bg-white px-2 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+              className="rs-btn-secondary inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-medium"
             >
               <span>Custom</span>
               <input
@@ -208,7 +217,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
           onClick={() => {
             void handleSubmit();
           }}
-          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+          className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
         >
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />
           {submitLabel}

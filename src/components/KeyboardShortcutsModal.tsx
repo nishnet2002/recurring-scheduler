@@ -33,10 +33,13 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
       ariaLabelledBy={titleId}
       maxWidthClass="max-w-md"
     >
-      <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 px-5 py-3.5 backdrop-blur-xs">
+      <div
+        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-5 py-3.5 backdrop-blur-xs"
+        style={{ backgroundColor: 'var(--rs-header-glass)' }}
+      >
         <div className="flex items-center gap-2">
-          <Keyboard className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-          <h1 id={titleId} className="text-base font-bold text-slate-900">
+          <Keyboard className="h-5 w-5 text-[var(--rs-accent-text)]" aria-hidden="true" />
+          <h1 id={titleId} className="text-base font-semibold text-[var(--rs-ink)]">
             Keyboard Shortcuts
           </h1>
         </div>
@@ -44,25 +47,26 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
           type="button"
           onClick={onClose}
           aria-label="Close keyboard shortcuts"
-          className="cursor-pointer rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
         >
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
 
       <div className="p-5">
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-[var(--rs-border)]">
           {SHORTCUTS.map((item) => (
             <li
               key={item.description}
               className="flex items-center justify-between gap-3 py-2.5 text-xs"
             >
-              <span className="text-slate-700">{item.description}</span>
+              <span className="text-[var(--rs-ink-secondary)]">{item.description}</span>
               <span className="flex shrink-0 items-center gap-1">
                 {item.keys.map((k) => (
                   <kbd
                     key={k}
-                    className="rounded-md border border-slate-300 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800 shadow-2xs"
+                    className="rounded-md border border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--rs-ink)]"
+                    style={{ boxShadow: '0 1px 0 var(--rs-border-strong)' }}
                   >
                     {k}
                   </kbd>
