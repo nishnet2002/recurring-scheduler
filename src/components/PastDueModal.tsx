@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Clock,
   FastForward,
+  MoreHorizontal,
   X,
 } from 'lucide-react';
 import { formatCadenceLabel } from '../data/seedData';
@@ -19,6 +20,7 @@ import type { TaskAttention } from '../utils/taskAttention';
 import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
+import { SwipeActionRow } from './SwipeActionRow';
 
 interface PastDueModalProps {
   isOpen: boolean;
@@ -155,9 +157,16 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
       {/* Past-Due Pending Occurrences */}
       <section aria-label="Past-due pending tasks" className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
-            Past-due pending tasks ({overdueOccurrences.length})
-          </h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+              Past-due pending tasks ({overdueOccurrences.length})
+            </h3>
+            {isPageMode && overdueOccurrences.length > 0 && (
+              <span className="text-[11px] font-medium text-[var(--rs-ink-muted)] sm:hidden">
+                Swipe → done · ← move/skip
+              </span>
+            )}
+          </div>
           {overdueOccurrences.length > 0 && (onBulkMarkDone || onBulkSkipAll) && (
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink-secondary)]">
               <input
@@ -209,7 +218,7 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
             All past-due tasks are caught up.
           </div>
         ) : (
-          <ul className="divide-y divide-[var(--rs-border)] rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)]">
+          <ul className="divide-y divide-[var(--rs-border)] overflow-hidden rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)]">
             {overdueOccurrences.map((occ) => {
               const task = taskMap.get(occ.taskId);
               if (!task) return null;
@@ -217,76 +226,126 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
               const checked = selectedIds.has(occ.occurrenceId);
 
               return (
-                <li
-                  key={occ.occurrenceId}
-                  className="flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    {onBulkMarkDone && (
-                      <input
-                        type="checkbox"
-                        aria-label={`Select ${task.label} on ${occ.scheduledDate}`}
-                        checked={checked}
-                        onChange={() => toggleSelect(occ.occurrenceId)}
-                        className="mt-1.5 h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--rs-border-strong)]"
-                      />
-                    )}
-                    <CategoryCircle
-                      classMeta={cls}
-                      classCode={task.classCode}
-                      size="sm"
-                      className="mt-0.5"
-                    />
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-base font-semibold text-[var(--rs-ink)]">
-                          {task.label}
-                        </span>
-                        <CategoryBadge
-                          classMeta={cls}
-                          classCode={task.classCode}
-                          size="xs"
-                          hideDot
-                        />
-                      </div>
-                      <p className="mt-0.5 text-xs text-[var(--rs-danger-ink)]">
-                        Planned for {formatFullDate(occ.scheduledDate)}
-                      </p>
-                    </div>
-                  </div>
+                <li key={occ.occurrenceId}>
+                  <SwipeActionRow
+                    enabled={isPageMode}
+                    leadingAction={{
+                      label: 'Done',
+                      tone: 'success',
+                      icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
+                      onCommit: () => onMarkDone(occ),
+                      dismissOnCommit: true,
+                    }}
+                    trailingActions={[
+                      {
+                        id: 'move',
+                        label: 'Move',
+                        ariaLabel: `Move ${task.label}`,
+                        icon: <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />,
+                        tone: 'accent',
+                        onClick: () => {
+                          if (!isPageMode) onClose();
+                          onMoveToDate(occ, todayIso);
+                        },
+                      },
+                      {
+                        id: 'skip',
+                        label: 'Skip',
+                        ariaLabel: `Skip ${task.label}`,
+                        icon: <FastForward className="h-4 w-4" aria-hidden="true" />,
+                        tone: 'warning',
+                        onClick: () => {
+                          if (!isPageMode) onClose();
+                          onRequestSkip(occ);
+                        },
+                      },
+                    ]}
+                  >
+                    {({ isTrailingOpen, toggleTrailing, swipeEnabled }) => (
+                      <div className="flex flex-col gap-2.5 bg-[var(--rs-surface)] px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex min-w-0 items-start gap-2.5">
+                          {onBulkMarkDone && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${task.label} on ${occ.scheduledDate}`}
+                              checked={checked}
+                              onChange={() => toggleSelect(occ.occurrenceId)}
+                              className="mt-1.5 h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--rs-border-strong)]"
+                            />
+                          )}
+                          <CategoryCircle
+                            classMeta={cls}
+                            classCode={task.classCode}
+                            size="sm"
+                            className="mt-0.5"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-base font-semibold text-[var(--rs-ink)]">
+                                {task.label}
+                              </span>
+                              <CategoryBadge
+                                classMeta={cls}
+                                classCode={task.classCode}
+                                size="xs"
+                                hideDot
+                              />
+                            </div>
+                            <p className="mt-0.5 text-xs text-[var(--rs-danger-ink)]">
+                              Planned for {formatFullDate(occ.scheduledDate)}
+                            </p>
+                          </div>
+                        </div>
 
-                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onMarkDone(occ)}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Done
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!isPageMode) onClose();
-                        onMoveToDate(occ, todayIso);
-                      }}
-                      className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
-                    >
-                      <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                      Move
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!isPageMode) onClose();
-                        onRequestSkip(occ);
-                      }}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
-                    >
-                      <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-                      Skip
-                    </button>
-                  </div>
+                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onMarkDone(occ)}
+                            className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Done
+                          </button>
+                          {swipeEnabled ? (
+                            <button
+                              type="button"
+                              onClick={toggleTrailing}
+                              aria-label={`More actions for ${task.label}`}
+                              aria-expanded={isTrailingOpen}
+                              className="rs-btn-secondary inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg px-2 py-1.5"
+                            >
+                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!isPageMode) onClose();
+                                  onMoveToDate(occ, todayIso);
+                                }}
+                                className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+                              >
+                                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                Move
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!isPageMode) onClose();
+                                  onRequestSkip(occ);
+                                }}
+                                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
+                              >
+                                <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                                Skip
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </SwipeActionRow>
                 </li>
               );
             })}

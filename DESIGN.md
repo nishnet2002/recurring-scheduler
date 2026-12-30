@@ -125,6 +125,7 @@ Rules:
 - The Single Semantic Source Rule. Every component consumes `--rs-*` custom properties (`light-dark()` with explicit `[data-theme="dark"]` and `prefers-color-scheme` fallbacks).
 - The Tabular Almanac Rule. All capacity counters, dates, point totals, chart axes, and calendar numbers apply `font-variant-numeric: tabular-nums` so vertical columns stay rock-steady when toggling filters or weeks.
 - The Zero Nested Card Rule. Containers inside a panel communicate grouping through whitespace, subtle background shifts, or single 1px hairline dividers (`border-t` / `divide-y`)—never by nesting bordered shadowed cards inside bordered shadowed cards.
+- The One Horizontal Owner Rule. Assign at most one horizontal gesture owner per screen using native browser mechanics: OS History API edge-swipe back on `MobilePageShell`, CSS Scroll Snap rows (`SwipeActionRow`) in `Today`/`Catch-Up`, and 3-pane scroll-snap paging (`SwipePeriodPager`) in `Week`/`Month`/`MoveMiniCalendar`—always preserving WCAG 2.5.1 tap and keyboard controls.
 Elevation:
 - Shadow Vocabulary:
 - Top-layer Modals: Native <dialog> backdrops dim softly (--rs-backdrop) and transition via @starting-style, allow-discrete, and overlay (with a JS exit fallback for browsers without top-layer exit transitions).
@@ -135,5 +136,6 @@ Don't:
 - Don't use bare `focus:outline-none` on interactive controls without providing a `:focus-visible` ring.
 - Don't communicate active tab state, overload, or status using color alone—always pair with shape, divider, text, or accessible `aria-*` semantics.
 - Don't emit duplicate primary CTA buttons (such as multiple visible `Add task` triggers in Plan mode).
-Components (17): Primary Button (`.rs-btn-primary`), Secondary Button (`.rs-btn-secondary`), Ghost Button (`.rs-btn-ghost`), Done Button (`.rs-btn-done`), Danger Button (`.rs-btn-danger`), Input Field (`.rs-input`), EffortGauge (Signature Component), CategoryCircle & CategoryBadge, Navigation Tabs, NativeDialog & MobilePageShell (+7 more in DESIGN.md)
+- Don't intercept OS edge-swipes with custom `touchmove`/`translate3d` transforms or layer competing horizontal swipes (such as whole-screen tab swiping) on the same view.
+Components (19): Primary Button (`.rs-btn-primary`), Secondary Button (`.rs-btn-secondary`), Ghost Button (`.rs-btn-ghost`), Done Button (`.rs-btn-done`), Danger Button (`.rs-btn-danger`), Input Field (`.rs-input`), EffortGauge (Signature Component), CategoryCircle & CategoryBadge, Navigation Tabs, NativeDialog & MobilePageShell, SwipeActionRow & SwipePeriodPager (+7 more in DESIGN.md)
 Full: .impeccable/design-full.md (read a section when you need its detail)

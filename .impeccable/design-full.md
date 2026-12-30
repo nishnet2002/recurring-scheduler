@@ -176,7 +176,7 @@ A full-bleed responsive shell centered at `max-w-[1440px]` with `12px` mobile / 
 - **Header & Navigation:** Sticky frosted top bar (`var(--rs-header-glass)`) pairing the brand mark, segmented `Today | Plan` switch, primary `Add Task` trigger, and icon utilities. Mobile adds a bottom quick navigation bar with safe-area padding.
 - **Plan Toolbar:** Single-row view tab bar (`Week`, `Month`, `Tasks`, `Overview`) with an accessible underline shape indicator (`::after`), inline `EffortGauge` summary, `Categories` trigger, and filter chips.
 - **Telemetry & Summary Strips:** Single hairline-divided containers (`divide-y` / `divide-x`) replace grids of detached mini-cards in `PeriodSnapshotStrip`, `App` overview summary, and `TaskDetailDrawer`.
-- **Breakpoints:** Mobile `<640px` (full-page `MobilePageShell` routes for modals/drawers, `min-h-svh`), Tablet `640px–1023px`, Desktop `≥1024px` (7-column week grid, centered top-layer `<dialog>` modals and right-anchored slide-over drawers).
+- **Breakpoints:** Mobile `<768px` (`useIsMobile`: full-page `MobilePageShell` routes for modals/drawers, `min-h-svh`), Tablet `768px–1023px`, Desktop `≥1024px` (7-column week grid, centered top-layer `<dialog>` modals and right-anchored slide-over drawers).
 
 ## Elevation & Depth
 Flat-by-default almanac aesthetic relying on tonal plane shifts and crisp 1px hairline borders rather than floating card stacks.
@@ -206,7 +206,8 @@ Clean architectural rounding paired with full pills exclusively for compact tags
 - **Input Field (`.rs-input`):** Working sheet fill, `--rs-border-strong` outline, `8px` radius, darkens outline on hover, `2px` Pine Teal focus ring on `:focus-visible`. Uses `16px` font size on mobile (`<640px`).
 - **EffortGauge (Signature Component):** Discrete segmented capacity meter (`role="meter"`) rendering one pill-edged `2px`-radius block per point up to capacity (capped at 10 segments for wide budgets), colored by load band. Overflow past capacity renders a hairline divider followed by bordered/filled danger overflow pips so overload is unmistakable even without reading numbers.
 - **Navigation Tabs:** Segmented `Today | Plan` top switcher plus Plan sub-tabs using a bottom hairline bar indicator (`::after`, `2px currentColor`) so active state is never color-only.
-- **NativeDialog & MobilePageShell:** Top-layer `<dialog>` supporting `align="top"`, `variant="drawer"`, `closedby="any"`, and reduced-motion-safe enter/exit transitions; switches to full-height `MobilePageShell` (`min-h-svh`) with swipe-back affordance on viewports `<640px`.
+- **NativeDialog & MobilePageShell:** Top-layer `<dialog>` supporting `align="top"`, `variant="drawer"`, `closedby="any"`, and reduced-motion-safe enter/exit transitions; switches to full-height `MobilePageShell` (`min-h-svh`) on viewports `<768px` (`useIsMobile`), delegating edge-swipe back to the native OS History API alongside progressive typed View Transitions (`drill-in` / `drill-out`) on tap navigation and a non-blocking `::view-transition` overlay (`pointer-events: none`).
+- **SwipeActionRow & SwipePeriodPager:** Native CSS Scroll Snap primitives (`scroll-snap-type: x mandatory`, `overscroll-behavior-x: none`) replacing custom JS drag transforms. `SwipeActionRow` powers asymmetric `Today`/`Catch-Up` rows (swipe right commits Done/Undo; swipe left reveals a 2-tile `Move` / `Skip` tray alongside an accessible `⋯` toggle button). `SwipePeriodPager` provides 3-pane `Prev | Current | Next` calendar paging with `inert`/`aria-hidden` clipped preview panes across mobile `Week`, `Month`, and `MoveMiniCalendar`.
 
 ## Do's and Don'ts
 ### Do:
@@ -215,6 +216,7 @@ Clean architectural rounding paired with full pills exclusively for compact tags
 - **Do** express category color through pure solid circular avatars (`CategoryCircle`, no letters) paired with tinted `CategoryBadge` pills (`hideDot` when paired), and express hierarchy inside panels with `divide-y` / `divide-x` hairlines.
 - **Do** use `EffortGauge` (`role="meter"`) to visualize daily and weekly effort load against target capacity.
 - **Do** preserve `16px` (`text-base`) on mobile form inputs to avoid automatic browser zoom and keep touch targets comfortable (`min-h-9` to `min-h-11`).
+- **Do** use native CSS Scroll Snap (`SwipeActionRow`, `SwipePeriodPager`) with one horizontal gesture owner per view and preserve WCAG 2.5.1 tap/keyboard controls (`⋯` menu, `← Back`, `Prev`/`Next`) for every swipe action.
 - **Do** keep QR code SVGs on pure `#FFFFFF` backgrounds with `#101312` modules in both themes so camera scanners always succeed.
 
 ### Don't:
@@ -224,3 +226,4 @@ Clean architectural rounding paired with full pills exclusively for compact tags
 - **Don't** use bare `focus:outline-none` on interactive controls without providing a `:focus-visible` ring.
 - **Don't** communicate active tab state, overload, or status using color alone—always pair with shape, divider, text, or accessible `aria-*` semantics.
 - **Don't** emit duplicate primary CTA buttons (such as multiple visible `Add task` triggers in Plan mode).
+- **Don't** intercept OS edge-swipes with custom `touchmove`/`translate3d` back-drag transforms or layer conflicting whole-screen tab swipes on views that already own horizontal row or calendar gestures.

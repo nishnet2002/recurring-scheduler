@@ -121,7 +121,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-1">
+      <div className="snap-x snap-proximity overflow-x-auto overscroll-x-contain pb-1">
         <div className="inline-flex gap-1" role="group" aria-label="Year activity tiles">
           {weeks.map((w) => {
             const isSelected = w.weekStart === selectedWeekStart;
@@ -130,6 +130,8 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
               <div
                 key={w.weekStart}
                 className={`flex flex-col gap-1 rounded-[5px] p-0.5 transition-colors ${
+                  w.weekIndex % 4 === 1 ? 'snap-start' : ''
+                } ${
                   isSelected
                     ? 'bg-[var(--rs-accent-soft)] ring-2 ring-[var(--rs-accent)]'
                     : ''

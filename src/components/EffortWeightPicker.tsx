@@ -22,7 +22,7 @@ export const EffortWeightPicker: React.FC<EffortWeightPickerProps> = ({
   const clamped = Math.min(5, Math.max(1, Math.round(value) || 1));
 
   return (
-    <div id={id} data-no-swipe="true">
+    <div id={id}>
       <div className="flex items-center justify-between gap-2">
         <span className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
           Effort Weight (1–5 points)

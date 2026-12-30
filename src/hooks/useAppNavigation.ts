@@ -5,6 +5,7 @@ import {
   parseRouteHash,
   serializeRouteHash,
 } from '../utils/mobileRoute';
+import { runDirectionalViewTransition } from '../utils/viewTransitions';
 import { useIsMobile } from './useIsMobile';
 
 interface UseAppNavigationArgs {
@@ -24,6 +25,8 @@ export function useAppNavigation({
   );
   const savedHomeScrollYRef = React.useRef(0);
   const isOnboardingOpenRef = React.useRef(isOnboardingOpen);
+  const pendingBackTransitionRef = React.useRef(false);
+  const pendingBackTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     isOnboardingOpenRef.current = isOnboardingOpen;
@@ -57,8 +60,20 @@ export function useAppNavigation({
       );
     }
     const handlePopState = () => {
+      const wantsTransition = pendingBackTransitionRef.current;
+      pendingBackTransitionRef.current = false;
+      if (pendingBackTimerRef.current !== null) {
+        window.clearTimeout(pendingBackTimerRef.current);
+        pendingBackTimerRef.current = null;
+      }
       const next = parseRouteHash(window.location.hash);
-      setMobileRoute(next);
+      if (wantsTransition) {
+        runDirectionalViewTransition('drill-out', () => {
+          setMobileRoute(next);
+        });
+      } else {
+        setMobileRoute(next);
+      }
       if (next.kind === 'home' && !isOnboardingOpenRef.current) {
         const y = savedHomeScrollYRef.current;
         window.requestAnimationFrame(() => {
@@ -69,7 +84,13 @@ export function useAppNavigation({
       }
     };
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      if (pendingBackTimerRef.current !== null) {
+        window.clearTimeout(pendingBackTimerRef.current);
+        pendingBackTimerRef.current = null;
+      }
+    };
   }, []);
 
   const pushMobileRoute = React.useCallback((next: AppRoute) => {
@@ -88,7 +109,9 @@ export function useAppNavigation({
       '',
       hash,
     );
-    setMobileRoute(next);
+    runDirectionalViewTransition('drill-in', () => {
+      setMobileRoute(next);
+    });
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
@@ -96,11 +119,21 @@ export function useAppNavigation({
     if (typeof window === 'undefined') return;
     const state = window.history.state;
     if (state?.rsApp && typeof state.rsDepth === 'number' && state.rsDepth > 0) {
+      pendingBackTransitionRef.current = true;
+      if (pendingBackTimerRef.current !== null) {
+        window.clearTimeout(pendingBackTimerRef.current);
+      }
+      pendingBackTimerRef.current = window.setTimeout(() => {
+        pendingBackTransitionRef.current = false;
+        pendingBackTimerRef.current = null;
+      }, 300);
       window.history.back();
       return;
     }
     window.history.replaceState({ rsApp: true, rsDepth: 0 }, '', '#/');
-    setMobileRoute({ kind: 'home' });
+    runDirectionalViewTransition('drill-out', () => {
+      setMobileRoute({ kind: 'home' });
+    });
     const y = savedHomeScrollYRef.current;
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: y, behavior: 'auto' });

@@ -22,6 +22,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { AddTaskModal } from './components/AddTaskModal';
+import { MonthPeriodPreview, WeekPeriodPreview } from './components/CalendarPeriodPreview';
 import { EffortGauge } from './components/EffortGauge';
 import { EmptyScheduleState } from './components/EmptyScheduleState';
 import { MonthCalendar } from './components/MonthCalendar';
@@ -31,6 +32,7 @@ import { PeriodNavBar } from './components/PeriodNavBar';
 import { PeriodSnapshotStrip } from './components/PeriodSnapshotStrip';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { SkipConfirmModal } from './components/SkipConfirmModal';
+import { SwipePeriodPager } from './components/SwipePeriodPager';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksOverviewPanel } from './components/TasksOverviewPanel';
 import { TodayFocusView } from './components/TodayFocusView';
@@ -767,6 +769,18 @@ export function App() {
     else selectMonth(addMonths(selectedMonthStart, 1));
     if (fromBottom) scrollToCalendarTop();
   };
+  const prevWeekStart = addDays(selectedWeekStart, -7);
+  const nextWeekStart = addDays(selectedWeekStart, 7);
+  const prevMonthStart = addMonths(selectedMonthStart, -1);
+  const nextMonthStart = addMonths(selectedMonthStart, 1);
+  const handleSwipedPeriod = (direction: 'prev' | 'next') => {
+    if (direction === 'prev') handlePrevPeriod(false);
+    else handleNextPeriod(false);
+    const section = calendarSectionRef.current;
+    if (section && section.getBoundingClientRect().top < 0) {
+      section.scrollIntoView({ behavior: 'auto', block: 'start' });
+    }
+  };
   const jumpToToday = (fromBottom = false) => {
     const targetToday = minISO(maxISO(todayIso, settings.horizonStartDate), horizonEnd);
     setSelectedWeekStart(getWeekStart(targetToday, settings.weekStartsOn));
@@ -1361,23 +1375,54 @@ export function App() {
 
               {planTab === 'week' && (
                 <>
-                  <WeeklyCalendar
-                    weekStart={selectedWeekStart}
-                    occurrences={filteredOccurrences}
-                    allOccurrences={occurrences}
-                    tasks={tasks}
-                    classes={classes}
-                    settings={settings}
-                    todayIso={todayIso}
-                    taskAttentionMap={taskAttentionMap}
-                    scrollToTodaySignal={scrollToTodaySignal}
-                    onToggleComplete={store.handleToggleComplete}
-                    onRequestSkip={nav.openSkipModal}
-                    onTogglePin={store.handleTogglePin}
-                    onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
-                    onDropMove={store.handleDropMove}
-                    onSelectTask={nav.openTaskDetail}
-                  />
+                  <SwipePeriodPager
+                    enabled={nav.isMobile}
+                    periodKey={selectedWeekStart}
+                    canPrev={!disablePrevPeriod}
+                    canNext={!disableNextPeriod}
+                    onPrev={() => handleSwipedPeriod('prev')}
+                    onNext={() => handleSwipedPeriod('next')}
+                    prevPreview={
+                      <WeekPeriodPreview
+                        weekStart={prevWeekStart}
+                        occurrences={filteredOccurrences}
+                        allOccurrences={occurrences}
+                        tasks={tasks}
+                        classes={classes}
+                        settings={settings}
+                        todayIso={todayIso}
+                      />
+                    }
+                    nextPreview={
+                      <WeekPeriodPreview
+                        weekStart={nextWeekStart}
+                        occurrences={filteredOccurrences}
+                        allOccurrences={occurrences}
+                        tasks={tasks}
+                        classes={classes}
+                        settings={settings}
+                        todayIso={todayIso}
+                      />
+                    }
+                  >
+                    <WeeklyCalendar
+                      weekStart={selectedWeekStart}
+                      occurrences={filteredOccurrences}
+                      allOccurrences={occurrences}
+                      tasks={tasks}
+                      classes={classes}
+                      settings={settings}
+                      todayIso={todayIso}
+                      taskAttentionMap={taskAttentionMap}
+                      scrollToTodaySignal={scrollToTodaySignal}
+                      onToggleComplete={store.handleToggleComplete}
+                      onRequestSkip={nav.openSkipModal}
+                      onTogglePin={store.handleTogglePin}
+                      onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
+                      onDropMove={store.handleDropMove}
+                      onSelectTask={nav.openTaskDetail}
+                    />
+                  </SwipePeriodPager>
 
                   <nav aria-label="Bottom schedule navigation" className="hidden md:block">
                     <PeriodNavBar
@@ -1396,23 +1441,54 @@ export function App() {
 
               {planTab === 'month' && (
                 <>
-                  <MonthCalendar
-                    monthStart={selectedMonthStart}
-                    occurrences={filteredOccurrences}
-                    allOccurrences={occurrences}
-                    tasks={tasks}
-                    classes={classes}
-                    settings={settings}
-                    todayIso={todayIso}
-                    taskAttentionMap={taskAttentionMap}
-                    scrollToTodaySignal={scrollToTodaySignal}
-                    onSelectTask={nav.openTaskDetail}
-                    onDropMove={store.handleDropMove}
-                    onSelectWeek={(weekStart) => {
-                      selectWeek(weekStart);
-                      selectPlanTab('week');
-                    }}
-                  />
+                  <SwipePeriodPager
+                    enabled={nav.isMobile}
+                    periodKey={selectedMonthStart}
+                    canPrev={!disablePrevPeriod}
+                    canNext={!disableNextPeriod}
+                    onPrev={() => handleSwipedPeriod('prev')}
+                    onNext={() => handleSwipedPeriod('next')}
+                    prevPreview={
+                      <MonthPeriodPreview
+                        monthStart={prevMonthStart}
+                        occurrences={filteredOccurrences}
+                        allOccurrences={occurrences}
+                        tasks={tasks}
+                        classes={classes}
+                        settings={settings}
+                        todayIso={todayIso}
+                      />
+                    }
+                    nextPreview={
+                      <MonthPeriodPreview
+                        monthStart={nextMonthStart}
+                        occurrences={filteredOccurrences}
+                        allOccurrences={occurrences}
+                        tasks={tasks}
+                        classes={classes}
+                        settings={settings}
+                        todayIso={todayIso}
+                      />
+                    }
+                  >
+                    <MonthCalendar
+                      monthStart={selectedMonthStart}
+                      occurrences={filteredOccurrences}
+                      allOccurrences={occurrences}
+                      tasks={tasks}
+                      classes={classes}
+                      settings={settings}
+                      todayIso={todayIso}
+                      taskAttentionMap={taskAttentionMap}
+                      scrollToTodaySignal={scrollToTodaySignal}
+                      onSelectTask={nav.openTaskDetail}
+                      onDropMove={store.handleDropMove}
+                      onSelectWeek={(weekStart) => {
+                        selectWeek(weekStart);
+                        selectPlanTab('week');
+                      }}
+                    />
+                  </SwipePeriodPager>
 
                   <nav aria-label="Bottom schedule navigation" className="hidden md:block">
                     <PeriodNavBar

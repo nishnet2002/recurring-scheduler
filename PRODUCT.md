@@ -21,7 +21,7 @@ A calm Today-first check-in experience that keeps multi-week planning and rebala
 
 ## Operating Context
 
-- **Two primary modes:** `Today` (default daily focus with inline checklists, quick Done / Move / Skip actions, overdue catch-up, and 3-day lookahead) and `Plan` (`Week`, `Month`, `Tasks`, and `Overview` views).
+- **Two primary modes:** `Today` (default daily focus with inline checklists, quick Done / Move / Skip actions, mobile swipe right to complete/undo & swipe left for Move/Skip, overdue catch-up, and 3-day lookahead) and `Plan` (`Week` and `Month` with mobile 3-pane swipe paging, `Tasks`, and `Overview` views).
 - **Supporting workflows:** Dedicated `Categories` drawer, 4-step onboarding tour with starter packs, `Catch-Up` modal for missed streaks, explainable rebalance diff preview with 20-step Undo, and `Settings & Backup` (appearance, capacity targets, vacation/blackout windows, `.ics` calendar export, optional local daily digest notifications).
 - **Portability & offline environment:** Offline PWA caching via Workbox, multi-tab sync via `BroadcastChannel`, zero-server QR/Sync Codes (`RS4Q` / `RS4F` / `RS4E`), AES-256-GCM encrypted JSON backups, File System Access API auto-backup, and optional user-owned Google Drive AppData sync.
 
@@ -29,7 +29,7 @@ A calm Today-first check-in experience that keeps multi-week planning and rebala
 
 - **Strictly local-first storage:** All tasks, categories, and completion history live in browser IndexedDB (Dexie v4) with automatic `navigator.storage.persist()` request. UI must clearly disclose that clearing browsing history alone preserves data while clearing cookies & site data (or closing Private/Incognito windows) deletes it.
 - **Immutable history during rebalancing:** Completed, skipped, and pinned occurrences remain untouched while future dates rebalance smoothly with explainable diffs and 20-step Undo. Rebalancing offloads to a Web Worker when active tasks exceed 30.
-- **Desktop & mobile parity:** Native `<dialog>` top-layer overlays (`NativeDialog`) and keyboard shortcuts on desktop (`1280px+`), paired with full-page hash-routed views (`MobilePageShell`), `>= 16px` mobile inputs, and touch-friendly controls on mobile (`390px+`).
+- **Desktop & mobile parity:** Native `<dialog>` top-layer overlays (`NativeDialog`) and keyboard shortcuts on desktop (`1280px+`), paired with full-page hash-routed views (`MobilePageShell`) using native OS History API edge-swipe back with progressive typed View Transitions (`drill-in`/`drill-out`), CSS Scroll Snap row actions (`Today` & `Catch-Up`), 3-pane calendar paging (`Week`, `Month`, `MoveMiniCalendar`), `>= 16px` mobile inputs, and full tap/keyboard parity on mobile (`390px+`).
 - **Zero external dependencies at runtime:** Offline-ready fonts and assets with zero external CDNs, analytics, or developer servers.
 - **Terminology:** `Today` vs. `Plan`, `Categories` (independent of task names), `effort points` (`1–5`), `fixed` vs. `floating` recurrence, `blackout windows`.
 
