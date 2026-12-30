@@ -720,17 +720,16 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       if (!mounted) return;
       const today = getTodayISO();
 
-      let autoBackupStatus: AutoBackupStatus = isFileAutoBackupSupported()
-        ? 'unlinked'
+      const autoBackupSupported = isFileAutoBackupSupported();
+      const autoBackupStatus: AutoBackupStatus = autoBackupSupported
+        ? fileHandle
+          ? 'needs-permission'
+          : 'unlinked'
         : 'unsupported';
-      let autoBackupFileName: string | null = null;
-      if (fileHandle && isFileAutoBackupSupported()) {
+      const autoBackupFileName: string | null =
+        fileHandle && autoBackupSupported ? fileHandle.name : null;
+      if (fileHandle && autoBackupSupported) {
         autoBackupHandleRef.current = fileHandle;
-        autoBackupFileName = fileHandle.name;
-        const perm = await checkFileHandlePermission(fileHandle, false).catch(
-          () => 'prompt' as PermissionState,
-        );
-        autoBackupStatus = perm === 'granted' ? 'ready' : 'needs-permission';
       }
 
       // Automatically extend the horizon out to today + 365d when < 300d remain (non-fatal)
@@ -759,22 +758,6 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         finalSettings = loaded.settings;
       }
 
-      // Archive completed/skipped items older than 365 days into archive table (non-fatal)
-      const archiveCutoff = addDays(today, -365);
-      const archivedCount = await archiveOccurrencesBefore(archiveCutoff).catch((err) => {
-        console.warn('Historical archive skipped:', err);
-        return 0;
-      });
-      if (archivedCount > 0) {
-        finalOccurrences = finalOccurrences.filter(
-          (o) =>
-            !(
-              o.scheduledDate < archiveCutoff &&
-              (o.status === 'completed' || o.status === 'skipped')
-            ),
-        );
-      }
-
       if (!mounted) return;
       clearWatchdog();
       commitAction({
@@ -798,6 +781,45 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         getWeekStart(anchor, finalSettings.weekStartsOn),
         getMonthStart(anchor),
       );
+
+      // Run non-blocking background startup checks after the schedule is visible
+      if (fileHandle && autoBackupSupported) {
+        void checkFileHandlePermission(fileHandle, false)
+          .then((perm) => {
+            if (!mounted) return;
+            if (perm === 'granted') {
+              commitAction({
+                type: 'SET_AUTO_BACKUP',
+                fileName: fileHandle.name,
+                status: 'ready',
+              });
+            }
+          })
+          .catch(() => undefined);
+      }
+
+      const archiveCutoff = addDays(today, -365);
+      void archiveOccurrencesBefore(archiveCutoff)
+        .then((archivedCount) => {
+          if (!mounted || archivedCount <= 0) return;
+          const current = liveStateRef.current;
+          const pruned = current.occurrences.filter(
+            (o) =>
+              !(
+                o.scheduledDate < archiveCutoff &&
+                (o.status === 'completed' || o.status === 'skipped')
+              ),
+          );
+          if (pruned.length !== current.occurrences.length) {
+            commitAction({
+              type: 'APPLY_MUTATION',
+              payload: { occurrences: pruned },
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn('Historical archive skipped:', err);
+        });
     };
 
     void runLoad()

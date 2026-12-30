@@ -144,8 +144,10 @@ export function App() {
     [],
   );
 
-  const [selectedWeekStart, setSelectedWeekStart] = React.useState<string>('');
-  const [selectedMonthStart, setSelectedMonthStart] = React.useState<string>(
+  const [selectedWeekStart, setSelectedWeekStart] = React.useState<string>(() =>
+    getWeekStart(getTodayISO(), 1),
+  );
+  const [selectedMonthStart, setSelectedMonthStart] = React.useState<string>(() =>
     getMonthStart(getTodayISO()),
   );
   const [appMode, setAppMode] = React.useState<AppMode>(
@@ -646,60 +648,185 @@ export function App() {
     return (
       <div className="min-h-screen bg-[var(--rs-canvas)] text-[var(--rs-ink)]">
         <PwaUpdateBanner />
-        <main className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-5 px-4 py-6 sm:px-6">
-          <div className="rs-panel mx-auto mt-16 w-full max-w-md space-y-4 rounded-2xl p-6">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--rs-accent)] text-[var(--rs-accent-ink)]">
-                <Calendar className="h-4.5 w-4.5" aria-hidden="true" />
+
+        {/* Layout-matched sticky header so app chrome never flashes on hydrate */}
+        <header
+          className="sticky top-0 z-30 border-b border-[var(--rs-border)] backdrop-blur-xs"
+          style={{ backgroundColor: 'var(--rs-header-glass)' }}
+        >
+          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-3">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--rs-accent)] text-[var(--rs-accent-ink)] shadow-[var(--rs-shadow-xs)] sm:h-9 sm:w-9">
+                <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5" aria-hidden="true" />
               </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-[var(--rs-ink)]">
-                  Loading your schedule...
-                </p>
-                <div className="mt-2 h-2 w-2/3 rounded bg-[var(--rs-surface-subtle)]" />
+              <div className="min-w-0">
+                <span className="sr-only truncate text-base font-semibold tracking-tight text-[var(--rs-ink)] sm:not-sr-only">
+                  Recurring Schedule
+                </span>
               </div>
             </div>
-            <div className="space-y-2 border-t border-[var(--rs-border)] pt-4" aria-hidden="true">
-              <div className="h-3 w-full rounded bg-[var(--rs-surface-subtle)]" />
-              <div className="h-3 w-5/6 rounded bg-[var(--rs-surface-subtle)]" />
-              <div className="h-3 w-3/4 rounded bg-[var(--rs-surface-subtle)]" />
-            </div>
-            {store.loadSlowOrBlocked && (
-              <div
-                role="status"
-                aria-live="polite"
-                className="space-y-3 border-t border-[var(--rs-border)] pt-3 text-left"
+
+            <div
+              aria-hidden="true"
+              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-1"
+            >
+              <span
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
+                  appMode === 'today'
+                    ? 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-xs)]'
+                    : 'border-transparent text-[var(--rs-ink-secondary)]'
+                }`}
               >
-                <div className="flex items-start gap-2 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] p-2.5 text-xs text-[var(--rs-warning-ink)]">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>
-                    Taking longer than usual — another open tab may still be using an
-                    older version of Recurring Schedule. Close other tabs for this site,
-                    or refresh below.
-                  </span>
+                <Sun
+                  className={`h-3.5 w-3.5 ${
+                    appMode === 'today' ? 'text-[var(--rs-accent-text)]' : ''
+                  }`}
+                />
+                <span>Today</span>
+              </span>
+              <span
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
+                  appMode === 'plan'
+                    ? 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-xs)]'
+                    : 'border-transparent text-[var(--rs-ink-secondary)]'
+                }`}
+              >
+                <CalendarRange
+                  className={`h-3.5 w-3.5 ${
+                    appMode === 'plan' ? 'text-[var(--rs-accent-text)]' : ''
+                  }`}
+                />
+                <span>Plan</span>
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2" aria-hidden="true">
+              <span className="rs-btn-secondary inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg p-2 opacity-50 sm:min-h-9 sm:min-w-9">
+                <Settings className="h-4 w-4" />
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <main
+          aria-busy="true"
+          className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 sm:space-y-5 sm:px-6 sm:py-6"
+        >
+          <span role="status" className="sr-only">
+            Loading your schedule...
+          </span>
+
+          {store.loadSlowOrBlocked && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="rs-panel space-y-3 rounded-2xl border-[var(--rs-warning-border)] p-4 text-left"
+            >
+              <div className="flex items-start gap-2 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] p-2.5 text-xs text-[var(--rs-warning-ink)]">
+                <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  Taking longer than usual — another open tab may still be using an
+                  older version of Recurring Schedule. Close other tabs for this site,
+                  or refresh below.
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={store.retryLoad}
+                  className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 text-xs font-semibold"
+                >
+                  Retry
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void forceRefreshAppUpdate();
+                  }}
+                  className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Refresh App Cache &amp; Reload
+                </button>
+              </div>
+            </div>
+          )}
+
+          {appMode === 'plan' ? (
+            <div className="space-y-4" aria-hidden="true">
+              <div className="rs-panel space-y-3.5 rounded-2xl p-3.5 sm:p-5">
+                <div className="rs-skeleton h-11 w-full rounded-xl sm:w-80" />
+                <div className="border-t border-[var(--rs-border)] pt-3.5">
+                  <div className="rs-skeleton h-6 w-48 rounded-md" />
+                  <div className="rs-skeleton mt-2 h-3.5 w-64 max-w-full rounded" />
                 </div>
-                <div className="flex flex-wrap justify-center gap-2">
-                  <button
-                    type="button"
-                    onClick={store.retryLoad}
-                    className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 text-xs font-semibold"
-                  >
-                    Retry
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void forceRefreshAppUpdate();
-                    }}
-                    className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                    Refresh App Cache &amp; Reload
-                  </button>
+                <div className="grid grid-cols-2 gap-3 border-t border-[var(--rs-border)] pt-3 sm:grid-cols-4">
+                  <div className="rs-skeleton h-10 rounded-lg" />
+                  <div className="rs-skeleton h-10 rounded-lg" />
+                  <div className="rs-skeleton h-10 rounded-lg" />
+                  <div className="rs-skeleton h-10 rounded-lg" />
                 </div>
               </div>
-            )}
-          </div>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-7">
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="rs-panel min-h-[260px] overflow-hidden rounded-xl"
+                  >
+                    <div className="border-b border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-2.5">
+                      <div className="rs-skeleton h-4 w-24 rounded" />
+                      <div className="rs-skeleton mt-2 h-1.5 w-full rounded" />
+                      <div className="rs-skeleton mt-2 h-3.5 w-32 rounded" />
+                    </div>
+                    <div className="space-y-2 p-2">
+                      <div className="rs-skeleton h-24 rounded-lg" />
+                      <div className="rs-skeleton h-24 rounded-lg" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-6" aria-hidden="true">
+              <div className="rs-panel rounded-2xl p-5 sm:p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                  <div className="space-y-2">
+                    <div className="rs-skeleton h-7 w-52 rounded-md" />
+                    <div className="rs-skeleton h-4 w-36 rounded" />
+                  </div>
+                  <div className="w-full space-y-2 sm:w-64">
+                    <div className="flex justify-between">
+                      <div className="rs-skeleton h-3.5 w-14 rounded" />
+                      <div className="rs-skeleton h-3.5 w-24 rounded" />
+                    </div>
+                    <div className="rs-skeleton h-2 w-full rounded" />
+                  </div>
+                </div>
+              </div>
+              <div className="space-y-2.5">
+                <div className="rs-skeleton h-3.5 w-28 rounded" />
+                {[0, 1].map((i) => (
+                  <div key={i} className="rs-panel rounded-xl p-4">
+                    <div className="flex items-start gap-3">
+                      <div className="rs-skeleton h-10 w-10 shrink-0 rounded-full" />
+                      <div className="flex-1 space-y-2">
+                        <div className="rs-skeleton h-5 w-44 rounded" />
+                        <div className="flex gap-1.5">
+                          <div className="rs-skeleton h-5 w-16 rounded-full" />
+                          <div className="rs-skeleton h-5 w-24 rounded-full" />
+                        </div>
+                        <div className="flex gap-1.5 pt-1">
+                          <div className="rs-skeleton h-10 w-28 rounded-lg" />
+                          <div className="rs-skeleton h-10 w-20 rounded-lg" />
+                          <div className="rs-skeleton h-10 w-16 rounded-lg" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </main>
       </div>
     );
@@ -1000,7 +1127,7 @@ export function App() {
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 focus:outline-none sm:space-y-5 sm:px-6 sm:py-6"
+          className="rs-hydrate-in mx-auto max-w-[1440px] space-y-4 px-3 py-4 focus:outline-none sm:space-y-5 sm:px-6 sm:py-6"
         >
           {tasks.length === 0 ? (
             <EmptyScheduleState
@@ -1387,6 +1514,7 @@ export function App() {
                         classes={classes}
                         settings={settings}
                         todayIso={todayIso}
+                        taskAttentionMap={taskAttentionMap}
                       />
                     }
                     nextPreview={
@@ -1398,6 +1526,7 @@ export function App() {
                         classes={classes}
                         settings={settings}
                         todayIso={todayIso}
+                        taskAttentionMap={taskAttentionMap}
                       />
                     }
                   >
@@ -1453,6 +1582,7 @@ export function App() {
                         classes={classes}
                         settings={settings}
                         todayIso={todayIso}
+                        taskAttentionMap={taskAttentionMap}
                       />
                     }
                     nextPreview={
@@ -1464,6 +1594,7 @@ export function App() {
                         classes={classes}
                         settings={settings}
                         todayIso={todayIso}
+                        taskAttentionMap={taskAttentionMap}
                       />
                     }
                   >

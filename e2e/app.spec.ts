@@ -904,6 +904,15 @@ test.describe('Recurring Schedule E2E', () => {
     });
     expect(paneGap).toBeGreaterThanOrEqual(12);
 
+    // Measure incoming next-month first week card height before swiping
+    const previewMonthFirstWeekHeight = await monthPager.evaluate((el) => {
+      const card = el.querySelector(
+        '[data-pane="next"] .rs-period-pane-preview-inner .rs-surface-card',
+      ) as HTMLElement | null;
+      return card ? card.getBoundingClientRect().height : 0;
+    });
+    expect(previewMonthFirstWeekHeight).toBeGreaterThan(200);
+
     // Scroll down past the Plan header and verify swiping preserves vertical scroll (does not jump back up)
     await page.evaluate(() => window.scrollTo(0, 420));
     const scrollBeforeSwipe = await page.evaluate(() => window.scrollY);
@@ -913,6 +922,15 @@ test.describe('Recurring Schedule E2E', () => {
     await expect(monthHeading).not.toHaveText(initialMonthLabel);
     const scrollAfterSwipe = await page.evaluate(() => window.scrollY);
     expect(scrollAfterSwipe).toBeGreaterThan(200);
+
+    // Verify post-swipe live Month first week card height matches the preview height (zero jarring resize)
+    const liveMonthFirstWeekHeight = await monthPager.evaluate((el) => {
+      const card = el.querySelector(
+        '[data-pane="current"] .rs-surface-card',
+      ) as HTMLElement | null;
+      return card ? card.getBoundingClientRect().height : 0;
+    });
+    expect(Math.abs(liveMonthFirstWeekHeight - previewMonthFirstWeekHeight)).toBeLessThanOrEqual(4);
 
     await expect
       .poll(() =>
@@ -927,12 +945,34 @@ test.describe('Recurring Schedule E2E', () => {
 
     await assertZeroSevereAxe('Mobile Month period pager');
 
-    // 3. Move modal: jump back to Today's week (since returning to Dec 2026 sets week to Nov 30) and swipe MoveMiniCalendar
+    // 3. Move modal & Week pager height parity: jump back to Today's week and verify Week preview matches live Week
     await page
       .locator('[aria-label="Mobile quick navigation"]')
       .getByRole('button', { name: 'Today', exact: true })
       .click();
     await page.getByRole('tab', { name: 'Week' }).click();
+    const weekPager = page.locator('[data-period-pager="true"]').first();
+    await expect(weekPager).toBeVisible();
+    const previewWeekFirstDayHeight = await weekPager.evaluate((el) => {
+      const card = el.querySelector(
+        '[data-pane="next"] .rs-period-pane-preview-inner .rs-surface-card',
+      ) as HTMLElement | null;
+      return card ? card.getBoundingClientRect().height : 0;
+    });
+    expect(previewWeekFirstDayHeight).toBeGreaterThanOrEqual(260);
+    const weekHeading = page.locator('main h2').first();
+    const initialWeekLabel = (await weekHeading.textContent())?.trim() ?? '';
+    await touchSwipe(weekPager, -260);
+    await expect(weekHeading).not.toHaveText(initialWeekLabel);
+    const liveWeekFirstDayHeight = await weekPager.evaluate((el) => {
+      const card = el.querySelector(
+        '[data-pane="current"] .rs-surface-card',
+      ) as HTMLElement | null;
+      return card ? card.getBoundingClientRect().height : 0;
+    });
+    expect(Math.abs(liveWeekFirstDayHeight - previewWeekFirstDayHeight)).toBeLessThanOrEqual(4);
+    await touchSwipe(weekPager, 260);
+    await expect(weekHeading).toHaveText(initialWeekLabel);
     const firstMoveBtn = page.locator('button[aria-label^="Move "]').first();
     await firstMoveBtn.click();
     const miniCal = page.getByLabel('Visual move date calendar');
