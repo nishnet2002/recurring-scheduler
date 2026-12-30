@@ -786,4 +786,147 @@ test.describe('Recurring Schedule E2E', () => {
 
     await closeSettings();
   });
+
+  test('supports native swipe flows across Today cards, Month calendar, and Move mini-calendar with zero axe violations', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    if (!isMobile) {
+      test.skip();
+    }
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+
+    const assertZeroSevereAxe = async (label: string) => {
+      const results = await new AxeBuilder({ page }).analyze();
+      const severe = results.violations.filter(
+        (v) => v.impact === 'critical' || v.impact === 'serious',
+      );
+      expect(severe, `axe-core violations on ${label}`).toEqual([]);
+    };
+
+    const touchSwipe = async (locator: ReturnType<typeof page.locator>, dx: number) => {
+      await page
+        .waitForFunction(() => !document.documentElement.matches(':active-view-transition'))
+        .catch(() => undefined);
+      await locator.scrollIntoViewIfNeeded();
+      const box = await locator.boundingBox();
+      if (!box) throw new Error('Expected swipeable element to have a bounding box');
+      const cdp = await page.context().newCDPSession(page);
+      const startX =
+        dx > 0
+          ? box.x + Math.min(60, box.width * 0.2)
+          : box.x + box.width - Math.min(60, box.width * 0.2);
+      const y = Math.min(Math.max(box.y + Math.min(box.height / 2, 90), 100), 740);
+      const steps = 10;
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: startX, y, id: 1 }],
+      });
+      for (let i = 1; i <= steps; i++) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: startX + (dx * i) / steps, y, id: 1 }],
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+      await cdp.detach();
+    };
+
+    // 1. Today view: More actions button opens the swipe tray cleanly with Move & Skip and no page overflow
+    const moreBtn = page.locator('button[aria-label^="More actions for "]').first();
+    await expect(moreBtn).toBeVisible();
+    await moreBtn.click();
+    await expect(moreBtn).toHaveAttribute('aria-expanded', 'true');
+    const trayGroup = page.getByRole('group', { name: 'Row actions' }).first();
+    await expect(trayGroup.getByRole('button', { name: /^Move / })).toBeVisible();
+    await expect(trayGroup.getByRole('button', { name: /^Skip / })).toBeVisible();
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(hasOverflow).toBe(false);
+    // Close tray via toggle and wait for smooth scroll to settle at rest
+    await moreBtn.click();
+    await expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
+
+    const firstTrack = page.locator('.rs-swipe-track[data-has-leading="true"]').first();
+    await expect(firstTrack).toBeVisible();
+    await expect
+      .poll(() =>
+        firstTrack.evaluate((el) => Math.abs(el.scrollLeft - el.clientWidth)),
+      )
+      .toBeLessThanOrEqual(2);
+
+    // Rightward touch swipe on the first pending card completes ONLY that 1 task
+    await touchSwipe(firstTrack, 280);
+    const undoBtn = page.locator('button[aria-label^="Undo:"]').first();
+    await expect(undoBtn).toBeVisible();
+    await expect(page.locator('button[aria-label^="Undo:"]')).toHaveCount(1);
+    await undoBtn.click();
+    await expect(page.locator('button[aria-label^="Undo:"]')).toHaveCount(0);
+
+    // Regression: opening a Today task card and returning must NOT auto-complete any task
+    await page.locator('button.rs-card-trigger').first().click();
+    const detailRegion = page.getByRole('region', { name: /Task details for / });
+    await expect(detailRegion).toBeVisible();
+    expect(await detailRegion.evaluate((el) => el.style.transform)).toBe('');
+    await page.getByRole('button', { name: 'Go back' }).click();
+    await expect(page.getByRole('heading', { name: /^Scheduled \(/ })).toBeVisible();
+    await expect(page.locator('button[aria-label^="Undo:"]')).toHaveCount(0);
+
+    await assertZeroSevereAxe('Mobile Today swipe flows');
+
+    // 2. Plan -> Month view: 3-pane period pager advances on swipe-left and returns on swipe-right
+    const modeNav = page.getByRole('navigation', { name: 'App mode' });
+    await modeNav.getByRole('button', { name: 'Plan' }).click();
+    await page.getByRole('tab', { name: 'Month' }).click();
+    await expect(page.getByRole('region', { name: 'Monthly schedule' })).toBeVisible();
+
+    const monthHeading = page.locator('main h2').first();
+    const initialMonthLabel = (await monthHeading.textContent())?.trim() ?? '';
+    const monthPager = page.locator('[data-period-pager="true"]').first();
+    await expect(monthPager).toBeVisible();
+
+    await touchSwipe(monthPager, -260);
+    await expect(monthHeading).not.toHaveText(initialMonthLabel);
+
+    await expect
+      .poll(() =>
+        monthPager.evaluate((el) => Math.abs(el.scrollLeft - el.clientWidth)),
+      )
+      .toBeLessThanOrEqual(2);
+    await touchSwipe(monthPager, 260);
+    await expect(monthHeading).toHaveText(initialMonthLabel);
+
+    await assertZeroSevereAxe('Mobile Month period pager');
+
+    // 3. Move modal: jump back to Today's week (since returning to Dec 2026 sets week to Nov 30) and swipe MoveMiniCalendar
+    await page
+      .locator('[aria-label="Mobile quick navigation"]')
+      .getByRole('button', { name: 'Today', exact: true })
+      .click();
+    await page.getByRole('tab', { name: 'Week' }).click();
+    const firstMoveBtn = page.locator('button[aria-label^="Move "]').first();
+    await firstMoveBtn.click();
+    const miniCal = page.getByLabel('Visual move date calendar');
+    await expect(miniCal).toBeVisible();
+    const miniMonthText = miniCal.locator('div.mb-2 span').first();
+    const initialMiniMonth = (await miniMonthText.textContent())?.trim() ?? '';
+    const miniPager = miniCal.locator('[data-period-pager="true"]').first();
+    await expect(miniPager).toBeVisible();
+
+    await touchSwipe(miniPager, -220);
+    await expect(miniMonthText).not.toHaveText(initialMiniMonth);
+
+    // 4. MobilePageShell has no custom inline transform style and returns cleanly via Go back
+    const moveRegion = page.getByRole('region', { name: /Move / });
+    const inlineTransform = await moveRegion.evaluate((el) => el.style.transform);
+    expect(inlineTransform).toBe('');
+    await page.getByRole('button', { name: 'Go back' }).click();
+    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+  });
 });

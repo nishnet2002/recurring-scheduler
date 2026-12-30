@@ -7,11 +7,13 @@ import {
   ChevronRight,
   Clock,
   FastForward,
+  MoreHorizontal,
   RotateCcw,
   Sparkles,
   StickyNote,
 } from 'lucide-react';
 import { formatCadenceLabel } from '../data/seedData';
+import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   ClassMetadata,
   ScheduleSettings,
@@ -24,6 +26,7 @@ import type { PlanTabId } from '../utils/mobileRoute';
 import type { TaskAttention } from '../utils/taskAttention';
 import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 import { EffortGauge } from './EffortGauge';
+import { SwipeActionRow } from './SwipeActionRow';
 
 interface TodayFocusViewProps {
   todayIso: string;
@@ -62,6 +65,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
   onOpenPastDue,
   onOpenPlan,
 }) => {
+  const isMobile = useIsMobile();
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const classMap = React.useMemo(
     () => new Map(classes.map((c) => [c.classCode, c])),
@@ -82,6 +86,19 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
           );
         }),
     [occurrences, todayIso, taskMap],
+  );
+
+  const todayPendingOccurrences = React.useMemo(
+    () => todayOccurrences.filter((o) => o.status === 'pending'),
+    [todayOccurrences],
+  );
+  const todayCompletedOccurrences = React.useMemo(
+    () => todayOccurrences.filter((o) => o.status === 'completed'),
+    [todayOccurrences],
+  );
+  const todaySkippedOccurrences = React.useMemo(
+    () => todayOccurrences.filter((o) => o.status === 'skipped'),
+    [todayOccurrences],
   );
 
   const nextThreeEnd = addDays(todayIso, 3);
@@ -185,9 +202,14 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
           className="overflow-hidden rounded-2xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rs-warning-border)] px-4 py-3 sm:px-5">
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--rs-warning-ink)]">
-              <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Overdue ({overdueOccurrences.length})</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--rs-warning-ink)]">
+                <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>Overdue ({overdueOccurrences.length})</span>
+              </div>
+              <span className="text-[11px] font-medium text-[var(--rs-warning-ink)] opacity-80 sm:hidden">
+                Swipe → done · ← move/skip
+              </span>
             </div>
             <button
               type="button"
@@ -204,66 +226,110 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
               if (!task) return null;
               const cls = classMap.get(task.classCode);
               return (
-                <li
-                  key={occ.occurrenceId}
-                  className="rs-task-row flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors sm:px-5"
-                >
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
-                    <CategoryCircle
-                      classMeta={cls}
-                      classCode={task.classCode}
-                      size="md"
-                      className="mt-0.5"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <button
-                        type="button"
-                        onClick={() => onSelectTask(task.id, occ.occurrenceId)}
-                        className="rs-card-trigger rs-card-title block max-w-full cursor-pointer truncate text-left text-base font-semibold text-[var(--rs-ink)]"
-                      >
-                        {task.label}
-                      </button>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-                        <CategoryBadge
-                          classMeta={cls}
-                          classCode={task.classCode}
-                          size="xs"
-                          hideDot
-                        />
-                        <span className="font-medium text-[var(--rs-danger-ink)]">
-                          Was due {formatShortDate(occ.scheduledDate)}
-                        </span>
+                <li key={occ.occurrenceId}>
+                  <SwipeActionRow
+                    enabled={isMobile}
+                    leadingAction={{
+                      label: 'Done',
+                      tone: 'success',
+                      icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
+                      onCommit: () => onToggleComplete(occ),
+                      dismissOnCommit: true,
+                    }}
+                    trailingActions={[
+                      {
+                        id: 'move',
+                        label: 'Move',
+                        ariaLabel: `Move ${task.id} from ${occ.scheduledDate}`,
+                        icon: <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />,
+                        tone: 'accent',
+                        onClick: () => onOpenMoveModal(occ),
+                      },
+                      {
+                        id: 'skip',
+                        label: 'Skip',
+                        ariaLabel: `Skip ${task.label}`,
+                        icon: <FastForward className="h-4 w-4" aria-hidden="true" />,
+                        tone: 'warning',
+                        onClick: () => onRequestSkip(occ),
+                      },
+                    ]}
+                  >
+                    {({ isTrailingOpen, toggleTrailing, swipeEnabled }) => (
+                      <div className="rs-task-row flex flex-wrap items-center justify-between gap-3 bg-[var(--rs-surface)] px-4 py-3 transition-colors sm:px-5">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <CategoryCircle
+                            classMeta={cls}
+                            classCode={task.classCode}
+                            size="md"
+                            className="mt-0.5"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <button
+                              type="button"
+                              onClick={() => onSelectTask(task.id, occ.occurrenceId)}
+                              className="rs-card-trigger rs-card-title block max-w-full cursor-pointer truncate text-left text-base font-semibold text-[var(--rs-ink)]"
+                            >
+                              {task.label}
+                            </button>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                              <CategoryBadge
+                                classMeta={cls}
+                                classCode={task.classCode}
+                                size="xs"
+                                hideDot
+                              />
+                              <span className="font-medium text-[var(--rs-danger-ink)]">
+                                Was due {formatShortDate(occ.scheduledDate)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onToggleComplete(occ)}
+                            className="rs-btn-done inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            Done
+                          </button>
+                          {swipeEnabled ? (
+                            <button
+                              type="button"
+                              onClick={toggleTrailing}
+                              aria-label={`More actions for ${task.label}`}
+                              aria-expanded={isTrailingOpen}
+                              className="rs-btn-secondary inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg px-2 py-1.5"
+                            >
+                              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => onOpenMoveModal(occ)}
+                                title={`Move ${task.label}`}
+                                aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
+                                className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+                              >
+                                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                Move
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onRequestSkip(occ)}
+                                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
+                              >
+                                <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                                Skip
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => onToggleComplete(occ)}
-                      className="rs-btn-done inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Done
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenMoveModal(occ)}
-                      title={`Move ${task.label}`}
-                      aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
-                      className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
-                    >
-                      <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                      Move
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onRequestSkip(occ)}
-                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
-                    >
-                      <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-                      Skip
-                    </button>
-                  </div>
+                    )}
+                  </SwipeActionRow>
                 </li>
               );
             })}
@@ -285,11 +351,16 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
 
       {/* Scheduled Tasks */}
       <section aria-label="Today's scheduled tasks" className="space-y-3">
-        <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
           <h3 className="text-xs font-semibold tracking-wide text-[var(--rs-ink-muted)] uppercase">
             Scheduled ({todayActiveCount}
             {todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''})
           </h3>
+          {todayOccurrences.some((o) => o.status !== 'skipped') && (
+            <span className="text-[11px] font-medium text-[var(--rs-ink-muted)] sm:hidden">
+              Swipe → done · ← move/skip
+            </span>
+          )}
         </div>
 
         {todayOccurrences.length === 0 ? (
@@ -316,160 +387,228 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
           </div>
         ) : (
           <div className="space-y-2.5">
-            {todayOccurrences.map((occ) => {
-              const task = taskMap.get(occ.taskId);
-              if (!task) return null;
-              const cls = classMap.get(task.classCode);
-              const isCompleted = occ.status === 'completed';
-              const isSkipped = occ.status === 'skipped';
-              const attention = taskAttentionMap?.get(task.id);
+            {([
+              ['pending', todayPendingOccurrences],
+              ['completed', todayCompletedOccurrences],
+              ['skipped', todaySkippedOccurrences],
+            ] as const).map(([groupKey, groupOccs]) =>
+              groupOccs.length === 0 ? null : (
+                <div key={groupKey} className="space-y-2.5">
+                  {groupOccs.map((occ) => {
+                    const task = taskMap.get(occ.taskId);
+                    if (!task) return null;
+                    const cls = classMap.get(task.classCode);
+                    const isCompleted = occ.status === 'completed';
+                    const isSkipped = occ.status === 'skipped';
+                    const attention = taskAttentionMap?.get(task.id);
 
-              return (
-                <article
-                  key={occ.occurrenceId}
-                  data-status={occ.status}
-                  className={`rs-task-card rs-surface-card flex flex-col gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-start sm:justify-between ${
-                    isCompleted
-                      ? 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)]'
-                      : isSkipped
-                        ? 'border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] opacity-80'
-                        : 'border-[var(--rs-border)] bg-[var(--rs-surface)] shadow-[var(--rs-shadow-xs)]'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start gap-3">
-                      <CategoryCircle
-                        classMeta={cls}
-                        classCode={task.classCode}
-                        size="lg"
-                        status={occ.status}
-                        className="mt-0.5"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <button
-                          type="button"
-                          onClick={() => onSelectTask(task.id, occ.occurrenceId)}
-                          title={`View details & history for ${task.label}`}
-                          className={`rs-card-trigger rs-card-title block max-w-full cursor-pointer text-left text-lg font-semibold leading-snug tracking-[-0.015em] ${
-                            isCompleted
-                              ? 'text-[var(--rs-success-ink)] line-through'
-                              : isSkipped
-                                ? 'text-[var(--rs-ink-muted)] line-through'
-                                : 'text-[var(--rs-ink)]'
-                          }`}
-                        >
-                          {task.label}
-                        </button>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <CategoryBadge classMeta={cls} classCode={task.classCode} hideDot />
-                          <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
-                            {formatCadenceLabel(
-                              task.cadenceType,
-                              task.intervalDays,
-                              task.nthWeekdayRule,
-                              task.recurrenceMode,
-                            )}{' '}
-                            · {task.effortWeight} pt{task.effortWeight === 1 ? '' : 's'}
-                          </span>
-                          {attention?.isAtRisk && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
-                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                              {attention.consecutiveMisses}× missed
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {task.checklist && task.checklist.length > 0 && !isSkipped && (
-                      <ul className="mt-3 ml-[3.25rem] divide-y divide-[var(--rs-border)] border-t border-[var(--rs-border)] pt-1.5">
-                        {task.checklist.map((step) => {
-                          const checked = (occ.completedChecklistIds ?? []).includes(step.id);
-                          return (
-                            <li key={step.id}>
-                              <label className="flex min-h-9 cursor-pointer select-none touch-manipulation items-center gap-2.5 rounded-md px-1 py-1.5 text-xs text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]">
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  disabled={!onToggleChecklistItem}
-                                  onChange={() => onToggleChecklistItem?.(occ, step.id)}
-                                  className="h-4 w-4 shrink-0 rounded border-[var(--rs-border-strong)]"
-                                />
-                                <span
-                                  className={
-                                    checked ? 'text-[var(--rs-ink-muted)] line-through' : ''
-                                  }
-                                >
-                                  {step.text}
-                                </span>
-                              </label>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-
-                    {occ.note && (
-                      <p className="mt-2 ml-[3.25rem] inline-flex items-center gap-1.5 text-xs text-[var(--rs-ink-secondary)]">
-                        <StickyNote
-                          className="h-3.5 w-3.5 shrink-0 text-[var(--rs-accent-text)]"
-                          aria-hidden="true"
-                        />
-                        <span>{occ.note}</span>
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-[3.25rem] sm:pl-0">
-                    {!isSkipped && (
-                      <button
-                        type="button"
-                        onClick={() => onToggleComplete(occ)}
-                        className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+                    return (
+                      <SwipeActionRow
+                        key={occ.occurrenceId}
+                        enabled={isMobile && !isSkipped}
+                        className="rounded-xl"
+                        leadingAction={
                           isCompleted
-                            ? 'border border-[var(--rs-success-border)] bg-[var(--rs-surface)] text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]'
-                            : 'rs-btn-done'
-                        }`}
+                            ? {
+                                label: 'Undo',
+                                tone: 'accent',
+                                icon: <RotateCcw className="h-4 w-4" aria-hidden="true" />,
+                                onCommit: () => onToggleComplete(occ),
+                                dismissOnCommit: false,
+                              }
+                            : {
+                                label: 'Done',
+                                tone: 'success',
+                                icon: <CheckCircle2 className="h-4 w-4" aria-hidden="true" />,
+                                onCommit: () => onToggleComplete(occ),
+                                dismissOnCommit: false,
+                              }
+                        }
+                        trailingActions={
+                          !isCompleted && !isSkipped
+                            ? [
+                                {
+                                  id: 'move',
+                                  label: 'Move',
+                                  ariaLabel: `Move ${task.label}`,
+                                  icon: <ArrowRightLeft className="h-4 w-4" aria-hidden="true" />,
+                                  tone: 'accent',
+                                  onClick: () => onOpenMoveModal(occ),
+                                },
+                                {
+                                  id: 'skip',
+                                  label: 'Skip',
+                                  ariaLabel: `Skip ${task.label}`,
+                                  icon: <FastForward className="h-4 w-4" aria-hidden="true" />,
+                                  tone: 'warning',
+                                  onClick: () => onRequestSkip(occ),
+                                },
+                              ]
+                            : undefined
+                        }
                       >
-                        {isCompleted ? (
-                          <>
-                            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                            Undo
-                          </>
-                        ) : (
-                          <>
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            Mark Done
-                          </>
+                        {({ isTrailingOpen, toggleTrailing, swipeEnabled }) => (
+                          <article
+                            data-status={occ.status}
+                            className={`rs-task-card rs-surface-card flex flex-col gap-3 rounded-xl border p-4 transition-colors sm:flex-row sm:items-start sm:justify-between ${
+                              isCompleted
+                                ? 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)]'
+                                : isSkipped
+                                  ? 'border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] opacity-80'
+                                  : 'border-[var(--rs-border)] bg-[var(--rs-surface)] shadow-[var(--rs-shadow-xs)]'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start gap-3">
+                                <CategoryCircle
+                                  classMeta={cls}
+                                  classCode={task.classCode}
+                                  size="lg"
+                                  status={occ.status}
+                                  className="mt-0.5"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectTask(task.id, occ.occurrenceId)}
+                                    title={`View details & history for ${task.label}`}
+                                    className={`rs-card-trigger rs-card-title block max-w-full cursor-pointer text-left text-lg font-semibold leading-snug tracking-[-0.015em] ${
+                                      isCompleted
+                                        ? 'text-[var(--rs-success-ink)] line-through'
+                                        : isSkipped
+                                          ? 'text-[var(--rs-ink-muted)] line-through'
+                                          : 'text-[var(--rs-ink)]'
+                                    }`}
+                                  >
+                                    {task.label}
+                                  </button>
+                                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                    <CategoryBadge classMeta={cls} classCode={task.classCode} hideDot />
+                                    <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                                      {formatCadenceLabel(
+                                        task.cadenceType,
+                                        task.intervalDays,
+                                        task.nthWeekdayRule,
+                                        task.recurrenceMode,
+                                      )}{' '}
+                                      · {task.effortWeight} pt{task.effortWeight === 1 ? '' : 's'}
+                                    </span>
+                                    {attention?.isAtRisk && (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                                        {attention.consecutiveMisses}× missed
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {task.checklist && task.checklist.length > 0 && !isSkipped && (
+                                <ul className="mt-3 ml-[3.25rem] divide-y divide-[var(--rs-border)] border-t border-[var(--rs-border)] pt-1.5">
+                                  {task.checklist.map((step) => {
+                                    const checked = (occ.completedChecklistIds ?? []).includes(step.id);
+                                    return (
+                                      <li key={step.id}>
+                                        <label className="flex min-h-9 cursor-pointer select-none touch-manipulation items-center gap-2.5 rounded-md px-1 py-1.5 text-xs text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]">
+                                          <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            disabled={!onToggleChecklistItem}
+                                            onChange={() => onToggleChecklistItem?.(occ, step.id)}
+                                            className="h-4 w-4 shrink-0 rounded border-[var(--rs-border-strong)]"
+                                          />
+                                          <span
+                                            className={
+                                              checked ? 'text-[var(--rs-ink-muted)] line-through' : ''
+                                            }
+                                          >
+                                            {step.text}
+                                          </span>
+                                        </label>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+
+                              {occ.note && (
+                                <p className="mt-2 ml-[3.25rem] inline-flex items-center gap-1.5 text-xs text-[var(--rs-ink-secondary)]">
+                                  <StickyNote
+                                    className="h-3.5 w-3.5 shrink-0 text-[var(--rs-accent-text)]"
+                                    aria-hidden="true"
+                                  />
+                                  <span>{occ.note}</span>
+                                </p>
+                              )}
+                            </div>
+
+                            <div className="flex shrink-0 flex-wrap items-center gap-1.5 pl-[3.25rem] sm:pl-0">
+                              {!isSkipped && (
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleComplete(occ)}
+                                  className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold ${
+                                    isCompleted
+                                      ? 'border border-[var(--rs-success-border)] bg-[var(--rs-surface)] text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]'
+                                      : 'rs-btn-done'
+                                  }`}
+                                >
+                                  {isCompleted ? (
+                                    <>
+                                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                                      Undo
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                      Mark Done
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                              {!isCompleted && !isSkipped && (
+                                swipeEnabled ? (
+                                  <button
+                                    type="button"
+                                    onClick={toggleTrailing}
+                                    aria-label={`More actions for ${task.label}`}
+                                    aria-expanded={isTrailingOpen}
+                                    className="rs-btn-secondary inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg px-2 py-1.5"
+                                  >
+                                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => onOpenMoveModal(occ)}
+                                      title={`Move ${task.label}`}
+                                      aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
+                                      className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                                    >
+                                      <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                      Move
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => onRequestSkip(occ)}
+                                      className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
+                                    >
+                                      <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                                      Skip
+                                    </button>
+                                  </>
+                                )
+                              )}
+                            </div>
+                          </article>
                         )}
-                      </button>
-                    )}
-                    {!isCompleted && !isSkipped && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => onOpenMoveModal(occ)}
-                          title={`Move ${task.label}`}
-                          aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
-                          className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                        >
-                          <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                          Move
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onRequestSkip(occ)}
-                          className="inline-flex min-h-10 cursor-pointer items-center gap-1 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
-                        >
-                          <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-                          Skip
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+                      </SwipeActionRow>
+                    );
+                  })}
+                </div>
+              ),
+            )}
           </div>
         )}
       </section>

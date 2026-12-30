@@ -1098,6 +1098,92 @@
     }
   }
 
+  /* Typed directional View Transitions for tap-initiated mobile drill-in/out */
+  @keyframes rs-vt-slide-from-right {
+    from {
+      transform: translate3d(100%, 0, 0);
+      box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+      box-shadow: -8px 0 24px rgb(0 0 0 / 0);
+    }
+  }
+
+  @keyframes rs-vt-slide-to-right {
+    from {
+      transform: translate3d(0, 0, 0);
+      box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);
+    }
+    to {
+      transform: translate3d(100%, 0, 0);
+      box-shadow: -8px 0 24px rgb(0 0 0 / 0);
+    }
+  }
+
+  @keyframes rs-vt-parallax-out {
+    from {
+      transform: translate3d(0, 0, 0);
+      filter: brightness(1);
+    }
+    to {
+      transform: translate3d(-20%, 0, 0);
+      filter: brightness(0.9);
+    }
+  }
+
+  @keyframes rs-vt-parallax-in {
+    from {
+      transform: translate3d(-20%, 0, 0);
+      filter: brightness(0.9);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+      filter: brightness(1);
+    }
+  }
+
+  html:active-view-transition .mobile-page-enter {
+    animation: none;
+  }
+
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html:active-view-transition-type(drill-in)::view-transition-old(root) {
+    z-index: 1;
+    animation-name: rs-vt-parallax-out;
+  }
+
+  html:active-view-transition-type(drill-in)::view-transition-new(root) {
+    z-index: 2;
+    animation-name: rs-vt-slide-from-right;
+  }
+
+  html:active-view-transition-type(drill-out)::view-transition-old(root) {
+    z-index: 2;
+    animation-name: rs-vt-slide-to-right;
+  }
+
+  html:active-view-transition-type(drill-out)::view-transition-new(root) {
+    z-index: 1;
+    animation-name: rs-vt-parallax-in;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(root),
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none !important;
+    }
+  }
+
   /* Native top-layer dialog & drawer animations (Modern Web Guidance) */
   dialog.rs-modal {
     opacity: 0;
@@ -1411,5 +1497,114 @@
     .rs-week-action-label {
       display: inline;
     }
+  }
+
+  /* Native CSS Scroll Snap swipeable task rows (Today & Catch-Up) */
+  .rs-swipe-row {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .rs-swipe-row.is-dismissing {
+    pointer-events: none;
+  }
+
+  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track {
+    display: grid;
+    overflow-x: auto;
+    overflow-y: clip;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: none;
+    scrollbar-width: none;
+  }
+
+  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track[data-has-leading="true"][data-has-trailing="true"] {
+    grid-template-columns: 100% 100% max-content;
+  }
+
+  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track[data-has-leading="true"][data-has-trailing="false"] {
+    grid-template-columns: 100% 100%;
+  }
+
+  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track[data-has-leading="false"][data-has-trailing="true"] {
+    grid-template-columns: 100% max-content;
+  }
+
+  .rs-swipe-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rs-swipe-leading {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-inline: 1.25rem;
+  }
+
+  .rs-swipe-leading-badge {
+    margin-inline-start: auto;
+    transition: scale 160ms ease-out;
+  }
+
+  .rs-swipe-leading.is-armed .rs-swipe-leading-badge {
+    scale: 1.12;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .rs-swipe-leading.is-armed .rs-swipe-leading-badge {
+      scale: 1;
+    }
+  }
+
+  .rs-swipe-content {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-width: 0;
+  }
+
+  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-content {
+    scroll-initial-target: nearest;
+  }
+
+  .rs-swipe-trailing {
+    scroll-snap-align: end;
+    scroll-snap-stop: always;
+    display: flex;
+    align-items: stretch;
+  }
+
+  /* Native 3-pane CSS Scroll Snap period pager (Week, Month, MoveMiniCalendar) */
+  .rs-period-pager {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    overflow-x: auto;
+    overflow-y: clip;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: none;
+    scrollbar-width: none;
+  }
+
+  .rs-period-pager::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rs-period-pane {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-width: 0;
+  }
+
+  .rs-period-pane-preview {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .rs-period-pane-preview-inner {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
   }
 }
