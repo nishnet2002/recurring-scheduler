@@ -1,11 +1,11 @@
 import React from 'react';
-import { ArrowRight, Sparkles, Undo2, X } from 'lucide-react';
+import { ArrowRight, Sparkles, Undo2 } from 'lucide-react';
 import { getDefaultClassColor } from '../data/seedData';
 import type { ClassMetadata } from '../types/schedule';
 import { formatShortDate } from '../utils/dates';
 import type { RebalanceDiffReport } from '../utils/rebalanceDiff';
 import { CategoryBadge } from './CategoryBadge';
-import { NativeDialog } from './NativeDialog';
+import { ResponsiveOverlay } from './ResponsiveOverlay';
 
 interface RebalanceDiffModalProps {
   report: RebalanceDiffReport | null;
@@ -14,6 +14,7 @@ interface RebalanceDiffModalProps {
   canUndo: boolean;
   onUndo: () => void;
   onClose: () => void;
+  asPage?: boolean;
 }
 
 /**
@@ -27,50 +28,59 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
   canUndo,
   onUndo,
   onClose,
+  asPage,
 }) => {
-  const titleId = React.useId();
   if (!isOpen || !report) return null;
 
   const classMap = new Map(classes.map((c) => [c.classCode, c]));
   const previewChanges = report.changes.slice(0, 40);
 
-  return (
-    <NativeDialog
-      isOpen={isOpen}
-      onClose={onClose}
-      ariaLabelledBy={titleId}
-      maxWidthClass="max-w-lg"
-    >
-      <div
-        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3.5 backdrop-blur-xs sm:px-5"
-        style={{ backgroundColor: 'var(--rs-header-glass)' }}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <Sparkles
-            className="h-5 w-5 shrink-0 text-[var(--rs-accent-text)]"
-            aria-hidden="true"
-          />
-          <div className="min-w-0">
-            <h1
-              id={titleId}
-              className="truncate text-base font-semibold text-[var(--rs-ink)]"
-            >
-              What Changed
-            </h1>
-            <p className="truncate text-xs text-[var(--rs-ink-muted)]">{report.title}</p>
-          </div>
-        </div>
+  const footer = (
+    <div className="flex w-full items-center justify-between gap-2">
+      {canUndo ? (
         <button
           type="button"
-          onClick={onClose}
-          aria-label="Close rebalance summary"
-          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
+          onClick={() => {
+            onUndo();
+            onClose();
+          }}
+          className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
         >
-          <X className="h-5 w-5" aria-hidden="true" />
+          <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+          Undo Rebalance
         </button>
-      </div>
+      ) : (
+        <span />
+      )}
+      <button
+        type="button"
+        onClick={onClose}
+        className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold"
+      >
+        Done
+      </button>
+    </div>
+  );
 
-      <div className="space-y-3 p-4 sm:p-5">
+  return (
+    <ResponsiveOverlay
+      isOpen={isOpen}
+      onClose={onClose}
+      title="What Changed"
+      subtitle={report.title}
+      ariaLabel="Rebalance summary"
+      closeButtonLabel="Close rebalance summary"
+      headerIcon={
+        <Sparkles
+          className="h-5 w-5 shrink-0 text-[var(--rs-accent-text)]"
+          aria-hidden="true"
+        />
+      }
+      maxWidthClass="max-w-lg"
+      footer={footer}
+      asPage={asPage}
+    >
+      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="tabular-nums rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2.5 py-0.5 font-semibold text-[var(--rs-accent-soft-ink)]">
             {report.movedCount} moved
@@ -160,34 +170,6 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
           </p>
         )}
       </div>
-
-      <div
-        className="sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5"
-        style={{ backgroundColor: 'var(--rs-surface-subtle)' }}
-      >
-        {canUndo ? (
-          <button
-            type="button"
-            onClick={() => {
-              onUndo();
-              onClose();
-            }}
-            className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-          >
-            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Undo Rebalance
-          </button>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          onClick={onClose}
-          className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold"
-        >
-          Done
-        </button>
-      </div>
-    </NativeDialog>
+    </ResponsiveOverlay>
   );
 };

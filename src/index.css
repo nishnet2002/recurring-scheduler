@@ -987,16 +987,16 @@
     outline-offset: 2px;
   }
 
-  :where(button, [role="button"], [role="tab"], [role="radio"]) {
-    transition:
-      background-color 150ms ease,
-      border-color 150ms ease,
-      color 150ms ease,
-      box-shadow 150ms ease,
-      opacity 150ms ease;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
+    :where(button, [role="button"], [role="tab"], [role="radio"]) {
+      transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease,
+        box-shadow 150ms ease,
+        opacity 150ms ease;
+    }
+
     :where(button:not(:disabled):not(.rs-card-trigger), [role="button"]:not([aria-disabled="true"])):active {
       scale: 0.985;
     }
@@ -1063,23 +1063,6 @@
     border-radius: 9999px;
   }
 
-  /* Hover-revealed secondary actions stay accessible via focus & touch */
-  .rs-reveal-actions {
-    opacity: 0.72;
-    transition: opacity 150ms ease;
-  }
-
-  .rs-card:hover .rs-reveal-actions,
-  .rs-card:focus-within .rs-reveal-actions {
-    opacity: 1;
-  }
-
-  @media (hover: none) {
-    .rs-reveal-actions {
-      opacity: 1;
-    }
-  }
-
   /* Mobile page entry motion (fallback only for browsers without typed View Transitions) */
   @supports not (selector(:active-view-transition-type(drill-in))) {
     @keyframes mobilePageIn {
@@ -1104,22 +1087,22 @@
   @keyframes rs-vt-slide-from-right {
     from {
       transform: translate3d(100%, 0, 0);
-      box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);
+      box-shadow: var(--rs-shadow-lg);
     }
     to {
       transform: translate3d(0, 0, 0);
-      box-shadow: -8px 0 24px rgb(0 0 0 / 0);
+      box-shadow: none;
     }
   }
 
   @keyframes rs-vt-slide-to-right {
     from {
       transform: translate3d(0, 0, 0);
-      box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);
+      box-shadow: var(--rs-shadow-lg);
     }
     to {
       transform: translate3d(100%, 0, 0);
-      box-shadow: -8px 0 24px rgb(0 0 0 / 0);
+      box-shadow: none;
     }
   }
 
@@ -1292,7 +1275,12 @@
     background-color: var(--rs-surface);
     border: 1px solid var(--rs-border-strong);
     color: var(--rs-ink);
-    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rs-input {
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
   }
 
   .rs-input:hover:not(:disabled) {
@@ -1508,24 +1496,14 @@
   }
 
   .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track {
+    position: relative;
     display: grid;
+    grid-template-columns: 100% 100%;
     overflow-x: auto;
     overflow-y: clip;
     scroll-snap-type: x mandatory;
     overscroll-behavior-x: none;
     scrollbar-width: none;
-  }
-
-  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track[data-has-leading="true"][data-has-trailing="true"] {
-    grid-template-columns: 100% 100% max-content;
-  }
-
-  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track[data-has-leading="true"][data-has-trailing="false"] {
-    grid-template-columns: 100% 100%;
-  }
-
-  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track[data-has-leading="false"][data-has-trailing="true"] {
-    grid-template-columns: 100% max-content;
   }
 
   .rs-swipe-track::-webkit-scrollbar {
@@ -1543,16 +1521,15 @@
 
   .rs-swipe-leading-badge {
     margin-inline-start: auto;
-    transition: scale 160ms ease-out;
   }
 
-  .rs-swipe-leading.is-armed .rs-swipe-leading-badge {
-    scale: 1.12;
-  }
+  @media (prefers-reduced-motion: no-preference) {
+    .rs-swipe-leading-badge {
+      transition: scale 160ms ease-out;
+    }
 
-  @media (prefers-reduced-motion: reduce) {
     .rs-swipe-leading.is-armed .rs-swipe-leading-badge {
-      scale: 1;
+      scale: 1.12;
     }
   }
 
@@ -1564,13 +1541,6 @@
 
   .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-content {
     scroll-initial-target: nearest;
-  }
-
-  .rs-swipe-trailing {
-    scroll-snap-align: end;
-    scroll-snap-stop: always;
-    display: flex;
-    align-items: stretch;
   }
 
   /* Native 3-pane CSS Scroll Snap period pager (Week, Month, MoveMiniCalendar) */

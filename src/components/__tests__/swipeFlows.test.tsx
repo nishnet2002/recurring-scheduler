@@ -10,10 +10,11 @@ import {
   runDirectionalViewTransition,
   supportsDirectionalViewTransitions,
 } from '../../utils/viewTransitions';
-import { MonthPeriodPreview, WeekPeriodPreview } from '../CalendarPeriodPreview';
 import { MobilePageShell } from '../MobilePageShell';
+import { MonthCalendar } from '../MonthCalendar';
 import { SwipeActionRow } from '../SwipeActionRow';
 import { SwipePeriodPager } from '../SwipePeriodPager';
+import { WeeklyCalendar } from '../WeeklyCalendar';
 
 const START_DATE = '2026-12-14';
 const tasks = createSeedTasks(START_DATE);
@@ -40,7 +41,7 @@ const sampleOccurrences: TaskOccurrence[] = [
 ];
 
 describe('native swipe flows', () => {
-  it('renders MobilePageShell without custom swipe drag overlays or inline transforms', () => {
+  it('renders MobilePageShell with top-level header/main landmarks and no custom swipe drag overlays', () => {
     const html = renderToStaticMarkup(
       <MobilePageShell title="Task Details" ariaLabel="Task details page" onBack={vi.fn()}>
         <p>Page body</p>
@@ -49,6 +50,8 @@ describe('native swipe flows', () => {
 
     expect(html).toContain('aria-label="Go back"');
     expect(html).toContain('mobile-page-enter');
+    expect(html).toContain('<header');
+    expect(html).toContain('<main');
     expect(html).not.toContain('fixed inset-0 z-');
     expect(html).not.toContain('translate3d(');
     expect(html).not.toContain('from-black/15');
@@ -106,7 +109,7 @@ describe('native swipe flows', () => {
     }
   });
 
-  it('renders SwipeActionRow directly when disabled and with leading/trailing lanes when enabled', () => {
+  it('renders SwipeActionRow directly when disabled and with leading commit lane when enabled', () => {
     const disabledHtml = renderToStaticMarkup(
       <SwipeActionRow
         enabled={false}
@@ -116,16 +119,6 @@ describe('native swipe flows', () => {
           icon: <span>check</span>,
           onCommit: vi.fn(),
         }}
-        trailingActions={[
-          {
-            id: 'move',
-            label: 'Move',
-            ariaLabel: 'Move task',
-            icon: <span>move</span>,
-            tone: 'accent',
-            onClick: vi.fn(),
-          },
-        ]}
       >
         {({ swipeEnabled }) => <div>{swipeEnabled ? 'swipe-on' : 'swipe-off'}</div>}
       </SwipeActionRow>,
@@ -142,24 +135,6 @@ describe('native swipe flows', () => {
           icon: <span>check</span>,
           onCommit: vi.fn(),
         }}
-        trailingActions={[
-          {
-            id: 'move',
-            label: 'Move',
-            ariaLabel: 'Move task',
-            icon: <span>move</span>,
-            tone: 'accent',
-            onClick: vi.fn(),
-          },
-          {
-            id: 'skip',
-            label: 'Skip',
-            ariaLabel: 'Skip task',
-            icon: <span>skip</span>,
-            tone: 'warning',
-            onClick: vi.fn(),
-          },
-        ]}
       >
         {({ swipeEnabled }) => <div>{swipeEnabled ? 'swipe-on' : 'swipe-off'}</div>}
       </SwipeActionRow>,
@@ -167,10 +142,7 @@ describe('native swipe flows', () => {
     expect(enabledHtml).toContain('swipe-on');
     expect(enabledHtml).toContain('rs-swipe-track');
     expect(enabledHtml).toContain('data-has-leading="true"');
-    expect(enabledHtml).toContain('data-has-trailing="true"');
-    expect(enabledHtml).toContain('inert=""');
-    expect(enabledHtml).toContain('aria-label="Move task"');
-    expect(enabledHtml).toContain('aria-label="Skip task"');
+    expect(enabledHtml).not.toContain('rs-swipe-trailing');
   });
 
   it('renders SwipePeriodPager children directly when disabled or in SSR', () => {
@@ -210,9 +182,9 @@ describe('native swipe flows', () => {
     expect(ssrEnabledHtml).not.toContain('data-period-pager');
   });
 
-  it('renders non-interactive WeekPeriodPreview and MonthPeriodPreview matching calendar layout without buttons or test hooks', () => {
+  it('renders non-interactive WeeklyCalendar and MonthCalendar previews without buttons, landmarks, or test hooks', () => {
     const weekHtml = renderToStaticMarkup(
-      <WeekPeriodPreview
+      <WeeklyCalendar
         weekStart={START_DATE}
         occurrences={sampleOccurrences}
         allOccurrences={sampleOccurrences}
@@ -220,6 +192,7 @@ describe('native swipe flows', () => {
         classes={classes}
         settings={settings}
         todayIso="2026-12-15"
+        interactive={false}
       />,
     );
     expect(weekHtml).toContain(tasks.find((t) => t.id === '2A')!.label);
@@ -233,7 +206,7 @@ describe('native swipe flows', () => {
     expect(weekHtml).not.toContain('data-month-week-header');
 
     const monthHtml = renderToStaticMarkup(
-      <MonthPeriodPreview
+      <MonthCalendar
         monthStart="2026-12-01"
         occurrences={sampleOccurrences}
         allOccurrences={sampleOccurrences}
@@ -241,6 +214,7 @@ describe('native swipe flows', () => {
         classes={classes}
         settings={settings}
         todayIso="2026-12-15"
+        interactive={false}
       />,
     );
     expect(monthHtml).toContain('Week 1');

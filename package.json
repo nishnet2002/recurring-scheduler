@@ -12,7 +12,9 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "design:check": "node scripts/design-check.mjs --changed",
+    "design:scan": "node scripts/design-check.mjs"
   },
   "dependencies": {
     "dexie": "^4.0.11",

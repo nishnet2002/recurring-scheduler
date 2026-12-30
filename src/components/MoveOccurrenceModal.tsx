@@ -50,6 +50,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
+  const customDateId = React.useId();
 
   const [targetDate, setTargetDate] = React.useState(
     () => initialTargetDate || occurrence?.scheduledDate || '',
@@ -178,10 +179,14 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
       />
 
       <div>
-        <label className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
+        <label
+          htmlFor={customDateId}
+          className="block text-xs font-semibold text-[var(--rs-ink-secondary)]"
+        >
           Or enter a specific date
         </label>
         <input
+          id={customDateId}
           type="date"
           value={targetDate}
           min={settings.horizonStartDate}

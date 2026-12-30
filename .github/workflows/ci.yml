@@ -29,6 +29,13 @@ jobs:
         run: npm run typecheck
       - name: Lint
         run: npm run lint
+      - name: Cache Impeccable engine
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.impeccable
+          key: impeccable-${{ runner.os }}-${{ hashFiles('.agent/skills/impeccable/scripts/VERSION') }}
+      - name: Design system & static UI guardrails
+        run: node scripts/design-check.mjs --github
       - name: Unit & integration tests
         run: npm test
       - name: Build production bundle

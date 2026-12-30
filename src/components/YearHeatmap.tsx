@@ -13,6 +13,7 @@ export interface WeekSummary {
   fourWeekCount: number;
   completedCount: number;
   dailyPoints: number[];
+  monthLabel: string;
 }
 
 interface YearHeatmapProps {
@@ -22,6 +23,21 @@ interface YearHeatmapProps {
   selectedWeekStart: string;
   onSelectWeek: (weekStart: string) => void;
 }
+
+const MONTH_ABBR = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 export const YearHeatmap: React.FC<YearHeatmapProps> = ({
   occurrences,
@@ -46,6 +62,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
 
     const result: WeekSummary[] = [];
     let idx = 1;
+    let lastLabeledMonth = -1;
     for (let ws = firstWeek; ws <= horizonEnd; ws = addDays(ws, 7)) {
       const weekEnd = addDays(ws, 6);
       let totalTasks = 0;
@@ -71,6 +88,10 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
         dailyPoints.push(dayPts);
       }
 
+      const monthIdx = Number(ws.slice(5, 7)) - 1;
+      const monthLabel = monthIdx !== lastLabeledMonth ? MONTH_ABBR[monthIdx] : '';
+      lastLabeledMonth = monthIdx;
+
       result.push({
         weekIndex: idx++,
         weekStart: ws,
@@ -80,10 +101,16 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
         fourWeekCount,
         completedCount,
         dailyPoints,
+        monthLabel,
       });
     }
     return result;
   }, [occurrences, taskMap, settings]);
+
+  const weekdayAxis =
+    settings.weekStartsOn === 0
+      ? ['Sun', '', 'Tue', '', 'Thu', '', 'Sat']
+      : ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'];
 
   return (
     <section
@@ -96,8 +123,8 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
             Year at a glance ({weeks.length} weeks)
           </h2>
           <p className="mt-0.5 text-xs text-[var(--rs-ink-muted)]">
-            Choose a week to jump to it. Color reflects effort against the{' '}
-            {settings.weeklyCapacityPoints}-point weekly target.
+            Choose a week column to jump to it. Each tile reflects daily effort against
+            your {settings.dailyCapacityPoints}-point daily target.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--rs-ink-secondary)]">
@@ -111,7 +138,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
           ].map((item) => (
             <span key={item.label} className="inline-flex items-center gap-1">
               <span
-                className="inline-block h-2.5 w-2.5 rounded-[2px] border border-black/10"
+                className="inline-block h-2.5 w-2.5 rounded-[2px] border border-[var(--rs-border)]"
                 style={{ backgroundColor: item.token }}
                 aria-hidden="true"
               />
@@ -122,53 +149,92 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
       </div>
 
       <div className="snap-x snap-proximity overflow-x-auto overscroll-x-contain pb-1">
-        <div className="inline-flex gap-1" role="group" aria-label="Year activity tiles">
-          {weeks.map((w) => {
-            const isSelected = w.weekStart === selectedWeekStart;
+        <div className="inline-flex items-start gap-2">
+          {/* Weekday axis */}
+          <div
+            aria-hidden="true"
+            className="mt-[22px] flex shrink-0 flex-col gap-1 pt-1 text-[11px] font-medium leading-3 text-[var(--rs-ink-muted)]"
+          >
+            {weekdayAxis.map((label, idx) => (
+              <span key={idx} className="flex h-3 items-center justify-end pr-0.5">
+                {label}
+              </span>
+            ))}
+          </div>
 
-            return (
-              <div
-                key={w.weekStart}
-                className={`flex flex-col gap-1 rounded-[5px] p-0.5 transition-colors ${
-                  w.weekIndex % 4 === 1 ? 'snap-start' : ''
-                } ${
-                  isSelected
-                    ? 'bg-[var(--rs-accent-soft)] ring-2 ring-[var(--rs-accent)]'
-                    : ''
-                }`}
-              >
-                {w.dailyPoints.map((dp, di) => {
-                  const dayIso = addDays(w.weekStart, di);
-                  const visual = getLoadVisual(dp, settings.dailyCapacityPoints);
-                  const tileColor =
-                    dp === 0
-                      ? 'var(--rs-heat-0)'
-                      : dp <= settings.dailyCapacityPoints * 0.5
-                        ? 'var(--rs-heat-1)'
-                        : dp <= settings.dailyCapacityPoints
-                          ? 'var(--rs-heat-2)'
-                          : dp <= settings.dailyCapacityPoints * 1.35
-                            ? 'var(--rs-heat-3)'
-                            : 'var(--rs-heat-4)';
+          <div
+            className="inline-flex gap-0.5"
+            role="group"
+            aria-label="Year activity tiles"
+          >
+            {weeks.map((w) => {
+              const isSelected = w.weekStart === selectedWeekStart;
+              const peakDayPoints = Math.max(0, ...w.dailyPoints);
+              const weekVisual = getLoadVisual(
+                w.totalPoints,
+                settings.weeklyCapacityPoints,
+              );
 
-                  return (
-                    <button
-                      key={dayIso}
-                      type="button"
-                      onClick={() => onSelectWeek(w.weekStart)}
-                      title={`${formatShortDate(dayIso)} (Week ${w.weekIndex}): ${dp} pts (${visual.label})`}
-                      aria-label={`Week ${w.weekIndex}, ${formatShortDate(dayIso)}, ${dp} points, ${visual.label}`}
-                      aria-pressed={isSelected}
-                      className="h-3 w-3 cursor-pointer rounded-[3px] border border-black/8 transition-transform hover:scale-125 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--rs-focus-ring)]"
-                      style={{ backgroundColor: tileColor }}
-                    />
-                  );
-                })}
-              </div>
-            );
-          })}
+              return (
+                <div
+                  key={w.weekStart}
+                  className={`flex flex-col items-center ${
+                    w.weekIndex % 4 === 1 ? 'snap-start' : ''
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="mb-1 h-4 text-[11px] font-semibold leading-4 text-[var(--rs-ink-muted)]"
+                  >
+                    {w.monthLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onSelectWeek(w.weekStart)}
+                    aria-pressed={isSelected}
+                    aria-label={`Week ${w.weekIndex}, ${formatShortDate(w.weekStart)} to ${formatShortDate(w.weekEnd)}, ${w.totalPoints} points (${weekVisual.label}, peak day ${peakDayPoints} points)`}
+                    title={`Week ${w.weekIndex} (${formatShortDate(w.weekStart)} – ${formatShortDate(w.weekEnd)}): ${w.totalPoints} pts total`}
+                    className={`flex min-w-6 cursor-pointer flex-col items-center gap-1 rounded-[6px] py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--rs-focus-ring)] ${
+                      isSelected
+                        ? 'bg-[var(--rs-accent-soft)] ring-2 ring-[var(--rs-accent)]'
+                        : 'hover:bg-[var(--rs-surface-subtle)]'
+                    }`}
+                  >
+                    {w.dailyPoints.map((dp, di) => {
+                      const dayIso = addDays(w.weekStart, di);
+                      const visual = getLoadVisual(dp, settings.dailyCapacityPoints);
+                      const tileColor =
+                        dp === 0
+                          ? 'var(--rs-heat-0)'
+                          : dp <= settings.dailyCapacityPoints * 0.5
+                            ? 'var(--rs-heat-1)'
+                            : dp <= settings.dailyCapacityPoints
+                              ? 'var(--rs-heat-2)'
+                              : dp <= settings.dailyCapacityPoints * 1.35
+                                ? 'var(--rs-heat-3)'
+                                : 'var(--rs-heat-4)';
+
+                      return (
+                        <span
+                          key={dayIso}
+                          title={`${formatShortDate(dayIso)} (Week ${w.weekIndex}): ${dp} pts (${visual.label})`}
+                          className="block h-3 w-3 rounded-[3px] border border-[var(--rs-border)]"
+                          style={{ backgroundColor: tileColor }}
+                          aria-hidden="true"
+                        />
+                      );
+                    })}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
+
+      <p className="mt-1.5 text-[11px] text-[var(--rs-ink-muted)] sm:hidden">
+        Swipe horizontally to browse all {weeks.length} weeks.
+      </p>
     </section>
   );
 };

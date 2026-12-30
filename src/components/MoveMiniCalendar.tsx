@@ -222,7 +222,7 @@ const MiniMonthGrid: React.FC<MiniMonthGridProps> = ({
             disabled={isDisabled}
             onClick={() => onSelectDate(iso)}
             title={`${iso} — ${label}`}
-            aria-label={`${iso}, ${label}`}
+            aria-label={`${dayNum} (${iso}), ${label}`}
             aria-pressed={isSelected}
             className={`${baseClasses} cursor-pointer disabled:cursor-not-allowed`}
           >

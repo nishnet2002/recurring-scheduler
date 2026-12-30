@@ -374,6 +374,7 @@ interface UseScheduleStoreCallbacks {
 export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   const [state, dispatch] = React.useReducer(storeReducer, INITIAL_STORE);
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
+  const [persistenceError, setPersistenceError] = React.useState<string | null>(null);
   const [lastRebalanceDiff, setLastRebalanceDiff] =
     React.useState<RebalanceDiffReport | null>(null);
   const persistRequestedRef = React.useRef(false);
@@ -383,6 +384,9 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   const pendingChangeCountRef = React.useRef<number | null>(null);
   const liveStateRef = React.useRef<ScheduleStoreState>(INITIAL_STORE);
   const callbacksRef = React.useRef(callbacks);
+  const showToastRef = React.useRef<
+    (text: string, tone?: ToastMessage['tone'], hasDiff?: boolean) => void
+  >(() => {});
   const undoSeqRef = React.useRef(0);
   const writeCoalescerRef = React.useRef<WriteCoalescer<OccurrenceWriteOp> | null>(null);
   const batchSideEffectsRef = React.useRef<{
@@ -407,6 +411,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           const res = await applyOccurrenceWriteBatch(ops, undefined, {
             incrementChanges: true,
           });
+          setPersistenceError(null);
           if (res.changesSinceBackup !== undefined) {
             batchSideEffectsRef.current.scheduleChangeCountDispatch(
               res.changesSinceBackup,
@@ -421,6 +426,15 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         },
         onBackgroundError: (err) => {
           console.error('Failed to persist coalesced occurrence writes:', err);
+          const message =
+            err instanceof Error && err.message
+              ? err.message
+              : 'Recent changes could not be saved to browser storage.';
+          setPersistenceError(message);
+          showToastRef.current(
+            'Could not save recent changes to browser storage. Retry or export a backup.',
+            'warning',
+          );
         },
       });
     }
@@ -538,6 +552,40 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     },
     [],
   );
+
+  React.useEffect(() => {
+    showToastRef.current = showToast;
+  }, [showToast]);
+
+  const dismissPersistenceError = React.useCallback(() => {
+    setPersistenceError(null);
+  }, []);
+
+  const handleRetryPersist = React.useCallback(async () => {
+    await enqueueMutation(async () => {
+      const cur = liveStateRef.current;
+      if (!cur.settings) return;
+      try {
+        await saveFullState({
+          classes: cur.classes,
+          tasks: cur.tasks,
+          occurrences: cur.occurrences,
+          settings: cur.settings,
+        });
+        setPersistenceError(null);
+        notifyOtherTabs('retry-persist');
+        showToast('All schedule changes saved to browser storage.', 'success');
+      } catch (err) {
+        console.error('Failed to retry persisting schedule state:', err);
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Browser storage still could not save changes.';
+        setPersistenceError(message);
+        showToast('Still unable to save to browser storage. Export a JSON backup to protect your data.', 'warning');
+      }
+    });
+  }, [enqueueMutation, showToast]);
 
   const recordRebalanceDiff = React.useCallback(
     (args: {
@@ -882,22 +930,53 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     };
   }, [commitAction, enqueueMutation]);
 
+  const getTaskDisplayLabel = React.useCallback(
+    (tasksList: TaskDefinition[], taskId: string): string =>
+      tasksList.find((t) => t.id === taskId)?.label ?? taskId,
+    [],
+  );
+
   const handleUndo = React.useCallback(async () => {
     await enqueueMutation(async () => {
       const cur = liveStateRef.current;
       if (cur.undoStack.length === 0) return;
       const latest = cur.undoStack[0];
+      const prevSettings = cur.settings;
+      try {
+        await saveFullState({
+          classes: latest.classes,
+          tasks: latest.tasks,
+          occurrences: latest.occurrences,
+          settings: latest.settings,
+        });
+      } catch (err) {
+        console.error('Failed to persist undo snapshot:', err);
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'Failed to save undo snapshot to browser storage.';
+        setPersistenceError(message);
+        showToast('Could not undo because browser storage failed to save.', 'warning');
+        return;
+      }
       commitAction({ type: 'POP_UNDO', snapshot: latest });
-      await saveFullState({
-        classes: latest.classes,
-        tasks: latest.tasks,
-        occurrences: latest.occurrences,
-        settings: latest.settings,
-      });
+      setPersistenceError(null);
+      bumpChangeCounter();
       notifyOtherTabs(`undo:${latest.label}`);
+      if (
+        prevSettings &&
+        (prevSettings.weekStartsOn !== latest.settings.weekStartsOn ||
+          prevSettings.horizonStartDate !== latest.settings.horizonStartDate)
+      ) {
+        const anchor = maxISO(getTodayISO(), latest.settings.horizonStartDate);
+        callbacksRef.current.onSyncPeriodForSettings(
+          getWeekStart(anchor, latest.settings.weekStartsOn),
+          getMonthStart(anchor),
+        );
+      }
       showToast(`Undid: ${latest.label}`, 'info');
     });
-  }, [commitAction, enqueueMutation, showToast]);
+  }, [bumpChangeCounter, commitAction, enqueueMutation, showToast]);
 
   const handleToggleComplete = React.useCallback(
     async (occ: TaskOccurrence) => {
@@ -942,6 +1021,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
               effectiveFrom: anchorIso,
             }),
           );
+          const taskLabel = getTaskDisplayLabel(latest.tasks, currentOcc.taskId);
           commitWithReplays(
             {
               type: 'APPLY_MUTATION',
@@ -949,8 +1029,8 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
                 occurrences: res.occurrences,
                 ...makeUndoMeta(
                   nextStatus === 'completed'
-                    ? `Complete ${currentOcc.taskId}`
-                    : `Reopen ${currentOcc.taskId}`,
+                    ? `Complete ${taskLabel}`
+                    : `Reopen ${taskLabel}`,
                 ),
               },
             },
@@ -961,8 +1041,8 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           notifyOtherTabs(`toggle-complete:${currentOcc.occurrenceId}`);
           showToast(
             nextStatus === 'completed'
-              ? `${currentOcc.taskId} done — next floating date shifted from today.`
-              : `${currentOcc.taskId} reopened and floating dates updated.`,
+              ? `${taskLabel} done — next floating date shifted from today.`
+              : `${taskLabel} reopened and floating dates updated.`,
             nextStatus === 'completed' ? 'success' : 'info',
           );
         });
@@ -970,6 +1050,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       }
 
       ensurePersistentStorage();
+      const taskLabel = getTaskDisplayLabel(cur.tasks, latestOcc.taskId);
       const nowIso = new Date().toISOString();
       const nextStatus: OccurrenceStatus =
         latestOcc.status === 'completed' ? 'pending' : 'completed';
@@ -984,14 +1065,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         patch,
         ...makeUndoMeta(
           nextStatus === 'completed'
-            ? `Complete ${latestOcc.taskId}`
-            : `Reopen ${latestOcc.taskId}`,
+            ? `Complete ${taskLabel}`
+            : `Reopen ${taskLabel}`,
         ),
       });
       showToast(
         nextStatus === 'completed'
-          ? `${latestOcc.taskId} marked done and saved in this browser.`
-          : `${latestOcc.taskId} reopened.`,
+          ? `${taskLabel} marked done and saved in this browser.`
+          : `${taskLabel} reopened.`,
         nextStatus === 'completed' ? 'success' : 'info',
       );
       await enqueueOccurrenceWrite(
@@ -1006,6 +1087,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       runAsyncRebalance,
       commitOptimisticAction,
       commitWithReplays,
+      getTaskDisplayLabel,
       makeUndoMeta,
       bumpChangeCounter,
       showToast,
@@ -1045,6 +1127,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       const latestOcc = cur.occurrences.find((o) => o.occurrenceId === occ.occurrenceId);
       if (!latestOcc) return;
       ensurePersistentStorage();
+      const taskLabel = getTaskDisplayLabel(cur.tasks, latestOcc.taskId);
       const nextPinned = !latestOcc.isPinned;
       const patch = {
         isPinned: nextPinned,
@@ -1054,7 +1137,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         type: 'PATCH_OCCURRENCE',
         occurrenceId: latestOcc.occurrenceId,
         patch,
-        ...makeUndoMeta(`${latestOcc.isPinned ? 'Unpin' : 'Pin'} ${latestOcc.taskId}`),
+        ...makeUndoMeta(`${latestOcc.isPinned ? 'Unpin' : 'Pin'} ${taskLabel}`),
       });
       await enqueueOccurrenceWrite(
         { kind: 'patch', occurrenceId: latestOcc.occurrenceId, patch },
@@ -1065,6 +1148,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       ensurePersistentStorage,
       commitOptimisticAction,
       enqueueOccurrenceWrite,
+      getTaskDisplayLabel,
       makeUndoMeta,
     ],
   );
@@ -1261,8 +1345,9 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
               effectiveFrom,
             }),
           );
+          const taskLabel = getTaskDisplayLabel(cur.tasks, latestOcc.taskId);
           const diff = recordRebalanceDiff({
-            title: `Moved ${latestOcc.taskId} to ${formatShortDate(targetDate)} & rebalanced`,
+            title: `Moved ${taskLabel} to ${formatShortDate(targetDate)} & rebalanced`,
             effectiveFrom,
             prevOccurrences: movedOccs,
             nextOccurrences: res.occurrences,
@@ -1273,7 +1358,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
               type: 'APPLY_MUTATION',
               payload: {
                 occurrences: res.occurrences,
-                ...makeUndoMeta(`Move ${latestOcc.taskId} & rebalance`),
+                ...makeUndoMeta(`Move ${taskLabel} & rebalance`),
               },
             },
             replayActions,
@@ -1282,7 +1367,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           bumpChangeCounter();
           notifyOtherTabs(`move-rebalance:${latestOcc.taskId}`);
           showToast(
-            `Moved ${latestOcc.taskId} to ${formatShortDate(targetDate)} and adjusted ${res.summary.movedCount} later tasks.`,
+            `Moved ${taskLabel} to ${formatShortDate(targetDate)} and adjusted ${res.summary.movedCount} later tasks.`,
             'success',
             diff.changes.length > 0,
           );
@@ -1295,6 +1380,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       const latestOcc = cur.occurrences.find((o) => o.occurrenceId === occ.occurrenceId);
       if (!latestOcc) return;
       ensurePersistentStorage();
+      const taskLabel = getTaskDisplayLabel(cur.tasks, latestOcc.taskId);
       const patch = {
         scheduledDate: targetDate,
         isPinned: true,
@@ -1304,10 +1390,10 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         type: 'PATCH_OCCURRENCE',
         occurrenceId: latestOcc.occurrenceId,
         patch,
-        ...makeUndoMeta(`Move ${latestOcc.taskId} to ${targetDate}`),
+        ...makeUndoMeta(`Move ${taskLabel} to ${targetDate}`),
       });
       showToast(
-        `Moved ${latestOcc.taskId} to ${formatShortDate(targetDate)} (pinned).`,
+        `Moved ${taskLabel} to ${formatShortDate(targetDate)} (pinned).`,
         'success',
       );
       await enqueueOccurrenceWrite(
@@ -1323,6 +1409,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       recordRebalanceDiff,
       commitOptimisticAction,
       commitWithReplays,
+      getTaskDisplayLabel,
       makeUndoMeta,
       bumpChangeCounter,
       showToast,
@@ -1355,13 +1442,14 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
 
       await handleConfirmMove(occ, targetDate, false);
       if (validation.severity === 'warning') {
+        const taskLabel = getTaskDisplayLabel(cur.tasks, occ.taskId);
         showToast(
-          `Moved ${occ.taskId} to ${formatShortDate(targetDate)} (${validation.reasons[0]}).`,
+          `Moved ${taskLabel} to ${formatShortDate(targetDate)} (${validation.reasons[0]}).`,
           'warning',
         );
       }
     },
-    [handleConfirmMove, showToast],
+    [getTaskDisplayLabel, handleConfirmMove, showToast],
   );
 
   const handleConfirmSkip = React.useCallback(
@@ -1399,8 +1487,9 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           }),
         );
 
+        const taskLabel = getTaskDisplayLabel(cur.tasks, latestOcc.taskId);
         const diff = recordRebalanceDiff({
-          title: `Skipped ${latestOcc.taskId} on ${formatShortDate(latestOcc.scheduledDate)}`,
+          title: `Skipped ${taskLabel} on ${formatShortDate(latestOcc.scheduledDate)}`,
           effectiveFrom,
           prevOccurrences: withSkip,
           nextOccurrences: res.occurrences,
@@ -1412,7 +1501,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
             type: 'APPLY_MUTATION',
             payload: {
               occurrences: res.occurrences,
-              ...makeUndoMeta(`Skip ${latestOcc.taskId} on ${latestOcc.scheduledDate}`),
+              ...makeUndoMeta(`Skip ${taskLabel} on ${latestOcc.scheduledDate}`),
             },
           },
           replayActions,
@@ -1421,7 +1510,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         bumpChangeCounter();
         notifyOtherTabs(`skip:${latestOcc.occurrenceId}`);
         showToast(
-          `Skipped ${latestOcc.taskId} on ${formatShortDate(latestOcc.scheduledDate)} and adjusted ${res.summary.movedCount} later tasks.`,
+          `Skipped ${taskLabel} on ${formatShortDate(latestOcc.scheduledDate)} and adjusted ${res.summary.movedCount} later tasks.`,
           'info',
           diff.changes.length > 0,
         );
@@ -1433,6 +1522,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       runAsyncRebalance,
       recordRebalanceDiff,
       commitWithReplays,
+      getTaskDisplayLabel,
       makeUndoMeta,
       bumpChangeCounter,
       showToast,
@@ -1994,7 +2084,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
             ...makeUndoMeta(sourceLabel),
           },
         });
-        await saveFullState(targetState, undefined, { clearArchive: mode === 'replace' });
+        await saveFullState(targetState);
         notifyOtherTabs('import-sync');
         const start = targetState.settings.horizonStartDate;
         callbacksRef.current.onSyncPeriodForSettings(
@@ -2187,7 +2277,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           type: 'APPLY_MUTATION',
           payload: { ...nextState, ...makeUndoMeta(`Load ${pack.name}`) },
         });
-        await saveFullState(nextState, undefined, { clearArchive: true });
+        await saveFullState(nextState);
         bumpChangeCounter();
         notifyOtherTabs('load-routine-pack');
         callbacksRef.current.onSyncPeriodForSettings(
@@ -2247,7 +2337,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         getWeekStart(fresh.settings.horizonStartDate, fresh.settings.weekStartsOn),
         getMonthStart(fresh.settings.horizonStartDate),
       );
-      showToast('Schedule reset to default 15 seed tasks.', 'info');
+      showToast(`Schedule reset to default ${fresh.tasks.length} seed tasks.`, 'info');
     });
   }, [clearPendingChangeCount, commitAction, enqueueMutation, showToast]);
 
@@ -2358,7 +2448,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
             ...makeUndoMeta(`Load ${pack.name}`),
           },
         });
-        await saveFullState(nextState, undefined, { clearArchive: true });
+        await saveFullState(nextState);
         bumpChangeCounter();
         notifyOtherTabs(`load-pack:${packId}`);
         callbacksRef.current.onSyncPeriodForSettings(
@@ -2442,10 +2532,13 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   return {
     ...state,
     toast,
+    persistenceError,
     lastRebalanceDiff,
     hasExistingUserActivity,
     setIsOnboardingOpen,
     showToast,
+    dismissPersistenceError,
+    handleRetryPersist,
     retryLoad,
     handleResetCorruptedDatabase,
     markBackupCompleted,

@@ -228,6 +228,15 @@ test.describe('Recurring Schedule E2E', () => {
 
     // Verify Dark Mode passes axe-core with zero critical/serious violations across Plan tabs and Today mode
     const assertZeroSevereAxe = async (label: string) => {
+      await page
+        .waitForFunction(() => !document.documentElement.matches(':active-view-transition'))
+        .catch(() => undefined);
+      await page.evaluate(async () => {
+        const finite = document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+        await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
+      });
       const results = await new AxeBuilder({ page }).analyze();
       const severe = results.violations.filter(
         (v) => v.impact === 'critical' || v.impact === 'serious',
@@ -851,7 +860,7 @@ test.describe('Recurring Schedule E2E', () => {
 
     const firstTrack = page.locator('.rs-swipe-track[data-has-leading="true"]').first();
     await expect(firstTrack).toBeVisible();
-    await expect(firstTrack).toHaveAttribute('data-has-trailing', 'false');
+    await expect(firstTrack.locator('.rs-swipe-trailing')).toHaveCount(0);
     await expect
       .poll(() =>
         firstTrack.evaluate((el) => Math.abs(el.scrollLeft - el.clientWidth)),
@@ -991,5 +1000,114 @@ test.describe('Recurring Schedule E2E', () => {
     expect(inlineTransform).toBe('');
     await page.getByRole('button', { name: 'Go back' }).click();
     await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+  });
+
+  test('passes axe-core checks with zero violations across Onboarding, Task Detail, Move, and Settings overlays', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    const assertCleanOverlayAxe = async (label: string) => {
+      await page
+        .waitForFunction(() => !document.documentElement.matches(':active-view-transition'))
+        .catch(() => undefined);
+      await page.evaluate(async () => {
+        const finite = document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+        await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
+      });
+      const results = await new AxeBuilder({ page }).analyze();
+      const nonMinor = results.violations.filter(
+        (v) =>
+          v.impact === 'critical' ||
+          v.impact === 'serious' ||
+          v.impact === 'moderate',
+      );
+      expect(nonMinor, `${label} axe violations`).toEqual([]);
+    };
+
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: 'Welcome to Recurring Schedule' }),
+    ).toBeVisible();
+    await assertCleanOverlayAxe('Onboarding overlay');
+
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+    await expect(page.getByRole('heading', { name: /^Scheduled \(/ })).toBeVisible();
+
+    // Open Settings & Backup overlay and verify destructive confirmation Cancel flow + axe
+    await page.getByRole('button', { name: /Settings and backup/i }).click();
+    await expect(page.getByText('Starter Template Packs')).toBeVisible();
+    await assertCleanOverlayAxe('Settings & Backup overlay');
+
+    await page.getByRole('button', { name: 'Reset to Default Seed' }).click();
+    await expect(page.getByRole('button', { name: 'Confirm Reset All Data' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Confirm Reset All Data' })).toHaveCount(0);
+
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Go back' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Close settings' }).click();
+    }
+
+    // Open Plan -> Week -> Task Detail & Move overlays
+    await page.getByRole('navigation', { name: 'App mode' }).getByRole('button', { name: 'Plan' }).click();
+    await expect(page.getByRole('tablist', { name: 'Schedule view' })).toBeVisible();
+
+    await page.locator('button[title^="View history for "]').first().click();
+    await expect(page.getByRole('tablist', { name: 'Task occurrence history' })).toBeVisible();
+    await assertCleanOverlayAxe('Task Detail overlay');
+
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Go back' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Close task details' }).click();
+    }
+
+    await page.locator('button[aria-label^="Move "]').first().click();
+    await expect(page.getByLabel('Or enter a specific date')).toBeVisible();
+    await assertCleanOverlayAxe('Move Occurrence overlay');
+  });
+
+  test('SwipeActionRow recovers to rest position after viewport resize and non-user scroll drift', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'Mobile-only swipe recovery check');
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+    await expect(page.getByRole('heading', { name: /^Scheduled \(/ })).toBeVisible();
+
+    const firstTrack = page.locator('.rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track').first();
+    await expect(firstTrack).toBeVisible();
+
+    // Simulate non-user scrollLeft drift (half-open green Done lane) without a touch gesture
+    await firstTrack.evaluate((el) => {
+      el.scrollLeft = Math.round(el.clientWidth * 0.4);
+    });
+
+    await expect
+      .poll(async () =>
+        firstTrack.evaluate((el) => {
+          const content = el.querySelector('.rs-swipe-content') as HTMLElement | null;
+          const restLeft = content && content.offsetLeft > 0 ? content.offsetLeft : el.clientWidth;
+          return Math.abs(el.scrollLeft - restLeft);
+        }),
+      )
+      .toBeLessThanOrEqual(2);
+
+    // Resize viewport width and confirm the row stays cleanly centered at rest
+    await page.setViewportSize({ width: 360, height: 780 });
+    await expect
+      .poll(async () =>
+        firstTrack.evaluate((el) => {
+          const content = el.querySelector('.rs-swipe-content') as HTMLElement | null;
+          const restLeft = content && content.offsetLeft > 0 ? content.offsetLeft : el.clientWidth;
+          return Math.abs(el.scrollLeft - restLeft);
+        }),
+      )
+      .toBeLessThanOrEqual(2);
+    await expect(page.locator('button[aria-label^="Undo:"]')).toHaveCount(0);
   });
 });

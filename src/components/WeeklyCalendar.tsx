@@ -36,11 +36,12 @@ interface WeeklyCalendarProps {
   todayIso?: string;
   taskAttentionMap?: Map<string, TaskAttention>;
   scrollToTodaySignal?: number;
-  onToggleComplete: (occurrence: TaskOccurrence) => void;
-  onRequestSkip: (occurrence: TaskOccurrence) => void;
-  onTogglePin: (occurrence: TaskOccurrence) => void;
-  onOpenMoveModal: (occurrence: TaskOccurrence) => void;
-  onDropMove: (occurrenceId: string, targetDate: string) => void;
+  interactive?: boolean;
+  onToggleComplete?: (occurrence: TaskOccurrence) => void;
+  onRequestSkip?: (occurrence: TaskOccurrence) => void;
+  onTogglePin?: (occurrence: TaskOccurrence) => void;
+  onOpenMoveModal?: (occurrence: TaskOccurrence) => void;
+  onDropMove?: (occurrenceId: string, targetDate: string) => void;
   onSelectTask?: (taskId: string, occurrenceId?: string) => void;
 }
 
@@ -54,6 +55,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   todayIso,
   taskAttentionMap,
   scrollToTodaySignal = 0,
+  interactive = true,
   onToggleComplete,
   onRequestSkip,
   onTogglePin,
@@ -70,6 +72,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   const weekDates = React.useMemo(() => getWeekDates(weekStart), [weekStart]);
 
   React.useEffect(() => {
+    if (!interactive) return;
     if (scrollToTodaySignal <= lastHandledSignalRef.current) return;
     lastHandledSignalRef.current = scrollToTodaySignal;
     if (typeof window === 'undefined' || window.innerWidth >= 768) return;
@@ -81,7 +84,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
       block: 'start',
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
     });
-  }, [today, weekDates, scrollToTodaySignal]);
+  }, [interactive, today, weekDates, scrollToTodaySignal]);
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
   const classMap = React.useMemo(
     () => new Map(classes.map((c) => [c.classCode, c])),
@@ -89,8 +92,9 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
   );
 
   const draggingOcc = React.useMemo(
-    () => allOccurrences.find((o) => o.occurrenceId === draggingId) ?? null,
-    [allOccurrences, draggingId],
+    () =>
+      interactive ? allOccurrences.find((o) => o.occurrenceId === draggingId) ?? null : null,
+    [interactive, allOccurrences, draggingId],
   );
 
   const visibleByDay = React.useMemo(() => {
@@ -120,13 +124,13 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
 
   const dragValidationByDate = React.useMemo(() => {
     const map = new Map<string, MoveValidation>();
-    if (!draggingOcc) return map;
+    if (!interactive || !draggingOcc) return map;
     for (const d of weekDates) {
       if (d === draggingOcc.scheduledDate) continue;
       map.set(d, validateMove(draggingOcc, d, tasks, allOccurrences, settings, today));
     }
     return map;
-  }, [draggingOcc, weekDates, tasks, allOccurrences, settings, today]);
+  }, [interactive, draggingOcc, weekDates, tasks, allOccurrences, settings, today]);
 
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-7">
@@ -140,10 +144,10 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
         const loadVisual = getLoadVisual(stats.points, settings.dailyCapacityPoints);
         const isToday = dateIso === today;
         const dropInfo = dragValidationByDate.get(dateIso);
-        const isDragOver = dragOverDate === dateIso;
+        const isDragOver = interactive && dragOverDate === dateIso;
 
         let dropZoneClass = 'border-[var(--rs-border)] bg-[var(--rs-surface)]';
-        if (draggingOcc && dateIso !== draggingOcc.scheduledDate && dropInfo) {
+        if (interactive && draggingOcc && dateIso !== draggingOcc.scheduledDate && dropInfo) {
           if (isDragOver) {
             if (dropInfo.severity === 'error') {
               dropZoneClass =
@@ -167,23 +171,35 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
         return (
           <div
             key={dateIso}
-            ref={isToday ? todayCardRef : undefined}
-            onDragOver={(e) => {
-              if (!draggingOcc || draggingOcc.scheduledDate === dateIso) return;
-              e.preventDefault();
-              if (dragOverDate !== dateIso) setDragOverDate(dateIso);
-            }}
-            onDragLeave={(e) => {
-              if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-              if (dragOverDate === dateIso) setDragOverDate(null);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              const occId = e.dataTransfer.getData('text/plain') || draggingId;
-              setDragOverDate(null);
-              setDraggingId(null);
-              if (occId) onDropMove(occId, dateIso);
-            }}
+            ref={interactive && isToday ? todayCardRef : undefined}
+            onDragOver={
+              interactive && onDropMove
+                ? (e) => {
+                    if (!draggingOcc || draggingOcc.scheduledDate === dateIso) return;
+                    e.preventDefault();
+                    if (dragOverDate !== dateIso) setDragOverDate(dateIso);
+                  }
+                : undefined
+            }
+            onDragLeave={
+              interactive && onDropMove
+                ? (e) => {
+                    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                    if (dragOverDate === dateIso) setDragOverDate(null);
+                  }
+                : undefined
+            }
+            onDrop={
+              interactive && onDropMove
+                ? (e) => {
+                    e.preventDefault();
+                    const occId = e.dataTransfer.getData('text/plain') || draggingId;
+                    setDragOverDate(null);
+                    setDraggingId(null);
+                    if (occId) onDropMove(occId, dateIso);
+                  }
+                : undefined
+            }
             className={`rs-surface-card relative flex min-h-[260px] scroll-mt-28 flex-col overflow-hidden rounded-xl border transition-colors duration-150 ${dropZoneClass} ${
               isToday ? 'ring-2 ring-inset ring-[var(--rs-accent)]' : ''
             }`}
@@ -202,7 +218,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
               <div className="flex items-center justify-between gap-1">
                 <div className="flex items-center gap-1.5">
                   <span
-                    data-weekday="true"
+                    data-weekday={interactive ? 'true' : undefined}
                     className={`text-xs font-semibold uppercase tracking-wide ${
                       isToday ? 'text-[var(--rs-accent-soft-ink)]' : 'text-[var(--rs-ink-secondary)]'
                     }`}
@@ -231,6 +247,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                   label={`${formatShortDate(dateIso)} effort`}
                   size="sm"
                   maxSegments={8}
+                  interactive={interactive}
                 />
               </div>
 
@@ -301,23 +318,33 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                   return (
                     <article
                       key={occ.occurrenceId}
-                      data-status={occ.status}
-                      draggable={!isCompleted && !isSkipped}
-                      onDragStart={(e) => {
-                        e.dataTransfer.setData('text/plain', occ.occurrenceId);
-                        e.dataTransfer.effectAllowed = 'move';
-                        setDraggingId(occ.occurrenceId);
-                      }}
-                      onDragEnd={() => {
-                        setDraggingId(null);
-                        setDragOverDate(null);
-                      }}
+                      data-status={interactive ? occ.status : undefined}
+                      draggable={interactive && !isCompleted && !isSkipped}
+                      onDragStart={
+                        interactive
+                          ? (e) => {
+                              e.dataTransfer.setData('text/plain', occ.occurrenceId);
+                              e.dataTransfer.effectAllowed = 'move';
+                              setDraggingId(occ.occurrenceId);
+                            }
+                          : undefined
+                      }
+                      onDragEnd={
+                        interactive
+                          ? () => {
+                              setDraggingId(null);
+                              setDragOverDate(null);
+                            }
+                          : undefined
+                      }
                       className={`rs-task-card rs-week-card group overflow-hidden rounded-lg border p-2.5 transition-colors duration-150 ${
                         isCompleted
                           ? 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)]'
                           : isSkipped
                             ? 'border-dashed border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] opacity-80'
-                            : 'cursor-grab border-[var(--rs-border)] bg-[var(--rs-surface)] active:cursor-grabbing'
+                            : interactive
+                              ? 'cursor-grab border-[var(--rs-border)] bg-[var(--rs-surface)] active:cursor-grabbing'
+                              : 'border-[var(--rs-border)] bg-[var(--rs-surface)]'
                       }`}
                     >
                       <div className="flex items-start gap-2.5">
@@ -329,7 +356,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                           className="rs-week-avatar mt-0.5"
                         />
                         <div className="min-w-0 flex-1">
-                          {onSelectTask ? (
+                          {interactive && onSelectTask ? (
                             <button
                               type="button"
                               onClick={() => onSelectTask(task.id, occ.occurrenceId)}
@@ -440,16 +467,23 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                             Done
                           </span>
-                          <button
-                            type="button"
-                            onClick={() => onToggleComplete(occ)}
-                            className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
-                            title="Reopen task"
-                            aria-label={`Undo ${task.id} on ${dateIso}`}
-                          >
-                            <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                            Undo
-                          </button>
+                          {interactive && onToggleComplete ? (
+                            <button
+                              type="button"
+                              onClick={() => onToggleComplete(occ)}
+                              className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
+                              title="Reopen task"
+                              aria-label={`Undo ${task.id} on ${dateIso}`}
+                            >
+                              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                              Undo
+                            </button>
+                          ) : (
+                            <span className="inline-flex min-h-8 items-center gap-1 rounded px-2 py-0.5 text-[var(--rs-success-ink)]">
+                              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                              Undo
+                            </span>
+                          )}
                         </div>
                       )}
 
@@ -464,77 +498,124 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                         <div className="mt-2.5 flex min-w-0 items-center justify-between gap-1 border-t border-[var(--rs-border)] pt-2">
                           {isFuture ? (
                             <>
-                              <button
-                                type="button"
-                                onClick={() => onOpenMoveModal(occ)}
-                                className="rs-btn-secondary inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold sm:min-h-9"
-                                title="Move task to another date"
-                                aria-label={`Move ${task.id} from ${dateIso}`}
-                              >
-                                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Move</span>
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => onTogglePin(occ)}
-                                className={`inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold sm:min-h-9 ${
-                                  occ.isPinned
-                                    ? 'border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]'
-                                    : 'border-transparent text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]'
-                                }`}
-                                title={
-                                  occ.isPinned
-                                    ? 'Unpin from date (allow rebalancing)'
-                                    : 'Pin to date (freeze during rebalancing)'
-                                }
-                                aria-label={`${occ.isPinned ? 'Unpin' : 'Pin'} ${task.id} on ${dateIso}`}
-                              >
-                                {occ.isPinned ? (
-                                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                                ) : (
-                                  <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                                )}
-                                <span className="rs-week-action-label">
-                                  {occ.isPinned ? 'Pinned' : 'Pin'}
-                                </span>
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => onToggleComplete(occ)}
-                                className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)] sm:min-h-9"
-                                title="Mark done"
-                                aria-label={`Mark ${task.id} done on ${dateIso}`}
-                              >
-                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                                <span>Done</span>
-                              </button>
-
-                              <div className="flex items-center gap-1">
+                              {interactive && onOpenMoveModal ? (
                                 <button
                                   type="button"
                                   onClick={() => onOpenMoveModal(occ)}
-                                  className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)] sm:min-h-9"
+                                  className="rs-btn-secondary inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold sm:min-h-9"
                                   title="Move task to another date"
                                   aria-label={`Move ${task.id} from ${dateIso}`}
                                 >
                                   <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span className="rs-week-action-label">Move</span>
+                                  <span>Move</span>
                                 </button>
+                              ) : (
+                                <span className="rs-btn-secondary inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold sm:min-h-9">
+                                  <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Move</span>
+                                </span>
+                              )}
 
+                              {interactive && onTogglePin ? (
                                 <button
                                   type="button"
-                                  onClick={() => onRequestSkip(occ)}
-                                  className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-warning-bg)] hover:text-[var(--rs-warning-ink)] sm:min-h-9"
-                                  title="Skip this task and adjust the schedule"
-                                  aria-label={`Skip ${task.id} on ${dateIso}`}
+                                  onClick={() => onTogglePin(occ)}
+                                  className={`inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold sm:min-h-9 ${
+                                    occ.isPinned
+                                      ? 'border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]'
+                                      : 'border-transparent text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]'
+                                  }`}
+                                  title={
+                                    occ.isPinned
+                                      ? 'Unpin from date (allow rebalancing)'
+                                      : 'Pin to date (freeze during rebalancing)'
+                                  }
+                                  aria-label={`${occ.isPinned ? 'Unpin' : 'Pin'} ${task.id} on ${dateIso}`}
                                 >
-                                  <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span className="rs-week-action-label">Skip</span>
+                                  {occ.isPinned ? (
+                                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                                  )}
+                                  <span className="rs-week-action-label">
+                                    {occ.isPinned ? 'Pinned' : 'Pin'}
+                                  </span>
                                 </button>
+                              ) : (
+                                <span
+                                  className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold sm:min-h-9 ${
+                                    occ.isPinned
+                                      ? 'border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)]'
+                                      : 'border-transparent text-[var(--rs-ink-secondary)]'
+                                  }`}
+                                >
+                                  {occ.isPinned ? (
+                                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                                  )}
+                                  <span className="rs-week-action-label">
+                                    {occ.isPinned ? 'Pinned' : 'Pin'}
+                                  </span>
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              {interactive && onToggleComplete ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleComplete(occ)}
+                                  className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)] sm:min-h-9"
+                                  title="Mark done"
+                                  aria-label={`Mark ${task.id} done on ${dateIso}`}
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Done</span>
+                                </button>
+                              ) : (
+                                <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--rs-success-ink)] sm:min-h-9">
+                                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Done</span>
+                                </span>
+                              )}
+
+                              <div className="flex items-center gap-1">
+                                {interactive && onOpenMoveModal ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenMoveModal(occ)}
+                                    className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)] sm:min-h-9"
+                                    title="Move task to another date"
+                                    aria-label={`Move ${task.id} from ${dateIso}`}
+                                  >
+                                    <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span className="rs-week-action-label">Move</span>
+                                  </button>
+                                ) : (
+                                  <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] sm:min-h-9">
+                                    <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span className="rs-week-action-label">Move</span>
+                                  </span>
+                                )}
+
+                                {interactive && onRequestSkip ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onRequestSkip(occ)}
+                                    className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-warning-bg)] hover:text-[var(--rs-warning-ink)] sm:min-h-9"
+                                    title="Skip this task and adjust the schedule"
+                                    aria-label={`Skip ${task.id} on ${dateIso}`}
+                                  >
+                                    <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span className="rs-week-action-label">Skip</span>
+                                  </button>
+                                ) : (
+                                  <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] sm:min-h-9">
+                                    <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span className="rs-week-action-label">Skip</span>
+                                  </span>
+                                )}
                               </div>
                             </>
                           )}
