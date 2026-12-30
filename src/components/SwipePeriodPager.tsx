@@ -36,7 +36,7 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
   children,
   className,
 }) => {
-  const [isHydrated, setIsHydrated] = React.useState(false);
+  const isClient = typeof window !== 'undefined';
   const pagerRef = React.useRef<HTMLDivElement | null>(null);
   const prevRef = React.useRef<HTMLDivElement | null>(null);
   const currentRef = React.useRef<HTMLDivElement | null>(null);
@@ -54,17 +54,13 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
   const canNextRef = React.useRef(canNext);
 
   React.useEffect(() => {
-    setIsHydrated(true);
-  }, []);
-
-  React.useEffect(() => {
     onPrevRef.current = onPrev;
     onNextRef.current = onNext;
     canPrevRef.current = canPrev;
     canNextRef.current = canNext;
   }, [onPrev, onNext, canPrev, canNext]);
 
-  const active = enabled && isHydrated && (canPrev || canNext);
+  const active = enabled && isClient && (canPrev || canNext);
 
   // Track genuine horizontal touch or wheel gestures passively (never blocks native scroll).
   React.useEffect(() => {

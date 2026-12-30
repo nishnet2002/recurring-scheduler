@@ -210,7 +210,7 @@ describe('native swipe flows', () => {
     expect(ssrEnabledHtml).not.toContain('data-period-pager');
   });
 
-  it('renders non-interactive WeekPeriodPreview and MonthPeriodPreview without buttons or test hooks', () => {
+  it('renders non-interactive WeekPeriodPreview and MonthPeriodPreview matching calendar layout without buttons or test hooks', () => {
     const weekHtml = renderToStaticMarkup(
       <WeekPeriodPreview
         weekStart={START_DATE}
@@ -223,6 +223,10 @@ describe('native swipe flows', () => {
       />,
     );
     expect(weekHtml).toContain(tasks.find((t) => t.id === '2A')!.label);
+    expect(weekHtml).toContain('min-h-[260px]');
+    expect(weekHtml).toContain('rs-week-card');
+    expect(weekHtml).toContain('rs-meter-segment');
+    expect(weekHtml).not.toContain('role="meter"');
     expect(weekHtml).not.toContain('<button');
     expect(weekHtml).not.toContain('data-today-cell');
     expect(weekHtml).not.toContain('data-month-task-row');
@@ -241,7 +245,10 @@ describe('native swipe flows', () => {
     );
     expect(monthHtml).toContain('Week 1');
     expect(monthHtml).toContain(tasks.find((t) => t.id === '1E1')!.label);
+    expect(monthHtml).toContain('min-h-28');
+    expect(monthHtml).toContain('pt');
     expect(monthHtml).not.toContain('<button');
+    expect(monthHtml).not.toContain('<section');
     expect(monthHtml).not.toContain('data-today-cell');
     expect(monthHtml).not.toContain('data-month-task-row');
     expect(monthHtml).not.toContain('data-month-week-header');
