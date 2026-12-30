@@ -278,7 +278,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-1 font-medium text-[var(--rs-ink)]">
                 <span
                   className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: '#0F6B5E' }}
+                  style={{ backgroundColor: 'var(--rs-accent)' }}
                   aria-hidden="true"
                 />
                 <span>Home Care</span>
@@ -286,7 +286,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-1 font-medium text-[var(--rs-ink)]">
                 <span
                   className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: '#0284c7' }}
+                  style={{ backgroundColor: 'var(--rs-info-ink)' }}
                   aria-hidden="true"
                 />
                 <span>Health &amp; Fitness</span>
@@ -294,7 +294,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-1 font-medium text-[var(--rs-ink)]">
                 <span
                   className="h-2.5 w-2.5 rounded-full"
-                  style={{ backgroundColor: '#B45309' }}
+                  style={{ backgroundColor: 'var(--rs-warning-solid)' }}
                   aria-hidden="true"
                 />
                 <span>Finance</span>
@@ -636,11 +636,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   if (isPageMode) {
     return (
-      <div
-        role="region"
-        aria-labelledby={titleId}
-        className="mobile-page-enter flex min-h-dvh w-full flex-col bg-[var(--rs-canvas)] text-[var(--rs-ink)]"
-      >
+      <div className="mobile-page-enter flex min-h-dvh w-full flex-col bg-[var(--rs-canvas)] text-[var(--rs-ink)]">
         <header
           className="sticky top-0 z-30 border-b border-[var(--rs-border)] px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xs"
           style={{ backgroundColor: 'var(--rs-header-glass)' }}
@@ -648,14 +644,18 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           {headerContent}
         </header>
 
-        <div className="flex-1 px-4 py-4 pb-6">{stepBody}</div>
+        <main className="flex flex-1 flex-col">
+          <div role="region" aria-labelledby={titleId} className="flex flex-1 flex-col">
+            <div className="flex-1 px-4 py-4 pb-6">{stepBody}</div>
 
-        <div
-          className="sticky bottom-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs"
-          style={{ backgroundColor: 'var(--rs-header-glass)' }}
-        >
-          {footerControls}
-        </div>
+            <div
+              className="sticky bottom-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs"
+              style={{ backgroundColor: 'var(--rs-header-glass)' }}
+            >
+              {footerControls}
+            </div>
+          </div>
+        </main>
       </div>
     );
   }

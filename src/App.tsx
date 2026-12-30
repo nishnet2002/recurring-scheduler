@@ -3,26 +3,22 @@ import {
   AlertTriangle,
   Bug,
   Calendar,
-  CalendarRange,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Database,
   Info,
   Keyboard,
   Layers,
   Plus,
   RefreshCw,
   Search,
-  Settings,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
-  Sun,
   Undo2,
 } from 'lucide-react';
 import { AddTaskModal } from './components/AddTaskModal';
-import { MonthPeriodPreview, WeekPeriodPreview } from './components/CalendarPeriodPreview';
+import { AppHeader } from './components/AppHeader';
 import { EffortGauge } from './components/EffortGauge';
 import { EmptyScheduleState } from './components/EmptyScheduleState';
 import { MonthCalendar } from './components/MonthCalendar';
@@ -650,63 +646,7 @@ export function App() {
         <PwaUpdateBanner />
 
         {/* Layout-matched sticky header so app chrome never flashes on hydrate */}
-        <header
-          className="sticky top-0 z-30 border-b border-[var(--rs-border)] backdrop-blur-xs"
-          style={{ backgroundColor: 'var(--rs-header-glass)' }}
-        >
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-3">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--rs-accent)] text-[var(--rs-accent-ink)] shadow-[var(--rs-shadow-xs)] sm:h-9 sm:w-9">
-                <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <span className="sr-only truncate text-base font-semibold tracking-tight text-[var(--rs-ink)] sm:not-sr-only">
-                  Recurring Schedule
-                </span>
-              </div>
-            </div>
-
-            <div
-              aria-hidden="true"
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-1"
-            >
-              <span
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
-                  appMode === 'today'
-                    ? 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-xs)]'
-                    : 'border-transparent text-[var(--rs-ink-secondary)]'
-                }`}
-              >
-                <Sun
-                  className={`h-3.5 w-3.5 ${
-                    appMode === 'today' ? 'text-[var(--rs-accent-text)]' : ''
-                  }`}
-                />
-                <span>Today</span>
-              </span>
-              <span
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
-                  appMode === 'plan'
-                    ? 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-xs)]'
-                    : 'border-transparent text-[var(--rs-ink-secondary)]'
-                }`}
-              >
-                <CalendarRange
-                  className={`h-3.5 w-3.5 ${
-                    appMode === 'plan' ? 'text-[var(--rs-accent-text)]' : ''
-                  }`}
-                />
-                <span>Plan</span>
-              </span>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2" aria-hidden="true">
-              <span className="rs-btn-secondary inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg p-2 opacity-50 sm:min-h-9 sm:min-w-9">
-                <Settings className="h-4 w-4" />
-              </span>
-            </div>
-          </div>
-        </header>
+        <AppHeader appMode={appMode} loading />
 
         <main
           aria-busy="true"
@@ -1007,128 +947,76 @@ export function App() {
         </div>
       )}
 
-      <div className={nav.showHomeShell && !(nav.isMobile && Boolean(incomingPack)) ? '' : 'hidden'}>
+      <div
+        className={
+          nav.showHomeShell &&
+          !(
+            nav.isMobile &&
+            (Boolean(incomingPack) || isRebalanceDiffOpen || isShortcutsOpen)
+          )
+            ? ''
+            : 'hidden'
+        }
+      >
         {/* Top Application Bar */}
-        <header
-          className="sticky top-0 z-30 border-b border-[var(--rs-border)] backdrop-blur-xs"
-          style={{ backgroundColor: 'var(--rs-header-glass)' }}
-        >
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:flex-nowrap sm:gap-4 sm:px-6 sm:py-3">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--rs-accent)] text-[var(--rs-accent-ink)] shadow-[var(--rs-shadow-xs)] sm:h-9 sm:w-9">
-                <Calendar className="h-4.5 w-4.5 sm:h-5 sm:w-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <h1 className="truncate text-base font-semibold tracking-tight text-[var(--rs-ink)]">
-                  <span className="sr-only sm:not-sr-only">Recurring Schedule</span>
-                </h1>
-                {appMode === 'plan' && (
-                  <div className="hidden flex-wrap items-center gap-2 text-xs text-[var(--rs-ink-muted)] lg:flex">
-                    <span className="inline-flex items-center gap-1 font-medium text-[var(--rs-success-ink)]">
-                      <Database className="h-3 w-3" aria-hidden="true" />
-                      Saved in this browser
-                    </span>
-                    <span aria-hidden="true">·</span>
-                    <span className="tabular-nums">
-                      {formatShortDate(settings.horizonStartDate)} –{' '}
-                      {formatShortDate(horizonEnd)} ({settings.horizonDays}d)
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <nav
-              aria-label="App mode"
-              className="inline-flex shrink-0 items-center gap-0.5 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-1"
-            >
-              <button
-                type="button"
-                aria-pressed={appMode === 'today'}
-                onClick={() => switchAppMode('today')}
-                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
-                  appMode === 'today'
-                    ? 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-xs)]'
-                    : 'border-transparent text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]'
-                }`}
-              >
-                <Sun
-                  className={`h-3.5 w-3.5 ${
-                    appMode === 'today' ? 'text-[var(--rs-accent-text)]' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>Today</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={appMode === 'plan'}
-                onClick={() => switchAppMode('plan')}
-                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3.5 py-1.5 text-xs font-semibold ${
-                  appMode === 'plan'
-                    ? 'border-[var(--rs-border)] bg-[var(--rs-surface)] text-[var(--rs-ink)] shadow-[var(--rs-shadow-xs)]'
-                    : 'border-transparent text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]'
-                }`}
-              >
-                <CalendarRange
-                  className={`h-3.5 w-3.5 ${
-                    appMode === 'plan' ? 'text-[var(--rs-accent-text)]' : ''
-                  }`}
-                  aria-hidden="true"
-                />
-                <span>Plan</span>
-              </button>
-            </nav>
-
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                disabled={undoStack.length === 0}
-                onClick={store.handleUndo}
-                title={
-                  undoStack.length > 0
-                    ? `Undo: ${undoStack[0].label}`
-                    : 'Nothing to undo'
-                }
-                aria-label="Undo last change"
-                className="rs-btn-secondary hidden min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 sm:inline-flex sm:min-h-9 sm:min-w-0 sm:px-3 sm:py-2"
-              >
-                <Undo2 className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">Undo</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={nav.openSettings}
-                className="rs-btn-secondary relative inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg p-2 sm:min-h-9 sm:min-w-9"
-                title={
-                  store.changesSinceBackup >= 20
-                    ? `Settings and backup (${store.changesSinceBackup} changes since last backup)`
-                    : 'Settings and backup'
-                }
-                aria-label={
-                  store.changesSinceBackup >= 20
-                    ? `Settings and backup — ${store.changesSinceBackup} changes since backup`
-                    : 'Settings and backup'
-                }
-              >
-                <Settings className="h-4 w-4" aria-hidden="true" />
-                {store.changesSinceBackup >= 20 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full border border-[var(--rs-surface)] bg-[var(--rs-warning-solid)]"
-                  />
-                )}
-              </button>
-            </div>
-          </div>
-        </header>
+        <AppHeader
+          appMode={appMode}
+          horizonStartDate={settings.horizonStartDate}
+          horizonEnd={horizonEnd}
+          horizonDays={settings.horizonDays}
+          undoCount={undoStack.length}
+          latestUndoLabel={undoStack[0]?.label}
+          changesSinceBackup={store.changesSinceBackup}
+          onSwitchMode={switchAppMode}
+          onUndo={() => void store.handleUndo()}
+          onOpenSettings={nav.openSettings}
+        />
 
         <main
           id="main-content"
           tabIndex={-1}
           className="rs-hydrate-in mx-auto max-w-[1440px] space-y-4 px-3 py-4 focus:outline-none sm:space-y-5 sm:px-6 sm:py-6"
         >
+          {store.persistenceError && (
+            <div
+              role="alert"
+              className="flex flex-col gap-2.5 rounded-xl border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-4 py-3 text-xs text-[var(--rs-danger-ink)] sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">
+                    Could not save recent changes to browser storage
+                  </p>
+                  <p className="mt-0.5 opacity-90">{store.persistenceError}</p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void store.handleRetryPersist()}
+                  className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Retry Save
+                </button>
+                <button
+                  type="button"
+                  onClick={store.handleExportJson}
+                  className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-3 py-1.5 text-xs font-semibold"
+                >
+                  Export Backup
+                </button>
+                <button
+                  type="button"
+                  onClick={store.dismissPersistenceError}
+                  className="rs-btn-ghost inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2 py-1.5 text-xs font-semibold"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
           {tasks.length === 0 ? (
             <EmptyScheduleState
               onAddFirstTask={nav.openAddTask}
@@ -1284,7 +1172,7 @@ export function App() {
                       className="rs-btn-secondary inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
                     >
                       <Sparkles className="h-3.5 w-3.5 text-[var(--rs-accent-text)]" aria-hidden="true" />
-                      <span className="hidden lg:inline">Rebalance</span>
+                      <span>Rebalance</span>
                     </button>
                   </div>
                 </div>
@@ -1506,7 +1394,7 @@ export function App() {
                     onPrev={() => handleSwipedPeriod('prev')}
                     onNext={() => handleSwipedPeriod('next')}
                     prevPreview={
-                      <WeekPeriodPreview
+                      <WeeklyCalendar
                         weekStart={prevWeekStart}
                         occurrences={filteredOccurrences}
                         allOccurrences={occurrences}
@@ -1515,10 +1403,11 @@ export function App() {
                         settings={settings}
                         todayIso={todayIso}
                         taskAttentionMap={taskAttentionMap}
+                        interactive={false}
                       />
                     }
                     nextPreview={
-                      <WeekPeriodPreview
+                      <WeeklyCalendar
                         weekStart={nextWeekStart}
                         occurrences={filteredOccurrences}
                         allOccurrences={occurrences}
@@ -1527,6 +1416,7 @@ export function App() {
                         settings={settings}
                         todayIso={todayIso}
                         taskAttentionMap={taskAttentionMap}
+                        interactive={false}
                       />
                     }
                   >
@@ -1574,7 +1464,7 @@ export function App() {
                     onPrev={() => handleSwipedPeriod('prev')}
                     onNext={() => handleSwipedPeriod('next')}
                     prevPreview={
-                      <MonthPeriodPreview
+                      <MonthCalendar
                         monthStart={prevMonthStart}
                         occurrences={filteredOccurrences}
                         allOccurrences={occurrences}
@@ -1583,10 +1473,11 @@ export function App() {
                         settings={settings}
                         todayIso={todayIso}
                         taskAttentionMap={taskAttentionMap}
+                        interactive={false}
                       />
                     }
                     nextPreview={
-                      <MonthPeriodPreview
+                      <MonthCalendar
                         monthStart={nextMonthStart}
                         occurrences={filteredOccurrences}
                         allOccurrences={occurrences}
@@ -1595,6 +1486,7 @@ export function App() {
                         settings={settings}
                         todayIso={todayIso}
                         taskAttentionMap={taskAttentionMap}
+                        interactive={false}
                       />
                     }
                   >
@@ -1953,14 +1845,14 @@ export function App() {
             onClose={() => {
               setIncomingPack(null);
               if (window.location.hash.startsWith('#/import-pack')) {
-                window.history.replaceState(null, '', '#/');
+                window.history.replaceState(window.history.state, '', '#/');
               }
             }}
             onApply={(pack, mode) => {
               void store.handleApplyRoutinePack(pack, mode);
               setIncomingPack(null);
               if (window.location.hash.startsWith('#/import-pack')) {
-                window.history.replaceState(null, '', '#/');
+                window.history.replaceState(window.history.state, '', '#/');
               }
             }}
             asPage={nav.isMobile}
@@ -1998,6 +1890,7 @@ export function App() {
           <KeyboardShortcutsModal
             isOpen={isShortcutsOpen}
             onClose={() => setIsShortcutsOpen(false)}
+            asPage={nav.isMobile}
           />
         </React.Suspense>
       )}
@@ -2011,6 +1904,7 @@ export function App() {
             canUndo={undoStack.length > 0}
             onUndo={store.handleUndo}
             onClose={() => setIsRebalanceDiffOpen(false)}
+            asPage={nav.isMobile}
           />
         </React.Suspense>
       )}

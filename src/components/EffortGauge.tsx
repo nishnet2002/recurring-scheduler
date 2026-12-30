@@ -8,12 +8,13 @@ interface EffortGaugeProps {
   size?: 'sm' | 'md';
   maxSegments?: number;
   className?: string;
+  interactive?: boolean;
 }
 
 /**
  * Segmented effort capacity gauge — the signature visual motif of The Quiet Almanac.
  * Renders discrete capacity pips (with overflow pips when effort exceeds capacity)
- * and exposes an accessible `role="meter"`.
+ * and exposes an accessible `role="meter"` when `interactive` is true.
  */
 export const EffortGauge: React.FC<EffortGaugeProps> = ({
   points,
@@ -22,6 +23,7 @@ export const EffortGauge: React.FC<EffortGaugeProps> = ({
   size = 'md',
   maxSegments = 10,
   className = '',
+  interactive = true,
 }) => {
   const safeCap = Math.max(1, capacity);
   const safePoints = Math.max(0, points);
@@ -44,12 +46,15 @@ export const EffortGauge: React.FC<EffortGaugeProps> = ({
 
   return (
     <div
-      role="meter"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={safeCap}
-      aria-valuenow={safePoints}
-      aria-valuetext={`${safePoints} of ${safeCap} points (${visual.label})`}
+      role={interactive ? 'meter' : undefined}
+      aria-hidden={interactive ? undefined : true}
+      aria-label={interactive ? label : undefined}
+      aria-valuemin={interactive ? 0 : undefined}
+      aria-valuemax={interactive ? safeCap : undefined}
+      aria-valuenow={interactive ? safePoints : undefined}
+      aria-valuetext={
+        interactive ? `${safePoints} of ${safeCap} points (${visual.label})` : undefined
+      }
       className={`flex w-full items-center ${gapClass} ${className}`}
     >
       {Array.from({ length: totalSlots }, (_, idx) => {

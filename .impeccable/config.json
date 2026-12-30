@@ -2,7 +2,7 @@
   "telemetry": false,
   "buildPath": "comp",
   "hook": {
-    "enabled": true,
+    "enabled": false,
     "limits": {
       "maxFindings": 5,
       "maxChars": 8000

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-29T19:12:00Z",
+  "generatedAt": "2026-12-30T07:32:00Z",
   "title": "Design System: Recurring Schedule",
   "extensions": {
     "colorMeta": {
@@ -452,7 +452,22 @@
       {
         "name": "mobile-page-enter",
         "value": "190ms cubic-bezier(0.22, 1, 0.36, 1)",
-        "purpose": "Horizontal sheet entry on mobile page routes when motion is permitted."
+        "purpose": "Horizontal sheet entry fallback on mobile page routes when :active-view-transition-type(drill-in) is unsupported and motion is permitted."
+      },
+      {
+        "name": "view-transition-drill",
+        "value": "220ms cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Typed directional View Transitions (drill-in/drill-out) for mobile route navigation."
+      },
+      {
+        "name": "hydrate-fade",
+        "value": "160ms ease-out",
+        "purpose": "Initial data hydration fade on <main> when motion is permitted."
+      },
+      {
+        "name": "skeleton-pulse",
+        "value": "1.5s ease-in-out infinite",
+        "purpose": "Subtle pulse on .rs-skeleton loading placeholders."
       },
       {
         "name": "press-scale",
@@ -520,7 +535,7 @@
       "name": "Category Status Chip",
       "kind": "chip",
       "refersTo": "status-chip",
-      "description": "Compact pill badge using a circular color pip instead of heavy left-stripe card borders.",
+      "description": "Compact pill badge paired with pure solid circular CategoryCircle avatars (16px–40px, no letters) using hideDot tinted CategoryBadge pills instead of heavy left-stripe card borders.",
       "html": "<span class=\"ds-chip\"><span class=\"ds-chip-dot\" aria-hidden=\"true\"></span>Home Care</span>",
       "css": ".ds-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 9999px; border: 1px solid var(--rs-accent-soft-border, #9fd2c8); background: var(--rs-accent-soft, #e2f1ee); color: var(--rs-accent-soft-ink, #09463d); padding: 2px 10px; font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; font-weight: 600; line-height: 1.4; } .ds-chip-dot { width: 8px; height: 8px; border-radius: 9999px; background: var(--rs-accent, #0f6b5e); }"
     },
@@ -545,7 +560,7 @@
     "overview": "Recurring Schedule is a calm, durable planning instrument inspired by printed mineral-paper almanacs and botanical index cards. Rather than competing for attention with bright dashboards, thick side-tabs, or nested shadow boxes, it pairs crisp cool-mineral surfaces with disciplined hairline rules and a single grounded Deep Pine Teal accent so recurring routines feel steady, legible, and manageable across an entire year.\n\nLight mode rests on Mineral Porcelain (#f2f4f3) with crisp white working sheets and Pine Ink (#141817) typography; dark mode flips natively via CSS custom properties and light-dark() onto Pine Obsidian (#101312) with Ivory Ink (#eef2f0) and luminous Teal (#2cc4ae) accents—never using !important utility overrides or harsh indigo-on-black contrast clichés.",
     "keyCharacteristics": [
       "Cool mineral paper canvas in light mode; deep pine-charcoal obsidian in dark mode.",
-      "Zero left-stripe side-tab borders on cards; categories speak through compact leading dots and tinted pills.",
+      "Zero left-stripe side-tab borders on cards; categories speak through pure solid circular avatars (CategoryCircle) and tinted CategoryBadge pills.",
       "Flat hairline-divided telemetry rails and lists instead of repetitive nested mini-cards.",
       "Discrete segmented effort meters (EffortGauge) acting as the product's signature visual motif.",
       "Self-hosted IBM Plex Sans and IBM Plex Mono fonts cached locally for 100% offline legibility."
@@ -553,7 +568,7 @@
     "rules": [
       {
         "name": "The Category Dot Rule",
-        "body": "User-defined category colors appear only as compact circular pips (8px–10px) or soft tinted category pills—never as heavy 4px left-stripe card borders that fracture horizontal alignment.",
+        "body": "User-defined category colors appear only as pure solid circular avatars (`CategoryCircle`, no letters, 16px–40px with subtle inner ring) paired with category-tinted `CategoryBadge` pills (`hideDot` when paired with `CategoryCircle`)—never as heavy 4px left-stripe card borders that fracture horizontal alignment.",
         "section": "colors"
       },
       {
@@ -570,14 +585,20 @@
         "name": "The Zero Nested Card Rule",
         "body": "Containers inside a panel communicate grouping through whitespace, subtle background shifts, or single 1px hairline dividers (border-t / divide-y)—never by nesting bordered shadowed cards inside bordered shadowed cards.",
         "section": "elevation"
+      },
+      {
+        "name": "The One Horizontal Owner Rule",
+        "body": "Assign at most one horizontal gesture owner per screen using native browser mechanics: OS History API edge-swipe back on `MobilePageShell`, CSS Scroll Snap rows (`SwipeActionRow`) in `Today`/`Catch-Up`, and 3-pane scroll-snap paging (`SwipePeriodPager`) in `Week`/`Month`/`MoveMiniCalendar`—always preserving WCAG 2.5.1 tap and keyboard controls.",
+        "section": "layout"
       }
     ],
     "dos": [
       "Do reference --rs-* CSS custom properties for every surface, border, ink, accent, and status role so Light, Dark, and System modes remain unified.",
       "Do keep all UI text at or above 11px (0.6875rem) and apply tabular-nums to dates, effort totals, and chart labels.",
-      "Do express category color through compact dots (8px–10px) and soft tinted pills, and express hierarchy inside panels with divide-y / divide-x hairlines.",
+      "Do express category color through pure solid circular avatars (`CategoryCircle`, no letters) paired with tinted `CategoryBadge` pills (`hideDot` when paired), and express hierarchy inside panels with `divide-y` / `divide-x` hairlines.",
       "Do use EffortGauge (role=\"meter\") to visualize daily and weekly effort load against target capacity.",
       "Do preserve 16px (text-base) on mobile form inputs to avoid automatic browser zoom and keep touch targets comfortable (min-h-9 to min-h-11).",
+      "Do use native CSS Scroll Snap (`SwipeActionRow`, `SwipePeriodPager`) with one horizontal gesture owner per view and preserve WCAG 2.5.1 tap/keyboard controls (inline `Mark Done` / `Move` / `Skip`, `← Back`, `Prev`/`Next`) for every swipe action.",
       "Do keep QR code SVGs on pure #FFFFFF backgrounds with #101312 modules in both themes so camera scanners always succeed."
     ],
     "donts": [
@@ -586,12 +607,13 @@
       "Don't nest bordered shadowed mini-cards inside outer bordered cards.",
       "Don't use bare focus:outline-none on interactive controls without providing a :focus-visible ring.",
       "Don't communicate active tab state, overload, or status using color alone—always pair with shape, divider, text, or accessible aria-* semantics.",
-      "Don't emit duplicate primary CTA buttons (such as multiple visible Add task triggers in Plan mode)."
+      "Don't emit duplicate primary CTA buttons (such as multiple visible Add task triggers in Plan mode).",
+      "Don't intercept OS edge-swipes with custom `touchmove`/`translate3d` back-drag transforms or layer conflicting whole-screen tab swipes on views that already own horizontal row or calendar gestures."
     ]
   },
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "c650bca6a26db048769dd2b60b5937484638e5b4d2e7e7376741b6f709f68f5d"
+    "digest": "497a39484482a829b2aa481384571e3aa8a4ef30b605140e332824be9cc533dc"
   }
 }

@@ -76,12 +76,21 @@ npm run dev
 | `npm run dev` | Starts the Vite dev server with HMR at `http://localhost:5173` |
 | `npm run typecheck` | Runs strict TypeScript checking (`tsc --noEmit`) |
 | `npm run lint` | Runs ESLint across the codebase |
+| `npm run design:check` | Runs Impeccable artifact doctor + static detector on changed UI files only (pre-PR) |
+| `npm run design:scan` | Runs Impeccable artifact doctor + full `src/` static UI guardrail scan (CI) |
 | `npm test` | Runs unit & integration tests with Vitest (`fake-indexeddb`) |
 | `npm run test:watch` | Runs Vitest in interactive watch mode |
 | `npm run test:coverage` | Runs Vitest with V8 source-code coverage reporting |
 | `npm run test:e2e` | Runs Playwright end-to-end & `@axe-core/playwright` WCAG audits (Light & Dark Mode, desktop & mobile) |
 | `npm run build` | Typechecks and builds the optimized production bundle + PWA service worker into `dist/` |
 | `npm run preview` | Serves the built `dist/` bundle locally for production verification |
+
+### Tiered UI Quality & Impeccable Cadence
+To keep small edits fast while catching regressions at the right layer:
+- **During edits:** Automatic per-edit design hooks are **disabled** (`hook.enabled: false`) so small refactors and iterations have zero hook overhead.
+- **Before opening a UI PR:** Run `npm run design:check` (checks `DESIGN.md` sidecar freshness + scans changed UI files) alongside `npm run typecheck`, `npm run lint`, and `npm test`.
+- **On every Pull Request (CI):** GitHub Actions runs `node scripts/design-check.mjs --github` (universal static defects & artifact health) plus Playwright E2E and `@axe-core/playwright` WCAG checks across views and overlays.
+- **On major UI features & milestones (on-demand):** Run `/impeccable critique`, `/impeccable audit`, and `/impeccable polish` manually, and re-stamp `.impeccable/design.json` whenever `DESIGN.md` tokens or primitives change.
 
 ---
 

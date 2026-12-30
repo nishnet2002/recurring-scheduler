@@ -17,10 +17,7 @@ import {
   StickyNote,
   X,
 } from 'lucide-react';
-import {
-  formatCadenceLabel,
-  formatCategoryShortName,
-} from '../data/seedData';
+import { formatCadenceLabel } from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   ClassMetadata,
@@ -92,17 +89,25 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
 
+  const history = React.useMemo(
+    () => (task ? getTaskHistory(task.id, occurrences, todayIso) : null),
+    [task, occurrences, todayIso],
+  );
+
   const [historyTab, setHistoryTab] = React.useState<'completed' | 'skipped' | 'upcoming'>(
-    'completed',
+    () => (history && history.totalCompleted === 0 ? 'upcoming' : 'completed'),
   );
   const [isEditing, setIsEditing] = React.useState(false);
   const [editingNoteOccId, setEditingNoteOccId] = React.useState<string | null>(null);
   const [noteDraft, setNoteDraft] = React.useState('');
   const desktopScrollRef = React.useRef<HTMLDivElement | null>(null);
   const calendarMenuRef = React.useRef<HTMLDetailsElement | null>(null);
+  const tabsIdPrefix = React.useId();
+  const initialCompletedCountRef = React.useRef(history?.totalCompleted ?? 0);
+  initialCompletedCountRef.current = history?.totalCompleted ?? 0;
 
   React.useEffect(() => {
-    setHistoryTab('completed');
+    setHistoryTab(initialCompletedCountRef.current === 0 ? 'upcoming' : 'completed');
     setIsEditing(false);
     setEditingNoteOccId(null);
     setNoteDraft('');
@@ -117,14 +122,16 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && calendarMenuRef.current?.open) {
+        event.preventDefault();
+        event.stopPropagation();
         calendarMenuRef.current.open = false;
       }
     };
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('keydown', handleKeyDown, { capture: true });
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('keydown', handleKeyDown, { capture: true });
     };
   }, []);
 
@@ -138,11 +145,6 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       desktopScrollRef.current.scrollTop = 0;
     }
   };
-
-  const history = React.useMemo(
-    () => (task ? getTaskHistory(task.id, occurrences, todayIso) : null),
-    [task, occurrences, todayIso],
-  );
 
   if (!task || !history) return null;
 
@@ -184,7 +186,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           />
           <button
             type="submit"
-            className="rs-btn-primary cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold"
+            className="rs-btn-primary min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold"
           >
             Save
           </button>
@@ -194,7 +196,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               setEditingNoteOccId(null);
               setNoteDraft('');
             }}
-            className="rs-btn-secondary cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold"
+            className="rs-btn-secondary min-h-8 cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold"
           >
             Cancel
           </button>
@@ -224,7 +226,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               setEditingNoteOccId(occ.occurrenceId);
               setNoteDraft(occ.note ?? '');
             }}
-            className="shrink-0 cursor-pointer font-semibold text-[var(--rs-accent-text)] hover:underline"
+            className="inline-flex min-h-8 shrink-0 cursor-pointer items-center rounded-md px-2 py-1 font-semibold text-[var(--rs-accent-text)] hover:bg-[var(--rs-accent-soft)] hover:underline"
           >
             {occ.note ? 'Edit note' : '+ Add note'}
           </button>
@@ -654,41 +656,72 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     </div>
   ) : null;
 
+  const historyTabOrder = ['completed', 'skipped', 'upcoming'] as const;
+  const handleHistoryTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    idx: number,
+  ) => {
+    let nextIdx: number | null = null;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % historyTabOrder.length;
+    else if (e.key === 'ArrowLeft')
+      nextIdx = (idx - 1 + historyTabOrder.length) % historyTabOrder.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = historyTabOrder.length - 1;
+    if (nextIdx !== null) {
+      e.preventDefault();
+      const nextTab = historyTabOrder[nextIdx];
+      switchHistoryTab(nextTab);
+      document.getElementById(`${tabsIdPrefix}-tab-${nextTab}`)?.focus();
+    }
+  };
+
   const tabsBar = (
-    <div className="flex gap-4 border-b border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 pt-2 sm:px-5">
-      <button
-        type="button"
-        onClick={() => switchHistoryTab('completed')}
-        className={`min-h-10 cursor-pointer border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
-          historyTab === 'completed'
-            ? 'border-[var(--rs-success-solid)] text-[var(--rs-success-ink)]'
-            : 'border-transparent text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]'
-        }`}
-      >
-        Completed ({history.totalCompleted})
-      </button>
-      <button
-        type="button"
-        onClick={() => switchHistoryTab('skipped')}
-        className={`min-h-10 cursor-pointer border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
-          historyTab === 'skipped'
-            ? 'border-[var(--rs-warning-solid)] text-[var(--rs-warning-ink)]'
-            : 'border-transparent text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]'
-        }`}
-      >
-        Skipped ({history.totalSkipped})
-      </button>
-      <button
-        type="button"
-        onClick={() => switchHistoryTab('upcoming')}
-        className={`min-h-10 cursor-pointer border-b-2 pb-2.5 text-xs font-semibold transition-colors ${
-          historyTab === 'upcoming'
-            ? 'border-[var(--rs-accent)] text-[var(--rs-accent-text)]'
-            : 'border-transparent text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]'
-        }`}
-      >
-        Upcoming ({history.upcomingOccurrences.length})
-      </button>
+    <div
+      role="tablist"
+      aria-label="Task occurrence history"
+      className="flex gap-4 border-b border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 pt-2 sm:px-5"
+    >
+      {(
+        [
+          {
+            id: 'completed' as const,
+            label: `Completed (${history.totalCompleted})`,
+            activeClass: 'text-[var(--rs-success-ink)]',
+          },
+          {
+            id: 'skipped' as const,
+            label: `Skipped (${history.totalSkipped})`,
+            activeClass: 'text-[var(--rs-warning-ink)]',
+          },
+          {
+            id: 'upcoming' as const,
+            label: `Upcoming (${history.upcomingOccurrences.length})`,
+            activeClass: 'text-[var(--rs-accent-text)]',
+          },
+        ] as const
+      ).map((tab, idx) => {
+        const selected = historyTab === tab.id;
+        return (
+          <button
+            key={tab.id}
+            id={`${tabsIdPrefix}-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={`${tabsIdPrefix}-panel`}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => switchHistoryTab(tab.id)}
+            onKeyDown={(e) => handleHistoryTabKeyDown(e, idx)}
+            className={`min-h-10 cursor-pointer pb-2.5 text-xs font-semibold transition-colors ${
+              selected
+                ? tab.activeClass
+                : 'text-[var(--rs-ink-muted)] hover:text-[var(--rs-ink)]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        );
+      })}
     </div>
   );
 
@@ -871,15 +904,6 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     return (
       <MobilePageShell
         title={isEditing ? 'Edit task' : 'Task details'}
-        subtitle={formatCategoryShortName(classMeta, task.classCode)}
-        badge={
-          <CategoryCircle
-            classMeta={classMeta}
-            classCode={task.classCode}
-            size="xs"
-            status={focusedOccurrence?.status}
-          />
-        }
         headerRight={
           onSaveTask && !isEditing ? (
             <button
@@ -917,7 +941,14 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               </div>
             )}
             <div className="sticky top-14 z-20">{tabsBar}</div>
-            <div className="px-4 py-4">{listContent}</div>
+            <div
+              id={`${tabsIdPrefix}-panel`}
+              role="tabpanel"
+              aria-labelledby={`${tabsIdPrefix}-tab-${historyTab}`}
+              className="px-4 py-4"
+            >
+              {listContent}
+            </div>
           </>
         )}
       </MobilePageShell>
@@ -998,6 +1029,9 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             {/* Scrollable History Lists */}
             <div
               ref={desktopScrollRef}
+              id={`${tabsIdPrefix}-panel`}
+              role="tabpanel"
+              aria-labelledby={`${tabsIdPrefix}-tab-${historyTab}`}
               className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
             >
               {listContent}

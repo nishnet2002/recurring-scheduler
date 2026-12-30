@@ -1086,10 +1086,10 @@ describe('UI fixes regression checks', () => {
         todayIso="2026-12-18"
       />,
     );
-    expect(miniHtml).toContain('2026-12-15, Past date — confirmation required');
+    expect(miniHtml).toContain('15 (2026-12-15), Past date — confirmation required');
     expect(miniHtml).toContain('>Past<');
     // Past day button must remain clickable (not disabled) so user can trigger warning checkbox
-    expect(miniHtml).not.toMatch(/disabled=""[^>]*aria-label="2026-12-15/);
+    expect(miniHtml).not.toMatch(/disabled=""[^>]*aria-label="15 \(2026-12-15\)/);
 
     const moveHtml = renderToStaticMarkup(
       <MoveOccurrenceModal

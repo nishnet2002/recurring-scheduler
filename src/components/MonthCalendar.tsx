@@ -39,6 +39,7 @@ interface MonthCalendarProps {
   todayIso?: string;
   taskAttentionMap?: Map<string, TaskAttention>;
   scrollToTodaySignal?: number;
+  interactive?: boolean;
   onSelectTask?: (taskId: string, occurrenceId?: string) => void;
   onDropMove?: (occurrenceId: string, targetDate: string) => void;
   onSelectWeek?: (weekStart: string) => void;
@@ -54,6 +55,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   todayIso,
   taskAttentionMap,
   scrollToTodaySignal = 0,
+  interactive = true,
   onSelectTask,
   onDropMove,
   onSelectWeek,
@@ -66,6 +68,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   const dates = React.useMemo(() => getMonthDates(monthStart), [monthStart]);
 
   React.useEffect(() => {
+    if (!interactive) return;
     if (scrollToTodaySignal <= lastHandledSignalRef.current) return;
     lastHandledSignalRef.current = scrollToTodaySignal;
     if (typeof window === 'undefined') return;
@@ -77,25 +80,26 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
       block: 'center',
       behavior: prefersReducedMotion ? 'auto' : 'smooth',
     });
-  }, [today, dates, scrollToTodaySignal]);
+  }, [interactive, today, dates, scrollToTodaySignal]);
   const taskMap = React.useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const classMap = React.useMemo(
     () => new Map(classes.map((item) => [item.classCode, item])),
     [classes],
   );
   const draggingOcc = React.useMemo(
-    () => allOccurrences.find((o) => o.occurrenceId === draggingId) ?? null,
-    [allOccurrences, draggingId],
+    () =>
+      interactive ? allOccurrences.find((o) => o.occurrenceId === draggingId) ?? null : null,
+    [interactive, allOccurrences, draggingId],
   );
   const dragValidationByDate = React.useMemo(() => {
     const map = new Map<string, MoveValidation>();
-    if (!draggingOcc || !onDropMove) return map;
+    if (!interactive || !draggingOcc || !onDropMove) return map;
     for (const d of dates) {
       if (d === draggingOcc.scheduledDate) continue;
       map.set(d, validateMove(draggingOcc, d, tasks, allOccurrences, settings, today));
     }
     return map;
-  }, [draggingOcc, onDropMove, dates, tasks, allOccurrences, settings, today]);
+  }, [interactive, draggingOcc, onDropMove, dates, tasks, allOccurrences, settings, today]);
   const visibleByDay = React.useMemo(() => {
     const map = new Map<string, TaskOccurrence[]>();
     for (const date of dates) map.set(date, []);
@@ -162,8 +166,13 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
     return rows;
   }, [dates, leadingDays, loadByDay, monthStart]);
 
+  const Wrapper = interactive ? 'section' : 'div';
+
   return (
-    <section aria-label="Monthly schedule" className="space-y-3">
+    <Wrapper
+      aria-label={interactive ? 'Monthly schedule' : undefined}
+      className="space-y-3"
+    >
       {/* Desktop Weekday Header */}
       <div className="rs-panel hidden grid-cols-7 gap-2 rounded-xl px-2 py-2 lg:grid">
         {weekdayDates.map((date) => (
@@ -191,11 +200,11 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
             >
               {/* Week Divider Header */}
               <div
-                data-month-week-header="true"
+                data-month-week-header={interactive ? 'true' : undefined}
                 className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-3 py-2 text-xs"
               >
                 <div className="flex items-center gap-2">
-                  {onSelectWeek ? (
+                  {interactive && onSelectWeek ? (
                     <button
                       type="button"
                       onClick={() =>
@@ -212,14 +221,14 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                       </span>
                     </button>
                   ) : (
-                    <>
+                    <span className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-1.5 py-0.5">
                       <span className="font-semibold text-[var(--rs-ink)]">
                         Week {week.weekIndex}
                       </span>
                       <span className="tabular-nums text-[var(--rs-ink-secondary)]">
                         {formatShortDate(week.firstDate)} – {formatShortDate(week.lastDate)}
                       </span>
-                    </>
+                    </span>
                   )}
                   {hasToday && (
                     <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-accent-soft-ink)]">
@@ -241,7 +250,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
 
               {/* 7-Day Grid for This Week */}
               <div
-                data-month-week-grid="true"
+                data-month-week-grid={interactive ? 'true' : undefined}
                 className="grid grid-cols-1 divide-y divide-[var(--rs-border)] sm:grid-cols-2 sm:gap-px sm:divide-y-0 sm:bg-[var(--rs-border)] lg:grid-cols-7"
               >
                 {week.cells.map((date, cellIdx) => {
@@ -287,25 +296,36 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                   return (
                     <div
                       key={date}
-                      ref={isToday ? todayCellRef : undefined}
-                      data-today-cell={isToday ? 'true' : undefined}
-                      onDragOver={(e) => {
-                        if (!onDropMove || !draggingOcc || draggingOcc.scheduledDate === date) return;
-                        e.preventDefault();
-                        if (dragOverDate !== date) setDragOverDate(date);
-                      }}
-                      onDragLeave={(e) => {
-                        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-                        if (dragOverDate === date) setDragOverDate(null);
-                      }}
-                      onDrop={(e) => {
-                        if (!onDropMove) return;
-                        e.preventDefault();
-                        const occId = e.dataTransfer.getData('text/plain') || draggingId;
-                        setDragOverDate(null);
-                        setDraggingId(null);
-                        if (occId) onDropMove(occId, date);
-                      }}
+                      ref={interactive && isToday ? todayCellRef : undefined}
+                      data-today-cell={interactive && isToday ? 'true' : undefined}
+                      onDragOver={
+                        interactive && onDropMove
+                          ? (e) => {
+                              if (!draggingOcc || draggingOcc.scheduledDate === date) return;
+                              e.preventDefault();
+                              if (dragOverDate !== date) setDragOverDate(date);
+                            }
+                          : undefined
+                      }
+                      onDragLeave={
+                        interactive && onDropMove
+                          ? (e) => {
+                              if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                              if (dragOverDate === date) setDragOverDate(null);
+                            }
+                          : undefined
+                      }
+                      onDrop={
+                        interactive && onDropMove
+                          ? (e) => {
+                              e.preventDefault();
+                              const occId = e.dataTransfer.getData('text/plain') || draggingId;
+                              setDragOverDate(null);
+                              setDraggingId(null);
+                              if (occId) onDropMove(occId, date);
+                            }
+                          : undefined
+                      }
                       className={`relative flex min-h-28 scroll-mt-24 flex-col transition-colors duration-150 sm:min-h-36 ${dropZoneClass} ${
                         isToday && !isDragOver ? 'ring-2 ring-inset ring-[var(--rs-accent)]' : ''
                       }`}
@@ -350,7 +370,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
 
                       {/* Day Tasks */}
                       <div className="relative flex flex-1 flex-col gap-1.5 p-2">
-                        {isDragOver && dropInfo && (
+                        {interactive && isDragOver && dropInfo && (
                           <div
                             role="status"
                             className={`pointer-events-none absolute inset-x-1 top-1 z-20 rounded border px-1.5 py-1 text-[11px] font-medium shadow-[var(--rs-shadow-sm)] ${
@@ -396,25 +416,37 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                             return (
                               <article
                                 key={occurrence.occurrenceId}
-                                data-month-task-row="true"
-                                data-status={occurrence.status}
-                                draggable={Boolean(onDropMove && !isCompleted && !isSkipped)}
-                                onDragStart={(e) => {
-                                  if (!onDropMove) return;
-                                  e.dataTransfer.setData('text/plain', occurrence.occurrenceId);
-                                  e.dataTransfer.effectAllowed = 'move';
-                                  setDraggingId(occurrence.occurrenceId);
-                                }}
-                                onDragEnd={() => {
-                                  setDraggingId(null);
-                                  setDragOverDate(null);
-                                }}
+                                data-month-task-row={interactive ? 'true' : undefined}
+                                data-status={interactive ? occurrence.status : undefined}
+                                draggable={Boolean(
+                                  interactive && onDropMove && !isCompleted && !isSkipped,
+                                )}
+                                onDragStart={
+                                  interactive && onDropMove
+                                    ? (e) => {
+                                        e.dataTransfer.setData(
+                                          'text/plain',
+                                          occurrence.occurrenceId,
+                                        );
+                                        e.dataTransfer.effectAllowed = 'move';
+                                        setDraggingId(occurrence.occurrenceId);
+                                      }
+                                    : undefined
+                                }
+                                onDragEnd={
+                                  interactive && onDropMove
+                                    ? () => {
+                                        setDraggingId(null);
+                                        setDragOverDate(null);
+                                      }
+                                    : undefined
+                                }
                                 className={`rs-task-row flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors lg:min-h-7 lg:gap-1.5 lg:px-1.5 lg:py-1 ${
                                   isCompleted
                                     ? 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)]'
                                     : isSkipped
                                       ? 'border-dashed border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] opacity-80'
-                                      : onDropMove
+                                      : interactive && onDropMove
                                         ? 'cursor-grab border-[var(--rs-border)] bg-[var(--rs-surface)] active:cursor-grabbing'
                                         : 'border-[var(--rs-border)] bg-[var(--rs-surface)]'
                                 }`}
@@ -426,7 +458,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                   status={occurrence.status}
                                   className="h-5 w-5 lg:h-3.5 lg:w-3.5"
                                 />
-                                {onSelectTask ? (
+                                {interactive && onSelectTask ? (
                                   <button
                                     type="button"
                                     onClick={() => onSelectTask(task.id, occurrence.occurrenceId)}
@@ -506,6 +538,6 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
           );
         })}
       </div>
-    </section>
+    </Wrapper>
   );
 };

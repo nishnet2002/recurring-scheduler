@@ -135,6 +135,8 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   const [dailyInput, setDailyInput] = React.useState(String(settings.dailyCapacityPoints));
   const [weeklyInput, setWeeklyInput] = React.useState(String(settings.weeklyCapacityPoints));
   const [selectedPackId, setSelectedPackId] = React.useState<StarterPackId>('home');
+  const [confirmReplacePack, setConfirmReplacePack] = React.useState(false);
+  const [pendingImportFile, setPendingImportFile] = React.useState<File | null>(null);
   const [confirmReset, setConfirmReset] = React.useState(false);
   const [updateCheckState, setUpdateCheckState] = React.useState<
     'idle' | 'checking' | UpdateCheckResult
@@ -164,6 +166,8 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
     setDraft(settings);
     setDailyInput(String(settings.dailyCapacityPoints));
     setWeeklyInput(String(settings.weeklyCapacityPoints));
+    setConfirmReplacePack(false);
+    setPendingImportFile(null);
     setConfirmReset(false);
     setUpdateCheckState('idle');
     setIcsStatusMsg('');
@@ -341,18 +345,6 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
         </div>
       </div>
 
-      {!isPageMode && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={saveAndClose}
-            className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold"
-          >
-            Save Settings
-          </button>
-        </div>
-      )}
-
       <hr className="border-[var(--rs-border)]" />
 
       {/* Appearance (Light / Dark / System) */}
@@ -468,9 +460,9 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             className="h-4 w-4 text-[var(--rs-warning-ink)]"
             aria-hidden="true"
           />
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
             Vacation &amp; Blackout Windows
-          </h3>
+          </h2>
         </div>
         <p className="text-xs text-[var(--rs-ink-secondary)]">
           Tasks scheduled during these dates are redistributed to adjacent days and never
@@ -591,9 +583,9 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 className="h-4 w-4 text-[var(--rs-accent-text)]"
                 aria-hidden="true"
               />
-              <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+              <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
                 Starter Template Packs
-              </h3>
+              </h2>
             </div>
             <p className="text-xs text-[var(--rs-ink-secondary)]">
               Add a curated routine pack into your existing schedule without wiping
@@ -603,7 +595,10 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               <select
                 aria-label="Choose a starter pack"
                 value={selectedPackId}
-                onChange={(e) => setSelectedPackId(e.target.value as StarterPackId)}
+                onChange={(e) => {
+                  setSelectedPackId(e.target.value as StarterPackId);
+                  setConfirmReplacePack(false);
+                }}
                 className="rs-input flex-1 rounded-lg px-3 py-2 text-base font-medium sm:text-sm"
               >
                 {STARTER_PACKS.filter((p) => p.id !== 'blank').map((pack) => (
@@ -625,16 +620,50 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    onApplyStarterPack(selectedPackId, 'replace');
-                    onClose();
-                  }}
+                  onClick={() => setConfirmReplacePack(true)}
                   className="rs-btn-secondary inline-flex min-h-10 flex-1 cursor-pointer items-center justify-center rounded-lg px-3 py-2 text-xs font-semibold sm:flex-none"
                 >
                   Replace
                 </button>
               </div>
             </div>
+            {confirmReplacePack && (
+              <div
+                role="alert"
+                className="flex flex-col gap-2 rounded-xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] p-3 text-xs text-[var(--rs-ink)] sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p>
+                  Replace your{' '}
+                  <strong className="tabular-nums">{tasks.length} current tasks</strong>{' '}
+                  with{' '}
+                  <strong>
+                    {STARTER_PACKS.find((p) => p.id === selectedPackId)?.name ??
+                      selectedPackId}
+                  </strong>
+                  ? You can still Undo right afterward.
+                </p>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReplacePack(false)}
+                    className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onApplyStarterPack(selectedPackId, 'replace');
+                      setConfirmReplacePack(false);
+                      onClose();
+                    }}
+                    className="rs-btn-danger inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+                  >
+                    Confirm Replace
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </>
       )}
@@ -642,9 +671,9 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
       <hr className="border-[var(--rs-border)]" />
 
       <div className="space-y-2.5">
-        <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
           Saved in this browser
-        </h3>
+        </h2>
         <p className="text-xs leading-relaxed text-[var(--rs-ink-secondary)]">
           Your tasks and schedule are stored automatically in this browser&apos;s{' '}
           <strong className="text-[var(--rs-ink)]">IndexedDB</strong>. Clearing{' '}
@@ -711,35 +740,94 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
+              e.target.value = '';
               if (file) {
-                onImportJson(file);
-                onClose();
+                setPendingImportFile(file);
+                setConfirmReset(false);
               }
             }}
           />
 
-          {!confirmReset ? (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--rs-danger-ink)] hover:bg-[var(--rs-danger-hover)]"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              Reset to Default Seed
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                onResetSeed();
-                onClose();
-              }}
-              className="rs-btn-danger inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"
-            >
-              Confirm Reset All Data
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmReset(true);
+              setPendingImportFile(null);
+            }}
+            className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-3 py-2 text-xs font-semibold text-[var(--rs-danger-ink)] hover:bg-[var(--rs-danger-hover)]"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Reset to Default Seed
+          </button>
         </div>
+
+        {pendingImportFile && (
+          <div
+            role="alert"
+            className="flex flex-col gap-2 rounded-xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] p-3 text-xs text-[var(--rs-ink)] sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p className="min-w-0">
+              Import <strong className="break-all">{pendingImportFile.name}</strong> and
+              replace your{' '}
+              <strong className="tabular-nums">{tasks.length} current tasks</strong>? You
+              can still Undo right afterward.
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPendingImportFile(null)}
+                className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const file = pendingImportFile;
+                  setPendingImportFile(null);
+                  onImportJson(file);
+                  onClose();
+                }}
+                className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+              >
+                Confirm Import
+              </button>
+            </div>
+          </div>
+        )}
+
+        {confirmReset && (
+          <div
+            role="alert"
+            className="flex flex-col gap-2 rounded-xl border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] p-3 text-xs text-[var(--rs-ink)] sm:flex-row sm:items-center sm:justify-between"
+          >
+            <p>
+              This permanently clears your{' '}
+              <strong className="tabular-nums">{tasks.length} tasks</strong>, archived
+              history, and Undo stack, replacing them with the default seed schedule.
+            </p>
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onResetSeed();
+                  setConfirmReset(false);
+                  onClose();
+                }}
+                className="rs-btn-danger inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+              >
+                Confirm Reset All Data
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {onImportState &&
@@ -773,9 +861,9 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
               className="h-4 w-4 text-[var(--rs-accent-text)]"
               aria-hidden="true"
             />
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
               Calendar Export (.ics)
-            </h3>
+            </h2>
           </div>
           <p className="text-xs text-[var(--rs-ink-secondary)]">
             Export upcoming tasks as an RFC 5545 <code className="font-mono">.ics</code>{' '}
@@ -836,9 +924,9 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 className="h-4 w-4 text-[var(--rs-accent-text)]"
                 aria-hidden="true"
               />
-              <h4 className="text-xs font-semibold text-[var(--rs-ink)]">
+              <h3 className="text-xs font-semibold text-[var(--rs-ink)]">
                 Daily Digest Notification (Opt-in)
-              </h4>
+              </h3>
             </div>
             <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-muted)]">
               {notifPerm === 'granted'
@@ -915,9 +1003,9 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
       <hr className="border-[var(--rs-border)]" />
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
             App Version &amp; Updates
-          </h3>
+          </h2>
           <span
             title={`Built ${formatBuildDate()}`}
             className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
@@ -1025,6 +1113,26 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
       </div>
 
       <div className="p-4 sm:p-5">{body}</div>
+
+      <div
+        className="sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5"
+        style={{ backgroundColor: 'var(--rs-header-glass)' }}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          className="rs-btn-secondary cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold"
+        >
+          Close
+        </button>
+        <button
+          type="button"
+          onClick={saveAndClose}
+          className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold"
+        >
+          Save Settings
+        </button>
+      </div>
     </NativeDialog>
   );
 };

@@ -316,7 +316,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
 
       {/* Scheduled Tasks */}
       <section aria-label="Today's scheduled tasks" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold tracking-wide text-[var(--rs-ink-muted)] uppercase">
             Scheduled ({todayActiveCount}
             {todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''})

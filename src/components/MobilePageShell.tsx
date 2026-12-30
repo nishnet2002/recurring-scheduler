@@ -36,12 +36,8 @@ export const MobilePageShell: React.FC<MobilePageShellProps> = ({
   }, []);
 
   return (
-    <div
-      role="region"
-      aria-label={ariaLabel}
-      className="mobile-page-enter relative flex min-h-svh w-full flex-col bg-[var(--rs-canvas)] text-[var(--rs-ink)]"
-    >
-      {/* Sticky mobile page header */}
+    <div className="mobile-page-enter relative flex min-h-svh w-full flex-col bg-[var(--rs-canvas)] text-[var(--rs-ink)]">
+      {/* Sticky mobile page header (top-level banner landmark) */}
       <header
         className="sticky top-0 z-30 border-b border-[var(--rs-border)] backdrop-blur-xs"
         style={{ backgroundColor: 'var(--rs-header-glass)' }}
@@ -72,23 +68,27 @@ export const MobilePageShell: React.FC<MobilePageShellProps> = ({
       </header>
 
       {/* Main document-scrolling content */}
-      <div
-        className={`flex-1 ${
-          noPadding ? '' : 'px-3.5 py-4'
-        } ${footer ? 'pb-6' : 'pb-[max(2rem,env(safe-area-inset-bottom))]'}`}
-      >
-        {children}
-      </div>
+      <main className="flex flex-1 flex-col">
+        <div role="region" aria-label={ariaLabel} className="flex flex-1 flex-col">
+          <div
+            className={`flex-1 ${
+              noPadding ? '' : 'px-3.5 py-4'
+            } ${footer ? 'pb-6' : 'pb-[max(2rem,env(safe-area-inset-bottom))]'}`}
+          >
+            {children}
+          </div>
 
-      {/* Optional sticky bottom action bar */}
-      {footer && (
-        <div
-          className="sticky bottom-0 z-20 border-t border-[var(--rs-border)] px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs"
-          style={{ backgroundColor: 'var(--rs-header-glass)' }}
-        >
-          {footer}
+          {/* Optional sticky bottom action bar */}
+          {footer && (
+            <div
+              className="sticky bottom-0 z-20 border-t border-[var(--rs-border)] px-3.5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs"
+              style={{ backgroundColor: 'var(--rs-header-glass)' }}
+            >
+              {footer}
+            </div>
+          )}
         </div>
-      )}
+      </main>
     </div>
   );
 };

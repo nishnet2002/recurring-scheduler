@@ -67,6 +67,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
   const copyTimerRef = React.useRef<number | null>(null);
 
   const [incomingCode, setIncomingCode] = React.useState('');
+  const [confirmReplaceCode, setConfirmReplaceCode] = React.useState(false);
   const [importPassphrase, setImportPassphrase] = React.useState('');
   const [backupPassphrase, setBackupPassphrase] = React.useState('');
   const [driveClientId, setDriveClientId] = React.useState(() => getSavedDriveClientId());
@@ -99,11 +100,10 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
         passphrase: syncPassphrase.trim() || undefined,
       });
       setGeneratedCode(code);
-      onMarkBackupCompleted();
       setSyncStatusMsg(
         syncMode === 'compact'
-          ? `Compact sync code ready (${code.length} chars — ${code.length <= 1800 ? 'scannable QR shown below' : 'copy text to share'}).`
-          : `Full backup sync code ready (${code.length} chars).`,
+          ? `Compact sync code ready (${code.length} chars — ${code.length <= 1800 ? 'scan the QR or copy the code below to finish your backup' : 'copy the text below to finish your backup'}).`
+          : `Full backup sync code ready (${code.length} chars — copy the code below to finish your backup).`,
       );
     } catch (err) {
       setSyncStatusMsg(
@@ -129,6 +129,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
     if (!generatedCode) return;
     try {
       await navigator.clipboard.writeText(generatedCode);
+      onMarkBackupCompleted();
       announceCopy(true);
     } catch {
       try {
@@ -142,6 +143,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
         const ok = document.execCommand('copy');
         field.remove();
         prevFocus?.focus({ preventScroll: true });
+        if (ok) onMarkBackupCompleted();
         announceCopy(ok);
       } catch {
         announceCopy(false);
@@ -159,6 +161,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
         mode === 'merge' ? 'Merge sync code' : 'Replace from sync code',
       );
       setIncomingCode('');
+      setConfirmReplaceCode(false);
       setSyncStatusMsg(
         mode === 'merge'
           ? 'Merged incoming sync code with your local schedule.'
@@ -250,9 +253,9 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             className="h-4 w-4 text-[var(--rs-accent-text)]"
             aria-hidden="true"
           />
-          <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
             Multi-Device Sync &amp; Auto-Backup
-          </h3>
+          </h2>
         </div>
         {needsBackupNudge && (
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
@@ -273,9 +276,9 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
       {/* Zero-backend Sync Code & QR */}
       <div className="rs-panel-subtle space-y-3 rounded-xl p-3.5">
         <div>
-          <h4 className="text-xs font-semibold text-[var(--rs-ink)]">
+          <h3 className="text-xs font-semibold text-[var(--rs-ink)]">
             QR &amp; Sync Code Transfer (Zero Server)
-          </h4>
+          </h3>
           <p className="mt-0.5 text-[11px] text-[var(--rs-ink-secondary)]">
             Copy a compressed code or scan the QR to move your schedule directly between
             phone and desktop.
@@ -334,30 +337,42 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
         {generatedCode && (
           <div className="space-y-2 rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface)] p-3">
             {qrMatrix && (
-              <div className="flex justify-center rounded-lg bg-white p-2">
-                <svg
-                  role="img"
-                  aria-label="QR code for schedule transfer"
-                  viewBox={`0 0 ${qrMatrix.size} ${qrMatrix.size}`}
-                  className="h-44 w-44 max-w-full rounded border border-[var(--rs-border)] bg-white"
-                  shapeRendering="crispEdges"
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex justify-center rounded-lg bg-white p-2">
+                  <svg
+                    role="img"
+                    aria-label="QR code for schedule transfer"
+                    viewBox={`0 0 ${qrMatrix.size} ${qrMatrix.size}`}
+                    className="h-44 w-44 max-w-full rounded border border-[var(--rs-border)] bg-white"
+                    shapeRendering="crispEdges"
+                  >
+                    <rect width={qrMatrix.size} height={qrMatrix.size} fill="#FFFFFF" />
+                    {qrMatrix.data.map((row, y) =>
+                      row.map((dark, x) =>
+                        dark ? (
+                          <rect
+                            key={`${x}-${y}`}
+                            x={x}
+                            y={y}
+                            width={1}
+                            height={1}
+                            fill="#101312"
+                          />
+                        ) : null,
+                      ),
+                    )}
+                  </svg>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onMarkBackupCompleted();
+                    setSyncStatusMsg('Marked QR transfer as backed up.');
+                  }}
+                  className="rs-btn-ghost cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold"
                 >
-                  <rect width={qrMatrix.size} height={qrMatrix.size} fill="#FFFFFF" />
-                  {qrMatrix.data.map((row, y) =>
-                    row.map((dark, x) =>
-                      dark ? (
-                        <rect
-                          key={`${x}-${y}`}
-                          x={x}
-                          y={y}
-                          width={1}
-                          height={1}
-                          fill="#101312"
-                        />
-                      ) : null,
-                    ),
-                  )}
-                </svg>
+                  I scanned this QR — mark backup done
+                </button>
               </div>
             )}
 
@@ -367,7 +382,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 aria-label="Generated sync code"
                 rows={2}
                 value={generatedCode}
-                className="rs-input min-w-0 flex-1 rounded-lg px-2.5 py-1.5 font-mono text-[11px]"
+                className="rs-input min-w-0 flex-1 rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[11px]"
               />
               <div className="relative flex shrink-0 flex-col items-center gap-1">
                 <button
@@ -410,7 +425,10 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             id={incomingCodeId}
             rows={2}
             value={incomingCode}
-            onChange={(e) => setIncomingCode(e.target.value)}
+            onChange={(e) => {
+              setIncomingCode(e.target.value);
+              setConfirmReplaceCode(false);
+            }}
             placeholder="RS4Q.... or RS4F.... or RS4E...."
             className="rs-input w-full rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[11px]"
           />
@@ -444,12 +462,42 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             <button
               type="button"
               disabled={!incomingCode.trim()}
-              onClick={() => void handleImportCode('replace')}
+              onClick={() => setConfirmReplaceCode(true)}
               className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
             >
               Replace Local
             </button>
           </div>
+          {confirmReplaceCode && incomingCode.trim() && (
+            <div
+              role="alert"
+              className="flex flex-col gap-2 rounded-xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] p-3 text-xs text-[var(--rs-ink)] sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p>
+                Replace your{' '}
+                <strong className="tabular-nums">
+                  {currentState.tasks.length} local tasks
+                </strong>{' '}
+                with this sync code? You can still Undo right afterward.
+              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReplaceCode(false)}
+                  className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleImportCode('replace')}
+                  className="rs-btn-danger inline-flex min-h-9 cursor-pointer items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+                >
+                  Confirm Replace Local
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {syncStatusMsg && (
@@ -466,9 +514,9 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             className="h-4 w-4 text-[var(--rs-accent-text)]"
             aria-hidden="true"
           />
-          <h4 className="text-xs font-semibold text-[var(--rs-ink)]">
+          <h3 className="text-xs font-semibold text-[var(--rs-ink)]">
             Local / iCloud / Dropbox Auto-Backup
-          </h4>
+          </h3>
         </div>
         {autoBackupStatus === 'unsupported' ? (
           <p className="text-[11px] text-[var(--rs-ink-secondary)]">
@@ -529,9 +577,9 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             className="h-4 w-4 text-[var(--rs-accent-text)]"
             aria-hidden="true"
           />
-          <h4 className="text-xs font-semibold text-[var(--rs-ink)]">
+          <h3 className="text-xs font-semibold text-[var(--rs-ink)]">
             Encrypted Backup (AES-256) &amp; Google Drive Sync
-          </h4>
+          </h3>
         </div>
         {!isCryptoAvailable() ? (
           <p className="text-[11px] text-[var(--rs-ink-secondary)]">
