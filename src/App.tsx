@@ -776,10 +776,6 @@ export function App() {
   const handleSwipedPeriod = (direction: 'prev' | 'next') => {
     if (direction === 'prev') handlePrevPeriod(false);
     else handleNextPeriod(false);
-    const section = calendarSectionRef.current;
-    if (section && section.getBoundingClientRect().top < 0) {
-      section.scrollIntoView({ behavior: 'auto', block: 'start' });
-    }
   };
   const jumpToToday = (fromBottom = false) => {
     const targetToday = minISO(maxISO(todayIso, settings.horizonStartDate), horizonEnd);

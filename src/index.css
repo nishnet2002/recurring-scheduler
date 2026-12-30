@@ -1080,21 +1080,23 @@
     }
   }
 
-  /* Mobile page entry motion */
-  @keyframes mobilePageIn {
-    from {
-      opacity: 0.92;
-      transform: translate3d(20px, 0, 0);
+  /* Mobile page entry motion (fallback only for browsers without typed View Transitions) */
+  @supports not (selector(:active-view-transition-type(drill-in))) {
+    @keyframes mobilePageIn {
+      from {
+        opacity: 0.92;
+        transform: translate3d(20px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
     }
-    to {
-      opacity: 1;
-      transform: translate3d(0, 0, 0);
-    }
-  }
 
-  .mobile-page-enter {
-    @media (prefers-reduced-motion: no-preference) {
-      animation: mobilePageIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
+    .mobile-page-enter {
+      @media (prefers-reduced-motion: no-preference) {
+        animation: mobilePageIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
     }
   }
 
@@ -1141,10 +1143,6 @@
       transform: translate3d(0, 0, 0);
       filter: brightness(1);
     }
-  }
-
-  html:active-view-transition .mobile-page-enter {
-    animation: none;
   }
 
   ::view-transition {
@@ -1577,9 +1575,11 @@
 
   /* Native 3-pane CSS Scroll Snap period pager (Week, Month, MoveMiniCalendar) */
   .rs-period-pager {
+    position: relative;
     display: grid;
     grid-auto-flow: column;
     grid-auto-columns: 100%;
+    column-gap: 1rem;
     overflow-x: auto;
     overflow-y: clip;
     scroll-snap-type: x mandatory;

@@ -837,24 +837,21 @@ test.describe('Recurring Schedule E2E', () => {
       await cdp.detach();
     };
 
-    // 1. Today view: More actions button opens the swipe tray cleanly with Move & Skip and no page overflow
-    const moreBtn = page.locator('button[aria-label^="More actions for "]').first();
-    await expect(moreBtn).toBeVisible();
-    await moreBtn.click();
-    await expect(moreBtn).toHaveAttribute('aria-expanded', 'true');
-    const trayGroup = page.getByRole('group', { name: 'Row actions' }).first();
-    await expect(trayGroup.getByRole('button', { name: /^Move / })).toBeVisible();
-    await expect(trayGroup.getByRole('button', { name: /^Skip / })).toBeVisible();
+    // 1. Today view: Mark Done, Move, and Skip are directly inline with no horizontal overflow or trailing swipe tray
+    const firstCard = page.locator('article.rs-task-card').first();
+    await expect(firstCard).toBeVisible();
+    await expect(firstCard.getByRole('button', { name: 'Mark Done' })).toBeVisible();
+    await expect(firstCard.getByRole('button', { name: /^Move / })).toBeVisible();
+    await expect(firstCard.getByRole('button', { name: 'Skip' })).toBeVisible();
+    await expect(page.locator('button[aria-label^="More actions for "]')).toHaveCount(0);
     const hasOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
     expect(hasOverflow).toBe(false);
-    // Close tray via toggle and wait for smooth scroll to settle at rest
-    await moreBtn.click();
-    await expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
 
     const firstTrack = page.locator('.rs-swipe-track[data-has-leading="true"]').first();
     await expect(firstTrack).toBeVisible();
+    await expect(firstTrack).toHaveAttribute('data-has-trailing', 'false');
     await expect
       .poll(() =>
         firstTrack.evaluate((el) => Math.abs(el.scrollLeft - el.clientWidth)),
@@ -870,17 +867,24 @@ test.describe('Recurring Schedule E2E', () => {
     await expect(page.locator('button[aria-label^="Undo:"]')).toHaveCount(0);
 
     // Regression: opening a Today task card and returning must NOT auto-complete any task
+    // and must NOT replay the mobilePageIn fallback animation on View Transition-capable browsers
     await page.locator('button.rs-card-trigger').first().click();
     const detailRegion = page.getByRole('region', { name: /Task details for / });
     await expect(detailRegion).toBeVisible();
+    await page
+      .waitForFunction(() => !document.documentElement.matches(':active-view-transition'))
+      .catch(() => undefined);
     expect(await detailRegion.evaluate((el) => el.style.transform)).toBe('');
+    expect(
+      await detailRegion.evaluate((el) => getComputedStyle(el).animationName),
+    ).toBe('none');
     await page.getByRole('button', { name: 'Go back' }).click();
     await expect(page.getByRole('heading', { name: /^Scheduled \(/ })).toBeVisible();
     await expect(page.locator('button[aria-label^="Undo:"]')).toHaveCount(0);
 
     await assertZeroSevereAxe('Mobile Today swipe flows');
 
-    // 2. Plan -> Month view: 3-pane period pager advances on swipe-left and returns on swipe-right
+    // 2. Plan -> Month view: 3-pane period pager has horizontal gap between panes, advances/returns on swipe, and preserves vertical scroll
     const modeNav = page.getByRole('navigation', { name: 'App mode' });
     await modeNav.getByRole('button', { name: 'Plan' }).click();
     await page.getByRole('tab', { name: 'Month' }).click();
@@ -891,12 +895,31 @@ test.describe('Recurring Schedule E2E', () => {
     const monthPager = page.locator('[data-period-pager="true"]').first();
     await expect(monthPager).toBeVisible();
 
+    // Verify visible horizontal margin between adjacent pager faces
+    const paneGap = await monthPager.evaluate((el) => {
+      const current = el.querySelector('[data-pane="current"]') as HTMLElement | null;
+      const next = el.querySelector('[data-pane="next"]') as HTMLElement | null;
+      if (!current || !next) return 0;
+      return next.offsetLeft - (current.offsetLeft + current.offsetWidth);
+    });
+    expect(paneGap).toBeGreaterThanOrEqual(12);
+
+    // Scroll down past the Plan header and verify swiping preserves vertical scroll (does not jump back up)
+    await page.evaluate(() => window.scrollTo(0, 420));
+    const scrollBeforeSwipe = await page.evaluate(() => window.scrollY);
+    expect(scrollBeforeSwipe).toBeGreaterThan(200);
+
     await touchSwipe(monthPager, -260);
     await expect(monthHeading).not.toHaveText(initialMonthLabel);
+    const scrollAfterSwipe = await page.evaluate(() => window.scrollY);
+    expect(scrollAfterSwipe).toBeGreaterThan(200);
 
     await expect
       .poll(() =>
-        monthPager.evaluate((el) => Math.abs(el.scrollLeft - el.clientWidth)),
+        monthPager.evaluate((el) => {
+          const current = el.querySelector('[data-pane="current"]') as HTMLElement | null;
+          return Math.abs(el.scrollLeft - (current ? current.offsetLeft : el.clientWidth));
+        }),
       )
       .toBeLessThanOrEqual(2);
     await touchSwipe(monthPager, 260);

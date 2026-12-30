@@ -68,19 +68,27 @@ export function useAppNavigation({
       }
       const next = parseRouteHash(window.location.hash);
       if (wantsTransition) {
-        runDirectionalViewTransition('drill-out', () => {
-          setMobileRoute(next);
-        });
+        runDirectionalViewTransition(
+          'drill-out',
+          () => {
+            setMobileRoute(next);
+          },
+          () => {
+            if (next.kind === 'home' && !isOnboardingOpenRef.current) {
+              window.scrollTo({ top: savedHomeScrollYRef.current, behavior: 'auto' });
+            }
+          },
+        );
       } else {
         setMobileRoute(next);
-      }
-      if (next.kind === 'home' && !isOnboardingOpenRef.current) {
-        const y = savedHomeScrollYRef.current;
-        window.requestAnimationFrame(() => {
-          if (!isOnboardingOpenRef.current) {
-            window.scrollTo({ top: y, behavior: 'auto' });
-          }
-        });
+        if (next.kind === 'home' && !isOnboardingOpenRef.current) {
+          const y = savedHomeScrollYRef.current;
+          window.requestAnimationFrame(() => {
+            if (!isOnboardingOpenRef.current) {
+              window.scrollTo({ top: y, behavior: 'auto' });
+            }
+          });
+        }
       }
     };
     window.addEventListener('popstate', handlePopState);
@@ -109,10 +117,15 @@ export function useAppNavigation({
       '',
       hash,
     );
-    runDirectionalViewTransition('drill-in', () => {
-      setMobileRoute(next);
-    });
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    runDirectionalViewTransition(
+      'drill-in',
+      () => {
+        setMobileRoute(next);
+      },
+      () => {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      },
+    );
   }, []);
 
   const goMobileBack = React.useCallback(() => {
@@ -131,13 +144,15 @@ export function useAppNavigation({
       return;
     }
     window.history.replaceState({ rsApp: true, rsDepth: 0 }, '', '#/');
-    runDirectionalViewTransition('drill-out', () => {
-      setMobileRoute({ kind: 'home' });
-    });
-    const y = savedHomeScrollYRef.current;
-    window.requestAnimationFrame(() => {
-      window.scrollTo({ top: y, behavior: 'auto' });
-    });
+    runDirectionalViewTransition(
+      'drill-out',
+      () => {
+        setMobileRoute({ kind: 'home' });
+      },
+      () => {
+        window.scrollTo({ top: savedHomeScrollYRef.current, behavior: 'auto' });
+      },
+    );
   }, []);
 
   const openCatalog = React.useCallback(() => {
