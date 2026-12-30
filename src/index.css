@@ -997,7 +997,7 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
-    :where(button:not(:disabled), [role="button"]:not([aria-disabled="true"])):active {
+    :where(button:not(:disabled):not(.rs-card-trigger), [role="button"]:not([aria-disabled="true"])):active {
       scale: 0.985;
     }
   }
@@ -1281,5 +1281,135 @@
 
   .rs-btn-warning:hover:not(:disabled) {
     background-color: var(--rs-warning-solid-hover);
+  }
+
+  /* Pure solid category circle ("profile picture" anchor without letters) */
+  .rs-category-avatar {
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 0.14),
+      0 1px 2px rgb(16 24 23 / 0.12);
+  }
+
+  :root[data-theme="dark"] .rs-category-avatar,
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .rs-category-avatar {
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.2),
+      0 1px 3px rgb(0 0 0 / 0.45);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .rs-category-avatar {
+      box-shadow:
+        inset 0 0 0 1.5px rgb(255 255 255 / 0.2),
+        0 1px 3px rgb(0 0 0 / 0.45);
+    }
+  }
+
+  /* Category-tinted pill keeping --rs-ink for guaranteed WCAG AA contrast */
+  .rs-category-pill {
+    --rs-cat-tint-bg: 13%;
+    --rs-cat-tint-border: 34%;
+    background-color: var(--rs-surface-subtle);
+    border-color: var(--rs-border);
+    color: var(--rs-ink);
+  }
+
+  @supports (background-color: color-mix(in srgb, red 15%, white)) {
+    .rs-category-pill {
+      background-color: color-mix(in srgb, var(--rs-cat-color) var(--rs-cat-tint-bg), var(--rs-surface));
+      border-color: color-mix(in srgb, var(--rs-cat-color) var(--rs-cat-tint-border), var(--rs-border));
+    }
+  }
+
+  :root[data-theme="dark"] .rs-category-pill,
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .rs-category-pill {
+    --rs-cat-tint-bg: 22%;
+    --rs-cat-tint-border: 42%;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .rs-category-pill {
+      --rs-cat-tint-bg: 22%;
+      --rs-cat-tint-border: 42%;
+    }
+  }
+
+  /* Modern Web Guidance stretched-trigger clickable card & row patterns */
+  .rs-task-card {
+    position: relative;
+    container-type: inline-size;
+    width: 100%;
+  }
+
+  .rs-task-row {
+    position: relative;
+  }
+
+  .rs-card-trigger::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .rs-task-card :where(a, button:not(.rs-card-trigger), input, select, textarea, summary, label:has(input)),
+  .rs-task-row :where(a, button:not(.rs-card-trigger), input, select, textarea, summary, label:has(input)) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .rs-task-card .rs-card-trigger:focus-visible,
+  .rs-task-row .rs-card-trigger:focus-visible {
+    outline: none;
+  }
+
+  .rs-task-card:has(.rs-card-trigger:focus-visible),
+  .rs-task-row:has(.rs-card-trigger:focus-visible) {
+    outline: 2px solid var(--rs-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .rs-task-card:has(.rs-card-trigger:hover):not([data-status="completed"]):not([data-status="skipped"]),
+  .rs-task-row:has(.rs-card-trigger:hover):not([data-status="completed"]):not([data-status="skipped"]) {
+    border-color: var(--rs-border-strong);
+    background-color: var(--rs-surface-subtle);
+  }
+
+  .rs-task-card:has(.rs-card-trigger:hover) .rs-card-title,
+  .rs-task-row:has(.rs-card-trigger:hover) .rs-card-title {
+    color: var(--rs-accent-text);
+  }
+
+  /* Container-aware sizing for Plan > Week cards */
+  .rs-week-avatar {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .rs-week-title {
+    font-size: 0.875rem;
+  }
+
+  .rs-week-action-label {
+    display: none;
+  }
+
+  @container (min-width: 240px) {
+    .rs-week-card {
+      padding: 0.875rem;
+    }
+
+    .rs-week-avatar {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+
+    .rs-week-title {
+      font-size: 1rem;
+    }
+
+    .rs-week-action-label {
+      display: inline;
+    }
   }
 }

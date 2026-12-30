@@ -18,9 +18,10 @@ import {
 } from '../../constants/links';
 import { AboutModal } from '../AboutModal';
 import { AddTaskModal } from '../AddTaskModal';
-import { CategoryBadge, TaskCodeTag } from '../CategoryBadge';
+import { CategoryBadge, CategoryCircle, TaskCodeTag } from '../CategoryBadge';
 import { CategoryQuickCreate } from '../CategoryQuickCreate';
 import { MonthCalendar } from '../MonthCalendar';
+import { MoveMiniCalendar } from '../MoveMiniCalendar';
 import { MoveOccurrenceModal } from '../MoveOccurrenceModal';
 import { OnboardingModal } from '../OnboardingModal';
 import { PastDueModal } from '../PastDueModal';
@@ -61,7 +62,7 @@ const sampleOccurrences: TaskOccurrence[] = [
 ];
 
 describe('UI fixes regression checks', () => {
-  it('renders WeeklyCalendar days in chronological Mon-Sun order with compact task actions', () => {
+  it('renders WeeklyCalendar days in chronological Mon-Sun order with date-aware single-row actions', () => {
     const html = renderToStaticMarkup(
       <WeeklyCalendar
         weekStart="2026-12-14"
@@ -70,6 +71,7 @@ describe('UI fixes regression checks', () => {
         tasks={tasks}
         classes={classes}
         settings={settings}
+        todayIso="2026-12-17"
         onToggleComplete={vi.fn()}
         onRequestSkip={vi.fn()}
         onTogglePin={vi.fn()}
@@ -84,12 +86,18 @@ describe('UI fixes regression checks', () => {
     expect(dayOrder).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
     expect(html).not.toContain('order-1');
     expect(html).toContain('overflow-hidden rounded-lg');
+    // Today (2026-12-17) shows Done, Move, Skip inline
     expect(html).toContain('aria-label="Mark 2A done on 2026-12-17"');
+    expect(html).toContain('aria-label="Move 2A from 2026-12-17"');
     expect(html).toContain('aria-label="Skip 2A on 2026-12-17"');
-    expect(html).toContain('aria-label="More actions for 2A"');
+    // Future (2026-12-18) shows Move + Pin inline instead of Done/ellipsis menu
+    expect(html).toContain('aria-label="Move 1E1 from 2026-12-18"');
+    expect(html).toContain('aria-label="Pin 1E1 on 2026-12-18"');
+    expect(html).not.toContain('aria-label="More actions for 2A"');
+    expect(html).not.toContain('aria-label="More actions for 1E1"');
   });
 
-  it('renders MonthCalendar grouped into distinct week rows with task actions', () => {
+  it('renders MonthCalendar grouped into distinct week rows with compact one-liner task rows', () => {
     const html = renderToStaticMarkup(
       <MonthCalendar
         monthStart="2026-12-01"
@@ -98,18 +106,16 @@ describe('UI fixes regression checks', () => {
         tasks={tasks}
         classes={classes}
         settings={settings}
-        onToggleComplete={vi.fn()}
-        onRequestSkip={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenMoveModal={vi.fn()}
+        todayIso="2026-12-17"
+        onSelectTask={vi.fn()}
       />,
     );
 
     expect(html).toContain('Week 1');
     expect(html).toContain('Week 5');
-    expect(html).toContain('aria-label="Mark 2A done"');
-    expect(html).toContain('aria-label="Skip 2A"');
-    expect(html).toContain('aria-label="More actions for 2A"');
+    expect(html).toContain('data-month-task-row="true"');
+    expect(html).toContain('aria-label="Open Task 2A (2A) on 2026-12-17"');
+    expect(html).not.toContain('aria-label="More actions for 2A"');
   });
 
   it('renders YearHeatmap as compact GitHub-style activity tiles', () => {
@@ -324,10 +330,8 @@ describe('UI fixes regression checks', () => {
         tasks={tasks}
         classes={classes}
         settings={settings}
-        onToggleComplete={vi.fn()}
-        onRequestSkip={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenMoveModal={vi.fn()}
+        todayIso="2026-12-17"
+        onSelectTask={vi.fn()}
         onDropMove={vi.fn()}
         onSelectWeek={vi.fn()}
       />,
@@ -1004,10 +1008,7 @@ describe('UI fixes regression checks', () => {
         settings={settings}
         todayIso="2026-12-17"
         scrollToTodaySignal={1}
-        onToggleComplete={vi.fn()}
-        onRequestSkip={vi.fn()}
-        onTogglePin={vi.fn()}
-        onOpenMoveModal={vi.fn()}
+        onSelectTask={vi.fn()}
       />,
     );
     expect(monthHtml).toContain('data-today-cell="true"');
@@ -1045,6 +1046,93 @@ describe('UI fixes regression checks', () => {
     for (const id of ['pine', 'graphite', 'blueprint', 'terracotta', 'moss', 'high-contrast']) {
       expect(html).toContain(`data-swatch-palette="${id}"`);
     }
+  });
+
+  it('renders pure solid CategoryCircle without letters and tinted hideDot CategoryBadge', () => {
+    const customCat = {
+      classCode: 'UPKEEP',
+      name: 'Upkeep C',
+      colorHex: '#0F766E',
+      description: '',
+    };
+    const circleHtml = renderToStaticMarkup(
+      <CategoryCircle classMeta={customCat} classCode={customCat.classCode} size="lg" />,
+    );
+    expect(circleHtml).toContain('rs-category-avatar');
+    expect(circleHtml).toContain('background-color:#0F766E');
+    // Pure circle without letters or initials inside
+    expect(circleHtml.replace(/<[^>]+>/g, '').trim()).toBe('');
+
+    const badgeNoDot = renderToStaticMarkup(
+      <CategoryBadge classMeta={customCat} classCode={customCat.classCode} hideDot />,
+    );
+    expect(badgeNoDot).toContain('rs-category-pill');
+    expect(badgeNoDot).toContain('--rs-cat-color:#0F766E');
+    expect(badgeNoDot).not.toContain('ring-black/15');
+    expect(badgeNoDot).toContain('Upkeep C');
+  });
+
+  it('warns on past dates in MoveOccurrenceModal and mutes past days in MoveMiniCalendar', () => {
+    const task = tasks.find((t) => t.id === '2A')!;
+    const miniHtml = renderToStaticMarkup(
+      <MoveMiniCalendar
+        occurrence={sampleOccurrences[0]}
+        task={task}
+        selectedDate="2026-12-17"
+        onSelectDate={vi.fn()}
+        tasks={tasks}
+        allOccurrences={sampleOccurrences}
+        settings={settings}
+        todayIso="2026-12-18"
+      />,
+    );
+    expect(miniHtml).toContain('2026-12-15, Past date — confirmation required');
+    expect(miniHtml).toContain('>Past<');
+    // Past day button must remain clickable (not disabled) so user can trigger warning checkbox
+    expect(miniHtml).not.toMatch(/disabled=""[^>]*aria-label="2026-12-15/);
+
+    const moveHtml = renderToStaticMarkup(
+      <MoveOccurrenceModal
+        occurrence={sampleOccurrences[1]}
+        initialTargetDate="2026-12-15"
+        onClose={vi.fn()}
+        tasks={tasks}
+        allOccurrences={sampleOccurrences}
+        settings={settings}
+        todayIso="2026-12-18"
+        onConfirmMove={vi.fn()}
+      />,
+    );
+    expect(moveHtml).toContain('Moving to a past date');
+    expect(moveHtml).toContain('Move to this past date anyway');
+  });
+
+  it('renders occurrence-aware TaskDetailDrawer with contextual actions for focusedOccurrence', () => {
+    const task = tasks.find((t) => t.id === '1E1')!;
+    const futureOcc = sampleOccurrences[1]; // 2026-12-18
+    const html = renderToStaticMarkup(
+      <TaskDetailDrawer
+        task={task}
+        focusedOccurrence={futureOcc}
+        tasks={tasks}
+        classes={classes}
+        classMeta={classes.find((c) => c.classCode === task.classCode)}
+        occurrences={sampleOccurrences}
+        todayIso="2026-12-17"
+        onClose={vi.fn()}
+        onToggleComplete={vi.fn()}
+        onOpenMoveModal={vi.fn()}
+        onRequestSkip={vi.fn()}
+        onTogglePin={vi.fn()}
+      />,
+    );
+    expect(html).toContain('aria-label="Selected date actions"');
+    expect(html).toContain('Scheduled for');
+    expect(html).toContain('Move');
+    expect(html).toContain('Pin');
+    expect(html).toContain('Skip');
+    expect(html).toContain('Mark Done');
+    expect(html).toContain('Add to calendar');
   });
 });
 

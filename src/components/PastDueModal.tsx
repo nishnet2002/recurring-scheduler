@@ -7,7 +7,7 @@ import {
   FastForward,
   X,
 } from 'lucide-react';
-import { formatCadenceLabel, getDefaultClassColor } from '../data/seedData';
+import { formatCadenceLabel } from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   ClassMetadata,
@@ -16,7 +16,7 @@ import type {
 } from '../types/schedule';
 import { formatFullDate } from '../utils/dates';
 import type { TaskAttention } from '../utils/taskAttention';
-import { CategoryBadge } from './CategoryBadge';
+import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
 
@@ -113,25 +113,34 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
               return (
                 <li
                   key={task.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-3"
+                  className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-3"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold text-[var(--rs-ink)]">
-                        {task.label}
-                      </span>
-                      <CategoryBadge
-                        classMeta={cls}
-                        classCode={task.classCode}
-                        size="xs"
-                      />
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <CategoryCircle
+                      classMeta={cls}
+                      classCode={task.classCode}
+                      size="sm"
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-base font-semibold text-[var(--rs-ink)]">
+                          {task.label}
+                        </span>
+                        <CategoryBadge
+                          classMeta={cls}
+                          classCode={task.classCode}
+                          size="xs"
+                          hideDot
+                        />
+                      </div>
+                      <p className="mt-0.5 text-xs text-[var(--rs-ink-secondary)]">
+                        {formatCadenceLabel(task.cadenceType, task.intervalDays)} ·{' '}
+                        {attention.lastCompletedDate
+                          ? `Last done ${formatFullDate(attention.lastCompletedDate)}`
+                          : 'Not completed yet'}
+                      </p>
                     </div>
-                    <p className="mt-0.5 text-xs text-[var(--rs-ink-secondary)]">
-                      {formatCadenceLabel(task.cadenceType, task.intervalDays)} ·{' '}
-                      {attention.lastCompletedDate
-                        ? `Last done ${formatFullDate(attention.lastCompletedDate)}`
-                        : 'Not completed yet'}
-                    </p>
                   </div>
                   <span className="shrink-0 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
                     {attention.consecutiveMisses}× missed in a row
@@ -205,7 +214,6 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
               const task = taskMap.get(occ.taskId);
               if (!task) return null;
               const cls = classMap.get(task.classCode);
-              const color = cls?.colorHex ?? getDefaultClassColor(task.classCode);
               const checked = selectedIds.has(occ.occurrenceId);
 
               return (
@@ -220,26 +228,28 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
                         aria-label={`Select ${task.label} on ${occ.scheduledDate}`}
                         checked={checked}
                         onChange={() => toggleSelect(occ.occurrenceId)}
-                        className="mt-1 h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--rs-border-strong)]"
+                        className="mt-1.5 h-4 w-4 shrink-0 cursor-pointer rounded border-[var(--rs-border-strong)]"
                       />
                     )}
+                    <CategoryCircle
+                      classMeta={cls}
+                      classCode={task.classCode}
+                      size="sm"
+                      className="mt-0.5"
+                    />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: color }}
-                          aria-hidden="true"
-                        />
-                        <span className="truncate text-sm font-semibold text-[var(--rs-ink)]">
+                        <span className="truncate text-base font-semibold text-[var(--rs-ink)]">
                           {task.label}
                         </span>
                         <CategoryBadge
                           classMeta={cls}
                           classCode={task.classCode}
                           size="xs"
+                          hideDot
                         />
                       </div>
-                      <p className="mt-0.5 pl-4 text-xs text-[var(--rs-danger-ink)]">
+                      <p className="mt-0.5 text-xs text-[var(--rs-danger-ink)]">
                         Planned for {formatFullDate(occ.scheduledDate)}
                       </p>
                     </div>

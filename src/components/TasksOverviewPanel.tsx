@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   ChevronRight,
 } from 'lucide-react';
-import { formatCadenceLabel, getDefaultClassColor } from '../data/seedData';
+import { formatCadenceLabel } from '../data/seedData';
 import type {
   CadenceType,
   ClassMetadata,
@@ -15,7 +15,7 @@ import type {
 import { diffDays, formatShortDate } from '../utils/dates';
 import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
-import { CategoryBadge } from './CategoryBadge';
+import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 
 interface TasksOverviewPanelProps {
   tasks: TaskDefinition[];
@@ -130,7 +130,6 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
           {rows.map(({ task, history, attention }) => {
             const cls = classMap.get(task.classCode);
-            const color = cls?.colorHex ?? getDefaultClassColor(task.classCode);
             const nextOcc = history.nextScheduledOccurrence;
             const daysUntilNext = nextOcc ? diffDays(todayIso, nextOcc.scheduledDate) : null;
             const firstOverdue = history.overdueOccurrences[0] ?? null;
@@ -138,48 +137,50 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
             return (
               <article
                 key={task.id}
-                className="relative flex flex-col justify-between gap-3 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 transition-colors hover:border-[var(--rs-border-strong)] hover:bg-[var(--rs-surface-subtle)]/40"
+                className="rs-task-card flex flex-col justify-between gap-3 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 transition-colors"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-1 items-start gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="mt-1.5 h-2 w-2 shrink-0 rounded-full ring-1 ring-black/10"
-                        style={{ backgroundColor: color }}
+                    <div className="flex min-w-0 flex-1 items-start gap-3">
+                      <CategoryCircle
+                        classMeta={cls}
+                        classCode={task.classCode}
+                        size="lg"
+                        className="mt-0.5"
                       />
-                      <button
-                        type="button"
-                        onClick={() => onSelectTask(task.id)}
-                        aria-label={`Open details for ${task.label}`}
-                        title={`View history for ${task.label}`}
-                        className="min-w-0 flex-1 cursor-pointer text-left text-sm font-semibold leading-snug text-[var(--rs-ink)] after:absolute after:inset-0 after:rounded-xl hover:text-[var(--rs-accent-text)] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-[var(--rs-focus-ring)]"
-                      >
-                        {task.label}
-                      </button>
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => onSelectTask(task.id)}
+                          aria-label={`Open details for ${task.label}`}
+                          title={`View history for ${task.label}`}
+                          className="rs-card-trigger rs-card-title block max-w-full cursor-pointer text-left text-base font-semibold leading-snug text-[var(--rs-ink)]"
+                        >
+                          {task.label}
+                        </button>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <CategoryBadge classMeta={cls} classCode={task.classCode} hideDot />
+                          <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                            {formatCadenceLabel(task.cadenceType, task.intervalDays)}
+                          </span>
+                          {!task.isActive && (
+                            <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+                              Paused
+                            </span>
+                          )}
+                          {attention?.isAtRisk && (
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                              {attention.consecutiveMisses}× missed
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     </div>
                     <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-[11px] font-medium text-[var(--rs-ink-muted)]">
                       {task.effortWeight} pt
                       <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-4">
-                    <CategoryBadge classMeta={cls} classCode={task.classCode} />
-                    <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
-                      {formatCadenceLabel(task.cadenceType, task.intervalDays)}
-                    </span>
-                    {!task.isActive && (
-                      <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
-                        Paused
-                      </span>
-                    )}
-                    {attention?.isAtRisk && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
-                        <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                        {attention.consecutiveMisses}× missed
-                      </span>
-                    )}
                   </div>
                 </div>
 

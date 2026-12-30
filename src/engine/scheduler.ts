@@ -1025,6 +1025,7 @@ export function validateMove(
   tasks: TaskDefinition[],
   allOccurrences: TaskOccurrence[],
   settings: ScheduleSettings,
+  todayIso?: string,
 ): MoveValidation {
   const taskMap = new Map(tasks.map((t) => [t.id, t]));
   const task = taskMap.get(occurrence.taskId);
@@ -1034,6 +1035,15 @@ export function validateMove(
 
   const reasons: string[] = [];
   let hardViolation = false;
+  let isPastDate = false;
+
+  if (todayIso && targetDate < todayIso) {
+    hardViolation = true;
+    isPastDate = true;
+    reasons.push(
+      `Past date: ${targetDate} is before today (${todayIso}). Moving here will mark this task overdue unless completed.`,
+    );
+  }
 
   const blackout = isDateInBlackout(targetDate, settings.blackoutWindows);
   if (blackout) {
@@ -1157,7 +1167,12 @@ export function validateMove(
   }
 
   if (hardViolation) {
-    return { severity: 'error', hardViolation: true, reasons };
+    return {
+      severity: 'error',
+      hardViolation: true,
+      ...(isPastDate ? { isPastDate: true } : {}),
+      reasons,
+    };
   }
   if (reasons.length > 0) {
     return { severity: 'warning', hardViolation: false, reasons };

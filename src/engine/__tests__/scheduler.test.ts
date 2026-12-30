@@ -190,6 +190,33 @@ describe('Recurring Scheduler Engine', () => {
     );
     expect(overlapCheck.hardViolation).toBe(true);
     expect(overlapCheck.reasons.some((r) => r.includes('4-week overlap'))).toBe(true);
+
+    // Moving strictly before todayIso triggers past-date hardViolation warning
+    const todayIso = addDays(START_DATE, 5);
+    const pastTarget = addDays(todayIso, -2);
+    const pastCheck = validateMove(
+      second1A1,
+      pastTarget,
+      tasks,
+      initial.occurrences,
+      settings,
+      todayIso,
+    );
+    expect(pastCheck.hardViolation).toBe(true);
+    expect(pastCheck.severity).toBe('error');
+    expect(pastCheck.isPastDate).toBe(true);
+    expect(pastCheck.reasons.some((r) => r.includes('Past date'))).toBe(true);
+
+    // Moving onto todayIso itself is allowed (no past-date flag)
+    const todayCheck = validateMove(
+      second1A1,
+      todayIso,
+      tasks,
+      initial.occurrences,
+      settings,
+      todayIso,
+    );
+    expect(todayCheck.isPastDate).toBeUndefined();
   });
 
   it('persists accomplished tasks and custom labels in Chrome IndexedDB', async () => {

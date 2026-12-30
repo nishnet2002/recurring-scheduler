@@ -15,7 +15,7 @@ export type AppRoute =
   | { kind: 'settings' }
   | { kind: 'about' }
   | { kind: 'catch-up' }
-  | { kind: 'task'; taskId: string }
+  | { kind: 'task'; taskId: string; occurrenceId?: string }
   | { kind: 'move'; occurrenceId: string; targetDate?: string }
   | { kind: 'skip'; occurrenceId: string };
 
@@ -35,8 +35,12 @@ export function serializeRouteHash(route: AppRoute): string {
       return '#/about';
     case 'catch-up':
       return '#/catch-up';
-    case 'task':
-      return `#/task/${encodeURIComponent(route.taskId)}`;
+    case 'task': {
+      const base = `#/task/${encodeURIComponent(route.taskId)}`;
+      return route.occurrenceId
+        ? `${base}?occ=${encodeURIComponent(route.occurrenceId)}`
+        : base;
+    }
     case 'move': {
       const base = `#/move/${encodeURIComponent(route.occurrenceId)}`;
       return route.targetDate ? `${base}?date=${encodeURIComponent(route.targetDate)}` : base;
@@ -65,7 +69,11 @@ export function parseRouteHash(hash: string): AppRoute {
   if (head === 'about') return { kind: 'about' };
   if (head === 'catch-up') return { kind: 'catch-up' };
   if (head === 'task' && rawId) {
-    return { kind: 'task', taskId: safeDecode(rawId) };
+    const params = new URLSearchParams(queryPart || '');
+    const occurrenceId = params.get('occ') || undefined;
+    return occurrenceId
+      ? { kind: 'task', taskId: safeDecode(rawId), occurrenceId }
+      : { kind: 'task', taskId: safeDecode(rawId) };
   }
   if (head === 'move' && rawId) {
     const params = new URLSearchParams(queryPart || '');

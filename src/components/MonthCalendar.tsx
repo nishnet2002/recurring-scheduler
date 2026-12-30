@@ -1,13 +1,9 @@
 import React from 'react';
 import {
   AlertTriangle,
-  ArrowRightLeft,
   CheckCircle2,
   FastForward,
   Lock,
-  LockOpen,
-  MoreHorizontal,
-  RotateCcw,
   ShieldAlert,
 } from 'lucide-react';
 import type {
@@ -18,7 +14,7 @@ import type {
   TaskOccurrence,
 } from '../types/schedule';
 import { formatCadenceLabel } from '../data/seedData';
-import { isFourWeekOrMonthly, validateMove } from '../engine/scheduler';
+import { validateMove } from '../engine/scheduler';
 import {
   formatShortDate,
   formatWeekdayShort,
@@ -31,7 +27,7 @@ import {
 import { getLoadVisual } from '../utils/loadGradient';
 import type { TaskAttention } from '../utils/taskAttention';
 import { isDateInBlackout } from '../utils/weekdayRules';
-import { CategoryBadge } from './CategoryBadge';
+import { CategoryCircle } from './CategoryBadge';
 
 interface MonthCalendarProps {
   monthStart: string;
@@ -43,11 +39,7 @@ interface MonthCalendarProps {
   todayIso?: string;
   taskAttentionMap?: Map<string, TaskAttention>;
   scrollToTodaySignal?: number;
-  onToggleComplete: (occurrence: TaskOccurrence) => void;
-  onRequestSkip: (occurrence: TaskOccurrence) => void;
-  onTogglePin: (occurrence: TaskOccurrence) => void;
-  onOpenMoveModal: (occurrence: TaskOccurrence) => void;
-  onSelectTask?: (taskId: string) => void;
+  onSelectTask?: (taskId: string, occurrenceId?: string) => void;
   onDropMove?: (occurrenceId: string, targetDate: string) => void;
   onSelectWeek?: (weekStart: string) => void;
 }
@@ -62,15 +54,10 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
   todayIso,
   taskAttentionMap,
   scrollToTodaySignal = 0,
-  onToggleComplete,
-  onRequestSkip,
-  onTogglePin,
-  onOpenMoveModal,
   onSelectTask,
   onDropMove,
   onSelectWeek,
 }) => {
-  const [expandedOccId, setExpandedOccId] = React.useState<string | null>(null);
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [dragOverDate, setDragOverDate] = React.useState<string | null>(null);
   const todayCellRef = React.useRef<HTMLDivElement | null>(null);
@@ -105,10 +92,10 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
     if (!draggingOcc || !onDropMove) return map;
     for (const d of dates) {
       if (d === draggingOcc.scheduledDate) continue;
-      map.set(d, validateMove(draggingOcc, d, tasks, allOccurrences, settings));
+      map.set(d, validateMove(draggingOcc, d, tasks, allOccurrences, settings, today));
     }
     return map;
-  }, [draggingOcc, onDropMove, dates, tasks, allOccurrences, settings]);
+  }, [draggingOcc, onDropMove, dates, tasks, allOccurrences, settings, today]);
   const visibleByDay = React.useMemo(() => {
     const map = new Map<string, TaskOccurrence[]>();
     for (const date of dates) map.set(date, []);
@@ -399,17 +386,18 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                             const task = taskMap.get(occurrence.taskId);
                             if (!task) return null;
                             const cls = classMap.get(task.classCode);
-                            const classColor = cls?.colorHex ?? '#0F6B5E';
                             const isCompleted = occurrence.status === 'completed';
                             const isSkipped = occurrence.status === 'skipped';
                             const isOverdue =
                               occurrence.status === 'pending' && occurrence.scheduledDate < today;
                             const attention = taskAttentionMap?.get(task.id);
-                            const is4W = isFourWeekOrMonthly(task);
+                            const tooltip = `${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)} · ${task.effortWeight} pt`;
 
                             return (
                               <article
                                 key={occurrence.occurrenceId}
+                                data-month-task-row="true"
+                                data-status={occurrence.status}
                                 draggable={Boolean(onDropMove && !isCompleted && !isSkipped)}
                                 onDragStart={(e) => {
                                   if (!onDropMove) return;
@@ -421,211 +409,90 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                   setDraggingId(null);
                                   setDragOverDate(null);
                                 }}
-                                className={`overflow-hidden rounded-lg border p-2 transition-colors ${
+                                className={`rs-task-row flex min-h-9 items-center gap-2 rounded-lg border px-2 py-1.5 transition-colors lg:min-h-7 lg:gap-1.5 lg:px-1.5 lg:py-1 ${
                                   isCompleted
                                     ? 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)]'
                                     : isSkipped
                                       ? 'border-dashed border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] opacity-80'
                                       : onDropMove
-                                        ? 'cursor-grab border-[var(--rs-border)] bg-[var(--rs-surface)] hover:border-[var(--rs-border-strong)] active:cursor-grabbing'
+                                        ? 'cursor-grab border-[var(--rs-border)] bg-[var(--rs-surface)] active:cursor-grabbing'
                                         : 'border-[var(--rs-border)] bg-[var(--rs-surface)]'
                                 }`}
                               >
-                                <div className="flex items-start justify-between gap-1">
-                                  <div className="flex min-w-0 flex-1 items-start gap-1.5">
-                                    <span
-                                      aria-hidden="true"
-                                      className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full ring-1 ring-black/10"
-                                      style={{ backgroundColor: classColor }}
-                                    />
-                                    {onSelectTask ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => onSelectTask(task.id)}
-                                        className={`min-w-0 flex-1 cursor-pointer truncate text-left text-xs font-semibold leading-snug hover:underline ${
-                                          isCompleted
-                                            ? 'text-[var(--rs-success-ink)] line-through'
-                                            : isSkipped
-                                              ? 'text-[var(--rs-ink-muted)] line-through'
-                                              : 'text-[var(--rs-ink)] hover:text-[var(--rs-accent-text)]'
-                                        }`}
-                                        title={`View history for ${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)}`}
-                                        aria-label={`View history for ${task.label} (${task.id})`}
-                                      >
-                                        {task.label}
-                                      </button>
-                                    ) : (
-                                      <p
-                                        className={`min-w-0 flex-1 truncate text-xs font-semibold leading-snug ${
-                                          isCompleted
-                                            ? 'text-[var(--rs-success-ink)] line-through'
-                                            : isSkipped
-                                              ? 'text-[var(--rs-ink-muted)] line-through'
-                                              : 'text-[var(--rs-ink)]'
-                                        }`}
-                                        title={`${task.label} (${task.id}) · ${formatCadenceLabel(task.cadenceType, task.intervalDays)}`}
-                                      >
-                                        {task.label}
-                                      </p>
-                                    )}
-                                  </div>
-                                  <span className="shrink-0 tabular-nums text-[11px] text-[var(--rs-ink-muted)]">
-                                    {task.effortWeight}p
-                                  </span>
-                                </div>
+                                <CategoryCircle
+                                  classMeta={cls}
+                                  classCode={task.classCode}
+                                  size="xs"
+                                  status={occurrence.status}
+                                  className="h-5 w-5 lg:h-3.5 lg:w-3.5"
+                                />
+                                {onSelectTask ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectTask(task.id, occurrence.occurrenceId)}
+                                    className={`rs-card-trigger rs-card-title min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-semibold leading-snug lg:text-xs ${
+                                      isCompleted
+                                        ? 'text-[var(--rs-success-ink)] line-through'
+                                        : isSkipped
+                                          ? 'text-[var(--rs-ink-muted)] line-through'
+                                          : 'text-[var(--rs-ink)]'
+                                    }`}
+                                    title={tooltip}
+                                    aria-label={`Open ${task.label} (${task.id}) on ${date}`}
+                                  >
+                                    {task.label}
+                                  </button>
+                                ) : (
+                                  <p
+                                    className={`min-w-0 flex-1 truncate text-sm font-semibold leading-snug lg:text-xs ${
+                                      isCompleted
+                                        ? 'text-[var(--rs-success-ink)] line-through'
+                                        : isSkipped
+                                          ? 'text-[var(--rs-ink-muted)] line-through'
+                                          : 'text-[var(--rs-ink)]'
+                                    }`}
+                                    title={tooltip}
+                                  >
+                                    {task.label}
+                                  </p>
+                                )}
 
-                                <div className="mt-1 flex flex-wrap items-center gap-1">
-                                  <CategoryBadge
-                                    classMeta={cls}
-                                    classCode={task.classCode}
-                                    size="xs"
-                                  />
-                                  {is4W && (
-                                    <span className="shrink-0 rounded border border-[var(--rs-periodic-border)] bg-[var(--rs-periodic-bg)] px-1 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-periodic-ink)]">
-                                      4W
-                                    </span>
-                                  )}
-                                  {task.recurrenceMode === 'floating' && (
-                                    <span
-                                      className="shrink-0 rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-info-ink)]"
-                                      title="Floating recurrence"
-                                    >
-                                      Float
-                                    </span>
-                                  )}
-                                  {task.checklist && task.checklist.length > 0 && (
-                                    <span
-                                      className="shrink-0 tabular-nums rounded border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-1 py-0.5 text-[11px] font-medium leading-none text-[var(--rs-ink-secondary)]"
-                                      title="Checklist progress"
-                                    >
-                                      {(occurrence.completedChecklistIds ?? []).filter((id) =>
-                                        task.checklist!.some((s) => s.id === id),
-                                      ).length}
-                                      /{task.checklist.length}
-                                    </span>
-                                  )}
+                                <div className="flex shrink-0 items-center gap-1">
                                   {occurrence.isPinned && (
                                     <Lock
-                                      className="h-3 w-3 shrink-0 text-[var(--rs-warning-ink)]"
+                                      className="h-3 w-3 text-[var(--rs-warning-ink)]"
                                       aria-hidden="true"
                                     />
                                   )}
                                   {isOverdue && (
-                                    <span className="shrink-0 rounded border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-1 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-danger-ink)]">
-                                      Due
-                                    </span>
+                                    <span
+                                      className="h-2 w-2 rounded-full bg-[var(--rs-danger-solid)]"
+                                      title="Overdue"
+                                      aria-hidden="true"
+                                    />
                                   )}
                                   {occurrence.status === 'pending' && attention?.isAtRisk && (
-                                    <span
-                                      className="inline-flex shrink-0 items-center gap-0.5 rounded border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-1 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-warning-ink)]"
-                                      title={`Missed or skipped ${attention.consecutiveMisses} times in a row`}
-                                    >
-                                      <AlertTriangle className="h-2.5 w-2.5" aria-hidden="true" />
-                                      {attention.consecutiveMisses}×
-                                    </span>
+                                    <AlertTriangle
+                                      className="h-3 w-3 text-[var(--rs-warning-ink)]"
+                                      aria-hidden="true"
+                                    />
                                   )}
+                                  {isCompleted && (
+                                    <CheckCircle2
+                                      className="h-3.5 w-3.5 text-[var(--rs-success-ink)]"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  {isSkipped && (
+                                    <FastForward
+                                      className="h-3 w-3 text-[var(--rs-ink-muted)]"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                                    {task.effortWeight}p
+                                  </span>
                                 </div>
-
-                                {isCompleted ? (
-                                  <div className="mt-1.5 flex items-center justify-between border-t border-[var(--rs-success-border)] pt-1 text-[11px] font-medium text-[var(--rs-success-ink)]">
-                                    <span>Done</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => onToggleComplete(occurrence)}
-                                      title="Mark as not done"
-                                      aria-label={`Undo completion for ${task.id}`}
-                                      className="inline-flex min-h-6 cursor-pointer items-center gap-0.5 rounded px-1 text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
-                                    >
-                                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                                      Undo
-                                    </button>
-                                  </div>
-                                ) : isSkipped ? (
-                                  <div className="mt-1.5 border-t border-[var(--rs-border)] pt-1 text-[11px] text-[var(--rs-ink-muted)]">
-                                    Skipped
-                                  </div>
-                                ) : (
-                                  <div className="mt-1.5 border-t border-[var(--rs-border)] pt-1">
-                                    <div className="flex items-center justify-between gap-1">
-                                      <div className="flex items-center gap-0.5">
-                                        <button
-                                          type="button"
-                                          onClick={() => onToggleComplete(occurrence)}
-                                          title="Mark done"
-                                          aria-label={`Mark ${task.id} done`}
-                                          className="inline-flex min-h-6 cursor-pointer items-center gap-1 rounded border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-1.5 text-[11px] font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
-                                        >
-                                          <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                                          Done
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => onRequestSkip(occurrence)}
-                                          title="Skip this task"
-                                          aria-label={`Skip ${task.id}`}
-                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--rs-ink-muted)] hover:bg-[var(--rs-warning-bg)] hover:text-[var(--rs-warning-ink)]"
-                                        >
-                                          <FastForward className="h-3 w-3" aria-hidden="true" />
-                                        </button>
-                                      </div>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setExpandedOccId((cur) =>
-                                            cur === occurrence.occurrenceId
-                                              ? null
-                                              : occurrence.occurrenceId,
-                                          )
-                                        }
-                                        aria-expanded={expandedOccId === occurrence.occurrenceId}
-                                        aria-label={`More actions for ${task.id}`}
-                                        title="Move or pin"
-                                        className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]"
-                                      >
-                                        <MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                                      </button>
-                                    </div>
-
-                                    {expandedOccId === occurrence.occurrenceId && (
-                                      <div className="mt-1 flex items-center justify-end gap-0.5 border-t border-[var(--rs-border)] pt-1">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setExpandedOccId(null);
-                                            onOpenMoveModal(occurrence);
-                                          }}
-                                          title="Move to another date"
-                                          aria-label={`Move ${task.id}`}
-                                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]"
-                                        >
-                                          <ArrowRightLeft className="h-3 w-3" aria-hidden="true" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setExpandedOccId(null);
-                                            onTogglePin(occurrence);
-                                          }}
-                                          title={
-                                            occurrence.isPinned ? 'Unpin date' : 'Keep on this date'
-                                          }
-                                          aria-label={`${occurrence.isPinned ? 'Unpin' : 'Keep'} ${task.id} on this date`}
-                                          className={`inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded ${
-                                            occurrence.isPinned
-                                              ? 'bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]'
-                                              : 'text-[var(--rs-ink-muted)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)]'
-                                          }`}
-                                        >
-                                          {occurrence.isPinned ? (
-                                            <Lock className="h-3 w-3" aria-hidden="true" />
-                                          ) : (
-                                            <LockOpen className="h-3 w-3" aria-hidden="true" />
-                                          )}
-                                        </button>
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
                               </article>
                             );
                           })

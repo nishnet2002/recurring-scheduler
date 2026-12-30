@@ -115,11 +115,17 @@ test.describe('Recurring Schedule E2E', () => {
       await expect(desktopUndoBtn).toBeDisabled();
     }
 
-    // Open a task detail drawer/page, edit inline, save, and verify updated name stays in Task Details
+    // Open a task detail drawer/page by clicking the stretched Week card trigger, edit inline, save, and verify updated name + selected date bar stay visible
     const firstTaskCodeBtn = page
       .locator('button[title^="View history for "]')
       .first();
     await firstTaskCodeBtn.click();
+    const initialDetailContainer = isMobile
+      ? page.getByRole('region', { name: /Task details for / })
+      : page.getByRole('dialog');
+    await expect(
+      initialDetailContainer.getByRole('region', { name: 'Selected date actions' }),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     const saveTaskBtn = page.getByRole('button', { name: 'Save Task' });
     await expect(saveTaskBtn).toBeVisible();
@@ -142,11 +148,7 @@ test.describe('Recurring Schedule E2E', () => {
       await page.getByRole('button', { name: 'Close task details' }).click();
     }
 
-    // Move modal / page displays Quick reschedule shortcuts, visual mini-calendar, and live validation
-    const firstMoreActionsBtn = page
-      .locator('button[aria-label^="More actions for "]')
-      .first();
-    await firstMoreActionsBtn.click();
+    // Move modal / page opens directly from the Week card's Move button (no ellipsis expansion needed)
     const firstMoveBtn = page.locator('button[aria-label^="Move "]').first();
     await firstMoveBtn.click();
     await expect(page.getByText('Quick reschedule')).toBeVisible();
@@ -252,6 +254,24 @@ test.describe('Recurring Schedule E2E', () => {
       expect(dayDividerColor).toBe('rgb(44, 52, 50)');
     }
     await assertZeroSevereAxe('Dark Mode Month');
+
+    // Clicking a Month one-liner opens the occurrence-aware TaskDetailDrawer
+    const firstMonthRowTrigger = page
+      .locator('[data-month-task-row="true"] button.rs-card-trigger')
+      .first();
+    await expect(firstMonthRowTrigger).toBeVisible();
+    await firstMonthRowTrigger.click();
+    const monthDetail = isMobile
+      ? page.getByRole('region', { name: /Task details for / })
+      : page.getByRole('dialog');
+    await expect(
+      monthDetail.getByRole('region', { name: 'Selected date actions' }),
+    ).toBeVisible();
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Go back' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Close task details' }).click();
+    }
 
     // Today button on Month view jumps back from another month and scrolls today's cell into view
     const monthHeading = page.locator('main h2').first();
