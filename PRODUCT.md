@@ -21,7 +21,7 @@ A calm Today-first check-in experience that keeps multi-week planning and rebala
 
 ## Operating Context
 
-- **Two primary modes:** `Today` (default daily focus with inline checklists, quick Done / Move / Skip actions, mobile swipe right to complete/undo & swipe left for Move/Skip, overdue catch-up, and 3-day lookahead) and `Plan` (`Week` and `Month` with mobile 3-pane swipe paging, `Tasks`, and `Overview` views).
+- **Two primary modes:** `Today` (default daily focus with inline checklists, quick inline Done / Move / Skip actions, mobile swipe right to complete/undo, overdue catch-up, and 3-day lookahead) and `Plan` (`Week` and `Month` with mobile 3-pane swipe paging, `Tasks`, and `Overview` views).
 - **Supporting workflows:** Dedicated `Categories` drawer, 4-step onboarding tour with starter packs, `Catch-Up` modal for missed streaks, explainable rebalance diff preview with 20-step Undo, and `Settings & Backup` (appearance, capacity targets, vacation/blackout windows, `.ics` calendar export, optional local daily digest notifications).
 - **Portability & offline environment:** Offline PWA caching via Workbox, multi-tab sync via `BroadcastChannel`, zero-server QR/Sync Codes (`RS4Q` / `RS4F` / `RS4E`), AES-256-GCM encrypted JSON backups, File System Access API auto-backup, and optional user-owned Google Drive AppData sync.
 

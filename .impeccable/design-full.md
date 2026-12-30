@@ -207,7 +207,7 @@ Clean architectural rounding paired with full pills exclusively for compact tags
 - **EffortGauge (Signature Component):** Discrete segmented capacity meter (`role="meter"`) rendering one pill-edged `2px`-radius block per point up to capacity (capped at 10 segments for wide budgets), colored by load band. Overflow past capacity renders a hairline divider followed by bordered/filled danger overflow pips so overload is unmistakable even without reading numbers.
 - **Navigation Tabs:** Segmented `Today | Plan` top switcher plus Plan sub-tabs using a bottom hairline bar indicator (`::after`, `2px currentColor`) so active state is never color-only.
 - **NativeDialog & MobilePageShell:** Top-layer `<dialog>` supporting `align="top"`, `variant="drawer"`, `closedby="any"`, and reduced-motion-safe enter/exit transitions; switches to full-height `MobilePageShell` (`min-h-svh`) on viewports `<768px` (`useIsMobile`), delegating edge-swipe back to the native OS History API alongside progressive typed View Transitions (`drill-in` / `drill-out`) on tap navigation and a non-blocking `::view-transition` overlay (`pointer-events: none`).
-- **SwipeActionRow & SwipePeriodPager:** Native CSS Scroll Snap primitives (`scroll-snap-type: x mandatory`, `overscroll-behavior-x: none`) replacing custom JS drag transforms. `SwipeActionRow` powers asymmetric `Today`/`Catch-Up` rows (swipe right commits Done/Undo; swipe left reveals a 2-tile `Move` / `Skip` tray alongside an accessible `⋯` toggle button). `SwipePeriodPager` provides 3-pane `Prev | Current | Next` calendar paging with `inert`/`aria-hidden` clipped preview panes across mobile `Week`, `Month`, and `MoveMiniCalendar`.
+- **SwipeActionRow & SwipePeriodPager:** Native CSS Scroll Snap primitives (`scroll-snap-type: x mandatory`, `overscroll-behavior-x: none`) replacing custom JS drag transforms. `SwipeActionRow` powers `Today`/`Catch-Up` rows (swipe right commits Done/Undo while `Mark Done`, `Move`, and `Skip` stay directly inline on the card). `SwipePeriodPager` provides 3-pane `Prev | Current | Next` calendar paging with a `1rem` horizontal gutter between panes and `inert`/`aria-hidden` clipped preview panes across mobile `Week`, `Month`, and `MoveMiniCalendar`.
 
 ## Do's and Don'ts
 ### Do:
@@ -216,7 +216,7 @@ Clean architectural rounding paired with full pills exclusively for compact tags
 - **Do** express category color through pure solid circular avatars (`CategoryCircle`, no letters) paired with tinted `CategoryBadge` pills (`hideDot` when paired), and express hierarchy inside panels with `divide-y` / `divide-x` hairlines.
 - **Do** use `EffortGauge` (`role="meter"`) to visualize daily and weekly effort load against target capacity.
 - **Do** preserve `16px` (`text-base`) on mobile form inputs to avoid automatic browser zoom and keep touch targets comfortable (`min-h-9` to `min-h-11`).
-- **Do** use native CSS Scroll Snap (`SwipeActionRow`, `SwipePeriodPager`) with one horizontal gesture owner per view and preserve WCAG 2.5.1 tap/keyboard controls (`⋯` menu, `← Back`, `Prev`/`Next`) for every swipe action.
+- **Do** use native CSS Scroll Snap (`SwipeActionRow`, `SwipePeriodPager`) with one horizontal gesture owner per view and preserve WCAG 2.5.1 tap/keyboard controls (inline `Mark Done` / `Move` / `Skip`, `← Back`, `Prev`/`Next`) for every swipe action.
 - **Do** keep QR code SVGs on pure `#FFFFFF` backgrounds with `#101312` modules in both themes so camera scanners always succeed.
 
 ### Don't:

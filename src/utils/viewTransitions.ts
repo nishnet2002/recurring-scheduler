@@ -45,30 +45,45 @@ export function supportsDirectionalViewTransitions(): boolean {
 
 /**
  * Runs a state update inside a typed View Transition when supported,
- * gracefully falling back to a direct synchronous update otherwise.
+ * gracefully falling back to a direct update otherwise. The optional
+ * `afterFlush` hook runs after the new DOM commits (before the new snapshot
+ * is captured during a View Transition) so scroll resets don't disturb the
+ * outgoing snapshot.
  */
 export function runDirectionalViewTransition(
   type: DirectionalTransitionType,
   update: () => void,
+  afterFlush?: () => void,
 ): void {
-  if (!supportsDirectionalViewTransitions()) {
+  const runFallback = () => {
     update();
+    if (!afterFlush) return;
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(() => afterFlush());
+    } else {
+      afterFlush();
+    }
+  };
+
+  if (!supportsDirectionalViewTransitions()) {
+    runFallback();
     return;
   }
 
   const startViewTransition = getStartViewTransition();
   if (!startViewTransition) {
-    update();
+    runFallback();
     return;
   }
   try {
     startViewTransition({
       update: () => {
         flushSync(update);
+        afterFlush?.();
       },
       types: [type],
     });
   } catch {
-    update();
+    runFallback();
   }
 }

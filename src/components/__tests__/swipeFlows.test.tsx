@@ -55,11 +55,13 @@ describe('native swipe flows', () => {
     expect(html).not.toContain('pointer-events-none fixed top-1/2');
   });
 
-  it('runs directional View Transitions safely in SSR and invokes startViewTransition when supported', () => {
+  it('runs directional View Transitions safely in SSR and invokes startViewTransition and afterFlush when supported', () => {
     const ssrUpdate = vi.fn();
+    const ssrAfterFlush = vi.fn();
     expect(supportsDirectionalViewTransitions()).toBe(false);
-    runDirectionalViewTransition('drill-in', ssrUpdate);
+    runDirectionalViewTransition('drill-in', ssrUpdate, ssrAfterFlush);
     expect(ssrUpdate).toHaveBeenCalledTimes(1);
+    expect(ssrAfterFlush).toHaveBeenCalledTimes(1);
 
     const startViewTransition = vi.fn((opts: { update: () => void; types: string[] }) => {
       opts.update();
@@ -79,20 +81,26 @@ describe('native swipe flows', () => {
 
     try {
       expect(supportsDirectionalViewTransitions()).toBe(true);
-      const clientUpdate = vi.fn();
-      runDirectionalViewTransition('drill-in', clientUpdate);
+      const order: string[] = [];
+      runDirectionalViewTransition(
+        'drill-in',
+        () => order.push('update'),
+        () => order.push('afterFlush'),
+      );
       expect(startViewTransition).toHaveBeenCalledTimes(1);
       expect(startViewTransition.mock.calls[0][0].types).toEqual(['drill-in']);
-      expect(clientUpdate).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['update', 'afterFlush']);
 
       vi.stubGlobal('window', {
         matchMedia: () => ({ matches: true }),
       });
       expect(supportsDirectionalViewTransitions()).toBe(false);
       const reducedUpdate = vi.fn();
-      runDirectionalViewTransition('drill-out', reducedUpdate);
+      const reducedAfter = vi.fn();
+      runDirectionalViewTransition('drill-out', reducedUpdate, reducedAfter);
       expect(startViewTransition).toHaveBeenCalledTimes(1);
       expect(reducedUpdate).toHaveBeenCalledTimes(1);
+      expect(reducedAfter).toHaveBeenCalledTimes(1);
     } finally {
       vi.unstubAllGlobals();
     }

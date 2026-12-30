@@ -121,6 +121,25 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
     };
   }, [active]);
 
+  const getRestLeft = React.useCallback((pager: HTMLDivElement) => {
+    const current = currentRef.current;
+    if (current) return current.offsetLeft;
+    return canPrevRef.current ? pager.clientWidth : 0;
+  }, []);
+
+  const getStride = React.useCallback((pager: HTMLDivElement) => {
+    const current = currentRef.current;
+    const prev = prevRef.current;
+    const next = nextRef.current;
+    if (current && prev && current.offsetLeft > prev.offsetLeft) {
+      return current.offsetLeft - prev.offsetLeft;
+    }
+    if (next && current && next.offsetLeft > current.offsetLeft) {
+      return next.offsetLeft - current.offsetLeft;
+    }
+    return pager.clientWidth;
+  }, []);
+
   // Align synchronously to the current pane whenever the period, bounds, or visibility change.
   React.useLayoutEffect(() => {
     const pager = pagerRef.current;
@@ -131,7 +150,7 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
     const width = pager.clientWidth;
     lastWidthRef.current = width;
     if (width > 0) {
-      pager.scrollLeft = canPrev ? width : 0;
+      pager.scrollLeft = getRestLeft(pager);
     }
 
     let rafId = window.requestAnimationFrame(() => {
@@ -153,7 +172,7 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
         lastWidthRef.current = nextWidth;
         isResettingRef.current = true;
         suppressUntilRef.current = performance.now() + 200;
-        pager.scrollLeft = canPrevRef.current ? nextWidth : 0;
+        pager.scrollLeft = getRestLeft(pager);
         window.cancelAnimationFrame(rafId);
         rafId = window.requestAnimationFrame(() => {
           isResettingRef.current = false;
@@ -166,7 +185,7 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
       window.cancelAnimationFrame(rafId);
       resizeObserver?.disconnect();
     };
-  }, [active, periodKey, canPrev, canNext]);
+  }, [active, periodKey, canPrev, canNext, getRestLeft]);
 
   // Listen for snap commit via `scrollsnapchange` (Chromium) or IntersectionObserver fallback (Safari/Firefox).
   React.useEffect(() => {
@@ -178,7 +197,7 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
     const snapBackToCurrent = () => {
       const width = pager.clientWidth;
       if (width <= 0) return;
-      const restLeft = canPrevRef.current ? width : 0;
+      const restLeft = getRestLeft(pager);
       if (Math.abs(pager.scrollLeft - restLeft) > 2) {
         isResettingRef.current = true;
         suppressUntilRef.current = performance.now() + 200;
@@ -193,8 +212,8 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
       if (isResettingRef.current) return;
       if (pager.offsetParent === null || pager.clientWidth <= 0) return;
 
-      const width = pager.clientWidth;
-      const restLeft = canPrevRef.current ? width : 0;
+      const stride = getStride(pager);
+      const restLeft = getRestLeft(pager);
 
       // Recover cleanly if a non-user scroll (e.g. scrollIntoView) pushed the pager off center.
       if (!isUserGestureActive() || performance.now() < suppressUntilRef.current) {
@@ -204,7 +223,7 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
         return;
       }
 
-      if (pane === 'prev' && canPrevRef.current && pager.scrollLeft < width * 0.25) {
+      if (pane === 'prev' && canPrevRef.current && pager.scrollLeft < restLeft - stride * 0.75) {
         userGestureUntilRef.current = 0;
         isResettingRef.current = true;
         suppressUntilRef.current = performance.now() + 200;
@@ -212,7 +231,7 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
       } else if (
         pane === 'next' &&
         canNextRef.current &&
-        pager.scrollLeft > (canPrevRef.current ? width * 1.75 : width * 0.75)
+        pager.scrollLeft > restLeft + stride * 0.75
       ) {
         userGestureUntilRef.current = 0;
         isResettingRef.current = true;
@@ -277,7 +296,7 @@ export const SwipePeriodPager: React.FC<SwipePeriodPagerProps> = ({
       if (recoverRafId !== null) window.cancelAnimationFrame(recoverRafId);
       observer.disconnect();
     };
-  }, [active, periodKey, canPrev, canNext]);
+  }, [active, periodKey, canPrev, canNext, getRestLeft, getStride]);
 
   if (!active) {
     return <>{children}</>;
