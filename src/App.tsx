@@ -734,8 +734,8 @@ export function App() {
       : formatMonthYear(selectedMonthStart);
   const periodSubtitle =
     planTab === 'week'
-      ? 'Drag tasks between days, click a task for history, or use Move.'
-      : 'Tasks grouped week by week. Click any task for history & next date.';
+      ? 'Drag tasks between days or tap any card for date actions & history.'
+      : 'Compact daily overview. Tap any task for date actions, Move, Pin, or history.';
   const disablePrevPeriod =
     planTab === 'week'
       ? selectedWeekStart <= firstWeek
@@ -1406,10 +1406,6 @@ export function App() {
                     todayIso={todayIso}
                     taskAttentionMap={taskAttentionMap}
                     scrollToTodaySignal={scrollToTodaySignal}
-                    onToggleComplete={store.handleToggleComplete}
-                    onRequestSkip={nav.openSkipModal}
-                    onTogglePin={store.handleTogglePin}
-                    onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
                     onSelectTask={nav.openTaskDetail}
                     onDropMove={store.handleDropMove}
                     onSelectWeek={(weekStart) => {
@@ -1654,6 +1650,7 @@ export function App() {
 
       <TaskDetailDrawer
         task={nav.activeTask}
+        focusedOccurrence={nav.activeTaskOccurrence}
         tasks={tasks}
         classes={classes}
         classMeta={
@@ -1668,6 +1665,8 @@ export function App() {
         onToggleComplete={store.handleToggleComplete}
         onToggleChecklistItem={store.handleToggleChecklistItem}
         onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
+        onRequestSkip={nav.openSkipModal}
+        onTogglePin={store.handleTogglePin}
         onUpdateOccurrenceNote={store.handleUpdateOccurrenceNote}
         onSaveTask={store.handleSaveTask}
         onDeleteTask={store.handleDeleteTask}

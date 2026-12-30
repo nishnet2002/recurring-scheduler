@@ -1230,7 +1230,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           const movedOccs = prevOccs.map((o) =>
             o.occurrenceId === latestOcc.occurrenceId ? movedOcc : o,
           );
-          const effectiveFrom = addDays(targetDate, 1);
+          const effectiveFrom = maxISO(addDays(targetDate, 1), getTodayISO());
           const { result: res, replayActions } = await runAsyncRebalance(() =>
             rebalanceScheduleAsync({
               tasks: cur.tasks,
@@ -1320,6 +1320,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
         cur.tasks,
         cur.occurrences,
         cur.settings,
+        getTodayISO(),
       );
       if (validation.hardViolation) {
         callbacksRef.current.onOpenMoveModal(occ, targetDate);

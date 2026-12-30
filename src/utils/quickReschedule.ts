@@ -56,7 +56,7 @@ export function findQuickRescheduleOptions(
   // 1. Tomorrow (or day after scheduledDate if already in the future)
   const tomorrowIso = addDays(todayIso, 1);
   if (inHorizon(tomorrowIso) && !usedDates.has(tomorrowIso)) {
-    const val = validateMove(occurrence, tomorrowIso, tasks, allOccurrences, settings);
+    const val = validateMove(occurrence, tomorrowIso, tasks, allOccurrences, settings, todayIso);
     options.push({
       id: 'tomorrow',
       label: 'Tomorrow',
@@ -81,7 +81,7 @@ export function findQuickRescheduleOptions(
     if (candidate > horizonEnd) break;
     if (candidate === occurrence.scheduledDate) continue;
 
-    const val = validateMove(occurrence, candidate, tasks, allOccurrences, settings);
+    const val = validateMove(occurrence, candidate, tasks, allOccurrences, settings, todayIso);
     if (val.hardViolation) continue;
 
     const pts = computeDayPoints(candidate, occurrence.occurrenceId, allOccurrences, taskMap);
@@ -97,7 +97,7 @@ export function findQuickRescheduleOptions(
 
   const chosenLight = bestOptimal ?? bestWarning;
   if (chosenLight && !usedDates.has(chosenLight.date)) {
-    const val = validateMove(occurrence, chosenLight.date, tasks, allOccurrences, settings);
+    const val = validateMove(occurrence, chosenLight.date, tasks, allOccurrences, settings, todayIso);
     options.push({
       id: 'next_light_day',
       label: 'Next light day',
@@ -113,7 +113,7 @@ export function findQuickRescheduleOptions(
   const baseForWeek = maxISO(occurrence.scheduledDate, todayIso);
   const nextWeekIso = addDays(baseForWeek, 7);
   if (inHorizon(nextWeekIso) && !usedDates.has(nextWeekIso)) {
-    const val = validateMove(occurrence, nextWeekIso, tasks, allOccurrences, settings);
+    const val = validateMove(occurrence, nextWeekIso, tasks, allOccurrences, settings, todayIso);
     options.push({
       id: 'next_week',
       label: '+1 Week',

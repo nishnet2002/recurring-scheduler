@@ -91,6 +91,7 @@ export type MoveSeverity = 'optimal' | 'warning' | 'error';
 export interface MoveValidation {
   severity: MoveSeverity;
   hardViolation: boolean;
+  isPastDate?: boolean;
   reasons: string[];
 }
 

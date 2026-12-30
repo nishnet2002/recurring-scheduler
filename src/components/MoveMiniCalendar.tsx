@@ -45,7 +45,9 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
   todayIso,
 }) => {
   const [viewMonth, setViewMonth] = React.useState<string>(() =>
-    getMonthStart(selectedDate || occurrence.scheduledDate),
+    getMonthStart(
+      selectedDate || (occurrence.scheduledDate < todayIso ? todayIso : occurrence.scheduledDate),
+    ),
   );
 
   React.useEffect(() => {
@@ -73,6 +75,7 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
     return monthDates.map((iso) => {
       const outOfRange = iso < horizonStart || iso > horizonEnd;
       const isCurrent = iso === occurrence.scheduledDate;
+      const isPast = iso < todayIso;
       const weekdayDisallowed = Boolean(allowedSet && !allowedSet.has(getDayOfWeekUTC(iso)));
       if (outOfRange) {
         return { iso, status: 'out' as const, label: 'Outside schedule horizon' };
@@ -80,10 +83,20 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
       if (isCurrent) {
         return { iso, status: 'current' as const, label: 'Current scheduled date' };
       }
+      if (isPast) {
+        return { iso, status: 'past' as const, label: 'Past date — confirmation required' };
+      }
       if (weekdayDisallowed) {
         return { iso, status: 'disallowed' as const, label: 'Disallowed weekday' };
       }
-      const validation = validateMove(occurrence, iso, tasks, allOccurrences, settings);
+      const validation = validateMove(
+        occurrence,
+        iso,
+        tasks,
+        allOccurrences,
+        settings,
+        todayIso,
+      );
       if (validation.hardViolation || validation.severity === 'error') {
         return {
           iso,
@@ -109,6 +122,7 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
     tasks,
     allOccurrences,
     settings,
+    todayIso,
   ]);
 
   const headers =
@@ -167,6 +181,9 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
 
           if (status === 'out') {
             cellClass = 'border-transparent bg-transparent text-[var(--rs-ink-muted)] opacity-35';
+          } else if (status === 'past') {
+            cellClass =
+              'border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] text-[var(--rs-ink-muted)] hover:border-[var(--rs-danger-border)] hover:bg-[var(--rs-danger-bg)] hover:text-[var(--rs-danger-ink)]';
           } else if (status === 'disallowed') {
             cellClass =
               'border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] text-[var(--rs-ink-muted)] line-through opacity-75 hover:border-[var(--rs-border-strong)]';
@@ -188,9 +205,15 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
           }
 
           if (isSelected) {
-            cellClass =
-              'border-[var(--rs-accent)] bg-[var(--rs-accent)] font-semibold text-[var(--rs-accent-ink)] ring-2 ring-[var(--rs-accent-soft-border)]';
-            dotBg = 'var(--rs-accent-ink)';
+            if (status === 'past') {
+              cellClass =
+                'border-[var(--rs-danger-solid)] bg-[var(--rs-danger-solid)] font-semibold text-[var(--rs-danger-solid-ink)] ring-2 ring-[var(--rs-danger-border)]';
+              dotBg = '';
+            } else {
+              cellClass =
+                'border-[var(--rs-accent)] bg-[var(--rs-accent)] font-semibold text-[var(--rs-accent-ink)] ring-2 ring-[var(--rs-accent-soft-border)]';
+              dotBg = 'var(--rs-accent-ink)';
+            }
           }
 
           return (
@@ -251,6 +274,13 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
             aria-hidden="true"
           />
           Disallowed
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span
+            className="h-2 w-2 rounded-full border border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)]"
+            aria-hidden="true"
+          />
+          Past
         </span>
       </div>
     </div>

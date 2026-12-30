@@ -39,7 +39,10 @@ export function useAppNavigation({
     targetDate?: string;
   } | null>(null);
   const [skipTarget, setSkipTarget] = React.useState<TaskOccurrence | null>(null);
-  const [selectedTaskId, setSelectedTaskId] = React.useState<string | null>(null);
+  const [selectedTask, setSelectedTask] = React.useState<{
+    taskId: string;
+    occurrenceId?: string;
+  } | null>(null);
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -133,9 +136,9 @@ export function useAppNavigation({
   }, [isMobile, pushMobileRoute]);
 
   const openTaskDetail = React.useCallback(
-    (taskId: string) => {
-      if (isMobile) pushMobileRoute({ kind: 'task', taskId });
-      else setSelectedTaskId(taskId);
+    (taskId: string, occurrenceId?: string) => {
+      if (isMobile) pushMobileRoute({ kind: 'task', taskId, occurrenceId });
+      else setSelectedTask({ taskId, occurrenceId });
     },
     [isMobile, pushMobileRoute],
   );
@@ -176,7 +179,7 @@ export function useAppNavigation({
 
   const closeTaskDetail = React.useCallback(() => {
     if (isMobile) goMobileBack();
-    else setSelectedTaskId(null);
+    else setSelectedTask(null);
   }, [isMobile, goMobileBack]);
 
   const closeAddTask = React.useCallback(() => {
@@ -220,8 +223,22 @@ export function useAppNavigation({
       ? mobileRoute.kind === 'task'
         ? mobileRoute.taskId
         : null
-      : selectedTaskId;
+      : selectedTask?.taskId ?? null;
+  const activeTaskOccurrenceId = hideForMobileOnboarding
+    ? undefined
+    : isMobile
+      ? mobileRoute.kind === 'task'
+        ? mobileRoute.occurrenceId
+        : undefined
+      : selectedTask?.occurrenceId;
   const activeTask = activeTaskId ? taskMap.get(activeTaskId) ?? null : null;
+  const activeTaskOccurrence =
+    activeTask && activeTaskOccurrenceId
+      ? occurrences.find(
+          (o) =>
+            o.occurrenceId === activeTaskOccurrenceId && o.taskId === activeTask.id,
+        ) ?? null
+      : null;
 
   const activeMoveTarget = hideForMobileOnboarding
     ? null
@@ -286,6 +303,7 @@ export function useAppNavigation({
     aboutOpen,
     pastDueOpen,
     activeTask,
+    activeTaskOccurrence,
     activeMoveTarget,
     activeSkipTarget,
     skipTaskDef,

@@ -51,7 +51,9 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
   const isPageMode = asPage ?? detectedMobile;
   const titleId = React.useId();
 
-  const [targetDate, setTargetDate] = React.useState('');
+  const [targetDate, setTargetDate] = React.useState(
+    () => initialTargetDate || occurrence?.scheduledDate || '',
+  );
   const [rebalanceFollowing, setRebalanceFollowing] = React.useState(false);
   const [overrideHard, setOverrideHard] = React.useState(false);
 
@@ -85,7 +87,14 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
 
   const horizonEnd = addDays(settings.horizonStartDate, settings.horizonDays - 1);
   const isSameDay = targetDate === occurrence.scheduledDate;
-  const validation = validateMove(occurrence, targetDate, tasks, allOccurrences, settings);
+  const validation = validateMove(
+    occurrence,
+    targetDate,
+    tasks,
+    allOccurrences,
+    settings,
+    effectiveToday,
+  );
 
   const canSubmit =
     Boolean(targetDate) && !isSameDay && (!validation.hardViolation || overrideHard);
@@ -204,11 +213,15 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
               <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
             <span>
-              {validation.severity === 'error'
-                ? 'Schedule conflict'
-                : validation.severity === 'warning'
-                  ? 'Dates may be close together'
-                  : 'Good spacing'}
+              {validation.isPastDate
+                ? validation.reasons.length > 1
+                  ? 'Past date & schedule conflict'
+                  : 'Moving to a past date'
+                : validation.severity === 'error'
+                  ? 'Schedule conflict'
+                  : validation.severity === 'warning'
+                    ? 'Dates may be close together'
+                    : 'Good spacing'}
             </span>
           </div>
           <ul className="mt-1.5 list-disc space-y-1 pl-5">
@@ -225,7 +238,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
                 onChange={(e) => setOverrideHard(e.target.checked)}
                 className="h-4 w-4 rounded border-[var(--rs-danger-border)]"
               />
-              Move it here anyway
+              {validation.isPastDate ? 'Move to this past date anyway' : 'Move it here anyway'}
             </label>
           )}
         </div>

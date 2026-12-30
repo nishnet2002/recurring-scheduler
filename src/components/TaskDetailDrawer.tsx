@@ -10,6 +10,8 @@ import {
   FastForward,
   History,
   ListChecks,
+  Lock,
+  LockOpen,
   Pencil,
   RotateCcw,
   StickyNote,
@@ -18,7 +20,6 @@ import {
 import {
   formatCadenceLabel,
   formatCategoryShortName,
-  getDefaultClassColor,
 } from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type {
@@ -35,13 +36,14 @@ import {
 import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
-import { CategoryBadge } from './CategoryBadge';
+import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
 import { TaskEditForm } from './TaskEditForm';
 
 interface TaskDetailDrawerProps {
   task: TaskDefinition | null;
+  focusedOccurrence?: TaskOccurrence | null;
   tasks?: TaskDefinition[];
   classes?: ClassMetadata[];
   classMeta?: ClassMetadata;
@@ -52,6 +54,8 @@ interface TaskDetailDrawerProps {
   onToggleComplete: (occurrence: TaskOccurrence) => void;
   onToggleChecklistItem?: (occurrence: TaskOccurrence, itemId: string) => void;
   onOpenMoveModal: (occurrence: TaskOccurrence) => void;
+  onRequestSkip?: (occurrence: TaskOccurrence) => void;
+  onTogglePin?: (occurrence: TaskOccurrence) => void;
   onUpdateOccurrenceNote?: (occurrence: TaskOccurrence, note: string) => void;
   onSaveTask?: (updated: TaskDefinition, rebalanceFuture: boolean) => void;
   onDeleteTask?: (taskId: string) => void;
@@ -65,6 +69,7 @@ interface TaskDetailDrawerProps {
 
 export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   task,
+  focusedOccurrence,
   tasks,
   classes,
   classMeta,
@@ -75,6 +80,8 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   onToggleComplete,
   onToggleChecklistItem,
   onOpenMoveModal,
+  onRequestSkip,
+  onTogglePin,
   onUpdateOccurrenceNote,
   onSaveTask,
   onDeleteTask,
@@ -139,8 +146,11 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
 
   if (!task || !history) return null;
 
-  const classColor = classMeta?.colorHex ?? getDefaultClassColor(task.classCode);
   const nextOcc = history.nextScheduledOccurrence;
+  const checklistOcc =
+    focusedOccurrence && focusedOccurrence.status !== 'skipped'
+      ? focusedOccurrence
+      : nextOcc;
   const daysUntilNext = nextOcc ? diffDays(todayIso, nextOcc.scheduledDate) : null;
   const daysSinceLast = history.lastCompletedDate
     ? diffDays(history.lastCompletedDate, todayIso)
@@ -151,29 +161,165 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     return iso.slice(0, 10);
   };
 
+  const renderOccurrenceNoteBlock = (occ: TaskOccurrence) => {
+    const isNoteEditing = editingNoteOccId === occ.occurrenceId;
+    if (isNoteEditing && onUpdateOccurrenceNote) {
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onUpdateOccurrenceNote(occ, noteDraft.trim());
+            setEditingNoteOccId(null);
+            setNoteDraft('');
+          }}
+          className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--rs-border)] pt-2"
+        >
+          <input
+            type="text"
+            aria-label={`Note for ${task.label} on ${occ.scheduledDate}`}
+            value={noteDraft}
+            onChange={(e) => setNoteDraft(e.target.value)}
+            placeholder="e.g., Changed filter MERV-13"
+            className="rs-input min-w-[160px] flex-1 rounded-md px-2.5 py-1.5 text-base sm:py-1 sm:text-xs"
+          />
+          <button
+            type="submit"
+            className="rs-btn-primary cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold"
+          >
+            Save
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingNoteOccId(null);
+              setNoteDraft('');
+            }}
+            className="rs-btn-secondary cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold"
+          >
+            Cancel
+          </button>
+        </form>
+      );
+    }
+
+    if (!occ.note && !onUpdateOccurrenceNote) return null;
+
+    return (
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+        {occ.note ? (
+          <p className="inline-flex items-center gap-1 text-[var(--rs-ink-secondary)]">
+            <StickyNote
+              className="h-3 w-3 shrink-0 text-[var(--rs-accent-text)]"
+              aria-hidden="true"
+            />
+            <span>{occ.note}</span>
+          </p>
+        ) : (
+          <span />
+        )}
+        {onUpdateOccurrenceNote && (
+          <button
+            type="button"
+            onClick={() => {
+              setEditingNoteOccId(occ.occurrenceId);
+              setNoteDraft(occ.note ?? '');
+            }}
+            className="shrink-0 cursor-pointer font-semibold text-[var(--rs-accent-text)] hover:underline"
+          >
+            {occ.note ? 'Edit note' : '+ Add note'}
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const renderCalendarMenu = (occ: TaskOccurrence) => (
+    <details ref={calendarMenuRef} className="relative">
+      <summary className="rs-btn-secondary inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold [&::-webkit-details-marker]:hidden">
+        <CalendarPlus
+          className="h-3.5 w-3.5 text-[var(--rs-accent-text)]"
+          aria-hidden="true"
+        />
+        Add to calendar
+        <ChevronDown
+          className="h-3.5 w-3.5 text-[var(--rs-ink-muted)]"
+          aria-hidden="true"
+        />
+      </summary>
+      <div
+        className="absolute right-0 z-30 mt-1.5 w-48 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-1 sm:left-0 sm:right-auto"
+        style={{ boxShadow: 'var(--rs-shadow-lg)' }}
+      >
+        <a
+          href={buildGoogleCalendarUrl(occ, task, classMeta)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => {
+            if (calendarMenuRef.current) calendarMenuRef.current.open = false;
+          }}
+          className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-ink)] hover:bg-[var(--rs-surface-subtle)]"
+        >
+          <ExternalLink
+            className="h-3.5 w-3.5 text-[var(--rs-accent-text)]"
+            aria-hidden="true"
+          />
+          Google Calendar
+        </a>
+        <button
+          type="button"
+          onClick={() => {
+            downloadIcsFile(
+              generateSingleEventIcs(occ, task, classMeta),
+              `${task.id}-${occ.scheduledDate}.ics`,
+            );
+            if (calendarMenuRef.current) calendarMenuRef.current.open = false;
+          }}
+          className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[var(--rs-ink)] hover:bg-[var(--rs-surface-subtle)]"
+        >
+          <CalendarPlus
+            className="h-3.5 w-3.5 text-[var(--rs-accent-text)]"
+            aria-hidden="true"
+          />
+          Download .ics
+        </button>
+      </div>
+    </details>
+  );
+
   const metaSection = (
-    <div className="space-y-2">
-      <h2 className="text-lg font-semibold tracking-tight text-[var(--rs-ink)]">
-        {task.label}
-      </h2>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <CategoryBadge classMeta={classMeta} classCode={task.classCode} full />
-        {task.recurrenceMode === 'floating' && (
-          <span className="rounded-full border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-info-ink)]">
-            Floating
-          </span>
-        )}
-        {!task.isActive && (
-          <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
-            Paused
-          </span>
-        )}
-        {attention?.isAtRisk && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
-            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-            {attention.consecutiveMisses}× missed
-          </span>
-        )}
+    <div className="space-y-2.5">
+      <div className="flex items-start gap-3">
+        <CategoryCircle
+          classMeta={classMeta}
+          classCode={task.classCode}
+          size="md"
+          status={focusedOccurrence?.status}
+          className="mt-0.5"
+        />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <h2 className="text-lg font-semibold leading-snug tracking-tight text-[var(--rs-ink)]">
+            {task.label}
+          </h2>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <CategoryBadge classMeta={classMeta} classCode={task.classCode} full hideDot />
+            {task.recurrenceMode === 'floating' && (
+              <span className="rounded-full border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-info-ink)]">
+                Floating
+              </span>
+            )}
+            {!task.isActive && (
+              <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+                Paused
+              </span>
+            )}
+            {attention?.isAtRisk && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                {attention.consecutiveMisses}× missed
+              </span>
+            )}
+          </div>
+        </div>
       </div>
       <p className="text-xs text-[var(--rs-ink-secondary)]">
         {formatCadenceLabel(
@@ -194,15 +340,15 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           {task.notes}
         </p>
       )}
-      {nextOcc && task.checklist && task.checklist.length > 0 && (
+      {checklistOcc && task.checklist && task.checklist.length > 0 && (
         <div className="pt-1.5">
           <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
             <span className="inline-flex items-center gap-1">
               <ListChecks className="h-3.5 w-3.5 text-[var(--rs-accent-text)]" aria-hidden="true" />
-              Checklist for {formatShortDate(nextOcc.scheduledDate)}
+              Checklist for {formatShortDate(checklistOcc.scheduledDate)}
             </span>
             <span className="tabular-nums text-[var(--rs-ink-muted)]">
-              {(nextOcc.completedChecklistIds ?? []).filter((id) =>
+              {(checklistOcc.completedChecklistIds ?? []).filter((id) =>
                 task.checklist!.some((c) => c.id === id),
               ).length}
               /{task.checklist.length} steps
@@ -210,7 +356,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           </div>
           <ul className="divide-y divide-[var(--rs-border)] border-y border-[var(--rs-border)]">
             {task.checklist.map((step) => {
-              const checked = (nextOcc.completedChecklistIds ?? []).includes(step.id);
+              const checked = (checklistOcc.completedChecklistIds ?? []).includes(step.id);
               return (
                 <li key={step.id}>
                   <label className="flex min-h-9 cursor-pointer select-none touch-manipulation items-center gap-2 py-1.5 text-xs text-[var(--rs-ink)] hover:bg-[var(--rs-surface-subtle)]">
@@ -218,7 +364,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                       type="checkbox"
                       checked={checked}
                       disabled={!onToggleChecklistItem}
-                      onChange={() => onToggleChecklistItem?.(nextOcc, step.id)}
+                      onChange={() => onToggleChecklistItem?.(checklistOcc, step.id)}
                       className="h-4 w-4 shrink-0 rounded border-[var(--rs-border-strong)]"
                     />
                     <span
@@ -304,12 +450,184 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     </div>
   );
 
-  const quickActions = nextOcc ? (
+  const selectedDateSection = (() => {
+    if (!focusedOccurrence) return null;
+    const isCompleted = focusedOccurrence.status === 'completed';
+    const isSkipped = focusedOccurrence.status === 'skipped';
+    const isFuture = focusedOccurrence.scheduledDate > todayIso;
+    const isOverdue = focusedOccurrence.status === 'pending' && focusedOccurrence.scheduledDate < todayIso;
+    const dayDiff = diffDays(todayIso, focusedOccurrence.scheduledDate);
+
+    const statusBadge = isCompleted ? (
+      <span className="rounded-full border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-success-ink)]">
+        Completed
+      </span>
+    ) : isSkipped ? (
+      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-muted)]">
+        Skipped
+      </span>
+    ) : isOverdue ? (
+      <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+        Overdue
+      </span>
+    ) : dayDiff === 0 ? (
+      <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-accent-soft-ink)]">
+        Today
+      </span>
+    ) : dayDiff === 1 ? (
+      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
+        Tomorrow
+      </span>
+    ) : (
+      <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
+        In {dayDiff}d
+      </span>
+    );
+
+    return (
+      <section aria-label="Selected date actions" className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium text-[var(--rs-ink-secondary)]">
+            Scheduled for{' '}
+            <strong className="font-semibold text-[var(--rs-ink)]">
+              {formatFullDate(focusedOccurrence.scheduledDate)}
+            </strong>
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {statusBadge}
+            {focusedOccurrence.isPinned && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+                <Lock className="h-3 w-3" aria-hidden="true" />
+                Pinned
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {isCompleted ? (
+            <button
+              type="button"
+              onClick={() => onToggleComplete(focusedOccurrence)}
+              className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Undo
+            </button>
+          ) : isSkipped ? (
+            <span className="text-xs font-medium text-[var(--rs-ink-muted)]">
+              Skipped on this date
+            </span>
+          ) : isFuture ? (
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenMoveModal(focusedOccurrence)}
+                className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Move
+              </button>
+              {onTogglePin && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(focusedOccurrence)}
+                  className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                    focusedOccurrence.isPinned
+                      ? 'border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]'
+                      : 'rs-btn-secondary'
+                  }`}
+                >
+                  {focusedOccurrence.isPinned ? (
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {focusedOccurrence.isPinned ? 'Unpin' : 'Pin'}
+                </button>
+              )}
+              {onRequestSkip && (
+                <button
+                  type="button"
+                  onClick={() => onRequestSkip(focusedOccurrence)}
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
+                >
+                  <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                  Skip
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onToggleComplete(focusedOccurrence)}
+                className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Mark Done
+              </button>
+              {renderCalendarMenu(focusedOccurrence)}
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => onToggleComplete(focusedOccurrence)}
+                className="rs-btn-done inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                Mark Done
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenMoveModal(focusedOccurrence)}
+                className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+              >
+                <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Move
+              </button>
+              {onRequestSkip && (
+                <button
+                  type="button"
+                  onClick={() => onRequestSkip(focusedOccurrence)}
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
+                >
+                  <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+                  Skip
+                </button>
+              )}
+              {focusedOccurrence.scheduledDate === todayIso && onTogglePin && (
+                <button
+                  type="button"
+                  onClick={() => onTogglePin(focusedOccurrence)}
+                  className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                    focusedOccurrence.isPinned
+                      ? 'border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]'
+                      : 'rs-btn-secondary'
+                  }`}
+                >
+                  {focusedOccurrence.isPinned ? (
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                  ) : (
+                    <LockOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {focusedOccurrence.isPinned ? 'Unpin' : 'Pin'}
+                </button>
+              )}
+              {renderCalendarMenu(focusedOccurrence)}
+            </>
+          )}
+        </div>
+
+        {renderOccurrenceNoteBlock(focusedOccurrence)}
+      </section>
+    );
+  })();
+
+  const quickActions = !focusedOccurrence && nextOcc ? (
     <div className="flex flex-wrap items-center gap-2">
       <button
         type="button"
         onClick={() => onToggleComplete(nextOcc)}
-        className="rs-btn-done inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+        className="rs-btn-done inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
       >
         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
         Mark next done ({formatShortDate(nextOcc.scheduledDate)})
@@ -317,61 +635,22 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       <button
         type="button"
         onClick={() => onOpenMoveModal(nextOcc)}
-        className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+        className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
       >
         <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
         Move
       </button>
-      <details ref={calendarMenuRef} className="relative">
-        <summary className="rs-btn-secondary inline-flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold [&::-webkit-details-marker]:hidden">
-          <CalendarPlus
-            className="h-3.5 w-3.5 text-[var(--rs-accent-text)]"
-            aria-hidden="true"
-          />
-          Add to calendar
-          <ChevronDown
-            className="h-3.5 w-3.5 text-[var(--rs-ink-muted)]"
-            aria-hidden="true"
-          />
-        </summary>
-        <div
-          className="absolute right-0 z-30 mt-1.5 w-48 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-1 sm:left-0 sm:right-auto"
-          style={{ boxShadow: 'var(--rs-shadow-lg)' }}
+      {onRequestSkip && (
+        <button
+          type="button"
+          onClick={() => onRequestSkip(nextOcc)}
+          className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--rs-warning-ink)] hover:bg-[var(--rs-warning-hover)]"
         >
-          <a
-            href={buildGoogleCalendarUrl(nextOcc, task, classMeta)}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => {
-              if (calendarMenuRef.current) calendarMenuRef.current.open = false;
-            }}
-            className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[var(--rs-ink)] hover:bg-[var(--rs-surface-subtle)]"
-          >
-            <ExternalLink
-              className="h-3.5 w-3.5 text-[var(--rs-accent-text)]"
-              aria-hidden="true"
-            />
-            Google Calendar
-          </a>
-          <button
-            type="button"
-            onClick={() => {
-              downloadIcsFile(
-                generateSingleEventIcs(nextOcc, task, classMeta),
-                `${task.id}-${nextOcc.scheduledDate}.ics`,
-              );
-              if (calendarMenuRef.current) calendarMenuRef.current.open = false;
-            }}
-            className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-semibold text-[var(--rs-ink)] hover:bg-[var(--rs-surface-subtle)]"
-          >
-            <CalendarPlus
-              className="h-3.5 w-3.5 text-[var(--rs-accent-text)]"
-              aria-hidden="true"
-            />
-            Download .ics
-          </button>
-        </div>
-      </details>
+          <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
+          Skip
+        </button>
+      )}
+      {renderCalendarMenu(nextOcc)}
     </div>
   ) : null;
 
@@ -412,78 +691,6 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       </button>
     </div>
   );
-
-  const renderOccurrenceNoteBlock = (occ: TaskOccurrence) => {
-    const isNoteEditing = editingNoteOccId === occ.occurrenceId;
-    if (isNoteEditing && onUpdateOccurrenceNote) {
-      return (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onUpdateOccurrenceNote(occ, noteDraft.trim());
-            setEditingNoteOccId(null);
-            setNoteDraft('');
-          }}
-          className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--rs-border)] pt-2"
-        >
-          <input
-            type="text"
-            aria-label={`Note for ${task.label} on ${occ.scheduledDate}`}
-            value={noteDraft}
-            onChange={(e) => setNoteDraft(e.target.value)}
-            placeholder="e.g., Changed filter MERV-13"
-            className="rs-input min-w-[160px] flex-1 rounded-md px-2.5 py-1.5 text-base sm:py-1 sm:text-xs"
-          />
-          <button
-            type="submit"
-            className="rs-btn-primary cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold"
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setEditingNoteOccId(null);
-              setNoteDraft('');
-            }}
-            className="rs-btn-secondary cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold"
-          >
-            Cancel
-          </button>
-        </form>
-      );
-    }
-
-    if (!occ.note && !onUpdateOccurrenceNote) return null;
-
-    return (
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-        {occ.note ? (
-          <p className="inline-flex items-center gap-1 text-[var(--rs-ink-secondary)]">
-            <StickyNote
-              className="h-3 w-3 shrink-0 text-[var(--rs-accent-text)]"
-              aria-hidden="true"
-            />
-            <span>{occ.note}</span>
-          </p>
-        ) : (
-          <span />
-        )}
-        {onUpdateOccurrenceNote && (
-          <button
-            type="button"
-            onClick={() => {
-              setEditingNoteOccId(occ.occurrenceId);
-              setNoteDraft(occ.note ?? '');
-            }}
-            className="shrink-0 cursor-pointer font-semibold text-[var(--rs-accent-text)] hover:underline"
-          >
-            {occ.note ? 'Edit note' : '+ Add note'}
-          </button>
-        )}
-      </div>
-    );
-  };
 
   const listContent = (
     <>
@@ -666,10 +873,11 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         title={isEditing ? 'Edit task' : 'Task details'}
         subtitle={formatCategoryShortName(classMeta, task.classCode)}
         badge={
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full"
-            style={{ backgroundColor: classColor }}
-            aria-hidden="true"
+          <CategoryCircle
+            classMeta={classMeta}
+            classCode={task.classCode}
+            size="xs"
+            status={focusedOccurrence?.status}
           />
         }
         headerRight={
@@ -695,6 +903,11 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             <div className="border-b border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3.5">
               {metaSection}
             </div>
+            {selectedDateSection && (
+              <div className="border-b border-[var(--rs-border)] bg-[var(--rs-accent-soft)]/50 px-4 py-3">
+                {selectedDateSection}
+              </div>
+            )}
             <div className="border-b border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-4 py-3.5">
               {summaryCards}
             </div>
@@ -760,12 +973,19 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           </div>
         ) : (
           <>
+            {/* Selected Date Context Bar (when opened from Today/Week/Month occurrence) */}
+            {selectedDateSection && (
+              <div className="shrink-0 border-b border-[var(--rs-border)] bg-[var(--rs-accent-soft)]/50 px-5 py-3">
+                {selectedDateSection}
+              </div>
+            )}
+
             {/* Summary Strip */}
             <div className="shrink-0 border-b border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-5 py-3.5">
               {summaryCards}
             </div>
 
-            {/* Quick Actions for Next / Overdue */}
+            {/* Quick Actions for Next / Overdue (when opened from task catalog) */}
             {quickActions && (
               <div className="shrink-0 border-b border-[var(--rs-border)] px-5 py-2.5">
                 {quickActions}

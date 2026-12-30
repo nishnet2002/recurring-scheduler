@@ -121,7 +121,7 @@ Light mode rests on Mineral Porcelain (`#f2f4f3`) with crisp white working sheet
 
 **Key Characteristics:**
 - Cool mineral paper canvas in light mode; deep pine-charcoal obsidian in dark mode.
-- Zero left-stripe side-tab borders on cards; categories speak through compact leading dots and tinted pills.
+- Zero left-stripe side-tab borders on cards; categories speak through pure solid circular avatars (`CategoryCircle`) and tinted `CategoryBadge` pills.
 - Flat hairline-divided telemetry rails and lists instead of repetitive nested mini-cards.
 - Discrete segmented effort meters (`EffortGauge`) acting as the product's signature visual motif.
 - Self-hosted `IBM Plex Sans` and `IBM Plex Mono` fonts cached locally for 100% offline legibility.
@@ -152,7 +152,7 @@ A restrained cool-mineral palette anchored by Deep Pine Teal, reserving saturate
 - **Year Heatmap Scale:** Five theme-aware steps (`--rs-heat-0` through `--rs-heat-4`) mapping zero, light, balanced, elevated, and heavy daily effort.
 
 ### Named Rules
-**The Category Dot Rule.** User-defined category colors appear only as compact circular pips (8px–10px) or soft tinted category pills—never as heavy 4px left-stripe card borders that fracture horizontal alignment.
+**The Category Dot Rule.** User-defined category colors appear only as pure solid circular avatars (`CategoryCircle`, no letters, 16px–40px with a subtle inner ring) paired with category-tinted `CategoryBadge` pills (`hideDot` when paired with `CategoryCircle`, keeping theme ink for WCAG AA contrast)—never as heavy 4px left-stripe card borders that fracture horizontal alignment.
 
 **The Single Semantic Source Rule.** Every component consumes `--rs-*` custom properties (`light-dark()` with explicit `[data-theme="dark"]` and `prefers-color-scheme` fallbacks). Dark mode must never rely on `!important` Tailwind class overrides.
 
@@ -212,7 +212,7 @@ Clean architectural rounding paired with full pills exclusively for compact tags
 ### Do:
 - **Do** reference `--rs-*` CSS custom properties for every surface, border, ink, accent, and status role so Light, Dark, and System modes remain unified.
 - **Do** keep all UI text at or above `11px` (`0.6875rem`) and apply `tabular-nums` to dates, effort totals, and chart labels.
-- **Do** express category color through compact dots (`8px–10px`) and soft tinted pills, and express hierarchy inside panels with `divide-y` / `divide-x` hairlines.
+- **Do** express category color through pure solid circular avatars (`CategoryCircle`, no letters) paired with tinted `CategoryBadge` pills (`hideDot` when paired), and express hierarchy inside panels with `divide-y` / `divide-x` hairlines.
 - **Do** use `EffortGauge` (`role="meter"`) to visualize daily and weekly effort load against target capacity.
 - **Do** preserve `16px` (`text-base`) on mobile form inputs to avoid automatic browser zoom and keep touch targets comfortable (`min-h-9` to `min-h-11`).
 - **Do** keep QR code SVGs on pure `#FFFFFF` backgrounds with `#101312` modules in both themes so camera scanners always succeed.
