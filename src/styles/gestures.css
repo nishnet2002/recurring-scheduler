@@ -1,0 +1,94 @@
+@layer components {
+  /* Native CSS Scroll Snap swipeable task rows (Today & Catch-Up) */
+  .rs-swipe-row {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .rs-swipe-row.is-dismissing {
+    pointer-events: none;
+  }
+
+  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-track {
+    position: relative;
+    display: grid;
+    grid-template-columns: 100% 100%;
+    overflow-x: auto;
+    overflow-y: clip;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: none;
+    scrollbar-width: none;
+  }
+
+  .rs-swipe-track::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rs-swipe-leading {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding-inline: 1.25rem;
+  }
+
+  .rs-swipe-leading-badge {
+    margin-inline-start: auto;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rs-swipe-leading-badge {
+      transition: scale 160ms ease-out;
+    }
+
+    .rs-swipe-leading.is-armed .rs-swipe-leading-badge {
+      scale: 1.12;
+    }
+  }
+
+  .rs-swipe-content {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-width: 0;
+  }
+
+  .rs-swipe-row[data-swipe-ready="true"] .rs-swipe-content {
+    scroll-initial-target: nearest;
+  }
+
+  /* Native 3-pane CSS Scroll Snap period pager (Week, Month, MoveMiniCalendar) */
+  .rs-period-pager {
+    position: relative;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+    column-gap: 1rem;
+    overflow-x: auto;
+    overflow-y: clip;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: none;
+    scrollbar-width: none;
+  }
+
+  .rs-period-pager::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rs-period-pane {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-width: 0;
+  }
+
+  .rs-period-pane-preview {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .rs-period-pane-preview-inner {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+}

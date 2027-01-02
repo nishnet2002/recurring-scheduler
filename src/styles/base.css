@@ -1,0 +1,325 @@
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--rs-ink);
+    background-color: var(--rs-canvas);
+    accent-color: var(--rs-accent);
+    caret-color: var(--rs-accent);
+    scrollbar-color: var(--rs-scrollbar-thumb) var(--rs-scrollbar-track);
+    scrollbar-gutter: stable;
+    scroll-padding-top: 4.5rem;
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html:has(dialog.rs-modal[open]) {
+    scrollbar-gutter: auto;
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: var(--rs-canvas);
+    color: var(--rs-ink);
+    line-height: 1.5;
+    text-align: start;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background-color: var(--rs-accent-soft);
+    color: var(--rs-accent-soft-ink);
+  }
+
+  ::placeholder {
+    color: var(--rs-ink-muted);
+    opacity: 1;
+  }
+
+  a {
+    text-underline-offset: 0.18em;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--rs-focus-ring);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :where(button, [role="button"], [role="tab"], [role="radio"]) {
+      transition:
+        background-color 150ms ease,
+        border-color 150ms ease,
+        color 150ms ease,
+        box-shadow 150ms ease,
+        opacity 150ms ease;
+    }
+
+    :where(button:not(:disabled):not(.rs-card-trigger), [role="button"]:not([aria-disabled="true"])):active {
+      scale: 0.985;
+    }
+  }
+
+  /* Legacy scrollbar fallback for browsers without scrollbar-color */
+  @supports not (scrollbar-color: auto) {
+    html::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+
+    html::-webkit-scrollbar-thumb {
+      background: var(--rs-scrollbar-thumb);
+    }
+
+    html::-webkit-scrollbar-track {
+      background: var(--rs-scrollbar-track);
+    }
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Accessible skip link */
+  .skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    z-index: 60;
+    border-radius: 0.5rem;
+    border: 1px solid var(--rs-accent-soft-border);
+    background-color: var(--rs-accent);
+    color: var(--rs-accent-ink);
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    box-shadow: var(--rs-shadow-sm);
+  }
+
+  .skip-link:not(:focus-visible, :active) {
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
+  }
+
+  /* Accessible active-tab shape indicator (WCAG 1.4.1 — not color alone) */
+  [role="tablist"] [role="tab"] {
+    position: relative;
+  }
+
+  [role="tablist"] [role="tab"][aria-selected="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0.5rem 0.125rem;
+    border-block-end: 2px solid currentColor;
+    border-radius: 9999px;
+  }
+
+  /* Mobile page entry motion (fallback only for browsers without typed View Transitions) */
+  @supports not (selector(:active-view-transition-type(drill-in))) {
+    @keyframes mobilePageIn {
+      from {
+        opacity: 0.92;
+        transform: translate3d(20px, 0, 0);
+      }
+      to {
+        opacity: 1;
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    .mobile-page-enter {
+      @media (prefers-reduced-motion: no-preference) {
+        animation: mobilePageIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+    }
+  }
+
+  /* Typed directional View Transitions for tap-initiated mobile drill-in/out */
+  @keyframes rs-vt-slide-from-right {
+    from {
+      transform: translate3d(100%, 0, 0);
+      box-shadow: var(--rs-shadow-lg);
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+      box-shadow: none;
+    }
+  }
+
+  @keyframes rs-vt-slide-to-right {
+    from {
+      transform: translate3d(0, 0, 0);
+      box-shadow: var(--rs-shadow-lg);
+    }
+    to {
+      transform: translate3d(100%, 0, 0);
+      box-shadow: none;
+    }
+  }
+
+  @keyframes rs-vt-parallax-out {
+    from {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+    to {
+      transform: translate3d(-20%, 0, 0);
+      opacity: 0.92;
+    }
+  }
+
+  @keyframes rs-vt-parallax-in {
+    from {
+      transform: translate3d(-20%, 0, 0);
+      opacity: 0.92;
+    }
+    to {
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+    }
+  }
+
+  ::view-transition {
+    pointer-events: none;
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: 220ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  html:active-view-transition-type(drill-in)::view-transition-old(root) {
+    z-index: 1;
+    animation-name: rs-vt-parallax-out;
+  }
+
+  html:active-view-transition-type(drill-in)::view-transition-new(root) {
+    z-index: 2;
+    animation-name: rs-vt-slide-from-right;
+  }
+
+  html:active-view-transition-type(drill-out)::view-transition-old(root) {
+    z-index: 2;
+    animation-name: rs-vt-slide-to-right;
+  }
+
+  html:active-view-transition-type(drill-out)::view-transition-new(root) {
+    z-index: 1;
+    animation-name: rs-vt-parallax-in;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(root),
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none !important;
+    }
+  }
+
+  /* Native top-layer dialog & drawer animations (Modern Web Guidance) */
+  dialog.rs-modal {
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    dialog.rs-modal {
+      transform: translate3d(0, 8px, 0) scale(0.985);
+    }
+
+    dialog.rs-modal[data-variant="drawer"] {
+      transform: translate3d(20px, 0, 0);
+    }
+  }
+
+  dialog.rs-modal:modal {
+    overscroll-behavior: contain;
+  }
+
+  dialog.rs-modal[open]:where(:not([data-closing])) {
+    opacity: 1;
+
+    @starting-style {
+      opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translate3d(0, 0, 0) scale(1);
+
+      @starting-style {
+        transform: translate3d(0, 8px, 0) scale(0.985);
+      }
+    }
+  }
+
+  dialog.rs-modal[data-variant="drawer"][open]:where(:not([data-closing])) {
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translate3d(0, 0, 0);
+
+      @starting-style {
+        transform: translate3d(20px, 0, 0);
+      }
+    }
+  }
+
+  dialog.rs-modal::backdrop {
+    background-color: transparent;
+    transition-property: background-color, display, overlay;
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  dialog.rs-modal[open]:where(:not([data-closing]))::backdrop {
+    background-color: var(--rs-backdrop);
+
+    @starting-style {
+      background-color: transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog.rs-modal,
+    dialog.rs-modal::backdrop {
+      transition-duration: 90ms;
+    }
+  }
+
+  /* High-contrast / Forced Colors Mode support */
+  @media (forced-colors: active) {
+    [role="tablist"] [role="tab"][aria-selected="true"] {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+
+    .rs-meter-segment[data-filled="true"] {
+      forced-color-adjust: none;
+      background-color: Highlight;
+      border-color: Highlight;
+    }
+
+    .rs-surface-card {
+      border: 1px solid CanvasText;
+    }
+  }
+}

@@ -5,7 +5,6 @@ import {
   CheckCircle2,
   Clock,
   FastForward,
-  X,
 } from 'lucide-react';
 import { formatCadenceLabel } from '../data/seedData';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -17,8 +16,7 @@ import type {
 import { formatFullDate } from '../utils/dates';
 import type { TaskAttention } from '../utils/taskAttention';
 import { CategoryBadge, CategoryCircle } from './CategoryBadge';
-import { MobilePageShell } from './MobilePageShell';
-import { NativeDialog } from './NativeDialog';
+import { ResponsiveOverlay } from './ResponsiveOverlay';
 import { SwipeActionRow } from './SwipeActionRow';
 
 interface PastDueModalProps {
@@ -54,7 +52,6 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
-  const titleId = React.useId();
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(() => new Set());
 
   React.useEffect(() => {
@@ -314,47 +311,23 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
     </div>
   );
 
-  if (isPageMode) {
-    return (
-      <MobilePageShell
-        title="Catch-Up"
-        subtitle={`${overdueOccurrences.length} past due`}
-        ariaLabel="Past-due tasks and missed streaks"
-        onBack={onClose}
-      >
-        {body}
-      </MobilePageShell>
-    );
-  }
-
   return (
-    <NativeDialog
+    <ResponsiveOverlay
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabelledBy={titleId}
+      title="Catch-Up & Missed Streaks"
+      mobileTitle="Catch-Up"
+      mobileSubtitle={`${overdueOccurrences.length} past due`}
+      ariaLabel="Past-due tasks and missed streaks"
+      closeButtonLabel="Close catch-up dialog"
+      headerIcon={
+        <Clock className="h-5 w-5 text-[var(--rs-danger-ink)]" aria-hidden="true" />
+      }
       maxWidthClass="max-w-xl"
+      noMobileCard
+      asPage={asPage}
     >
-      <div
-        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4"
-        style={{ backgroundColor: 'var(--rs-header-glass)' }}
-      >
-        <div className="flex items-center gap-2">
-          <Clock className="h-5 w-5 text-[var(--rs-danger-ink)]" aria-hidden="true" />
-          <h1 id={titleId} className="text-base font-semibold text-[var(--rs-ink)]">
-            Catch-Up &amp; Missed Streaks
-          </h1>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
-          aria-label="Close catch-up dialog"
-        >
-          <X className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div className="p-4 sm:p-5">{body}</div>
-    </NativeDialog>
+      {body}
+    </ResponsiveOverlay>
   );
 };

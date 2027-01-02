@@ -627,10 +627,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   if (isPageMode) {
     return (
       <div className="mobile-page-enter flex min-h-dvh w-full flex-col bg-[var(--rs-canvas)] text-[var(--rs-ink)]">
-        <header
-          className="sticky top-0 z-30 border-b border-[var(--rs-border)] px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xs"
-          style={{ backgroundColor: 'var(--rs-header-glass)' }}
-        >
+        <header className="sticky top-0 z-30 border-b border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           {headerContent}
         </header>
 
@@ -638,10 +635,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <div role="region" aria-labelledby={titleId} className="flex flex-1 flex-col">
             <div className="flex-1 px-4 py-4 pb-6">{stepBody}</div>
 
-            <div
-              className="sticky bottom-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs"
-              style={{ backgroundColor: 'var(--rs-header-glass)' }}
-            >
+            <div className="sticky bottom-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {footerControls}
             </div>
           </div>
@@ -658,10 +652,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       maxWidthClass="max-w-xl"
     >
       {/* Sticky Top Progress Header */}
-      <div
-        className="sticky top-0 z-10 border-b border-[var(--rs-border)] px-4 py-3.5 backdrop-blur-xs sm:px-6 sm:py-4"
-        style={{ backgroundColor: 'var(--rs-header-glass)' }}
-      >
+      <div className="sticky top-0 z-10 border-b border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3.5 sm:px-6 sm:py-4">
         {headerContent}
       </div>
 
@@ -669,10 +660,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       <div className="p-4 sm:p-6">{stepBody}</div>
 
       {/* Sticky Bottom Footer Controls */}
-      <div
-        className="sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-6"
-        style={{ backgroundColor: 'var(--rs-surface-subtle)' }}
-      >
+      <div className="sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-4 py-3 sm:px-6">
         {footerControls}
       </div>
     </NativeDialog>

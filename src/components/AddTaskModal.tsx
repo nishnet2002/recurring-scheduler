@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarPlus, Plus, Sparkles, X } from 'lucide-react';
+import { CalendarPlus, Plus, Sparkles } from 'lucide-react';
 import {
   defaultIntervalForCadence,
   formatCategoryDisplayName,
@@ -7,7 +7,6 @@ import {
   getDefaultClassColor,
   normalizeClassCode,
 } from '../data/seedData';
-import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   CadenceType,
   ChecklistItem,
@@ -22,8 +21,7 @@ import { isValidTaskCode, sanitizeDisplayText } from '../utils/textSafety';
 import { CategoryQuickCreate } from './CategoryQuickCreate';
 import { ChecklistEditor } from './ChecklistEditor';
 import { EffortWeightPicker } from './EffortWeightPicker';
-import { MobilePageShell } from './MobilePageShell';
-import { NativeDialog } from './NativeDialog';
+import { ResponsiveOverlay } from './ResponsiveOverlay';
 import { WeekdayRulePicker } from './WeekdayRulePicker';
 
 interface AddTaskModalProps {
@@ -51,9 +49,6 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   onCreateCategory,
   asPage,
 }) => {
-  const detectedMobile = useIsMobile();
-  const isPageMode = asPage ?? detectedMobile;
-  const titleId = React.useId();
   const taskNameId = React.useId();
   const categorySelectId = React.useId();
   const shortCodeId = React.useId();
@@ -492,61 +487,34 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
     </div>
   );
 
-  if (isPageMode) {
-    return (
-      <MobilePageShell
-        title="Add task"
-        ariaLabel="Add a task"
-        onBack={onClose}
-        footer={
-          <button
-            type="submit"
-            form={formId}
-            className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold"
-          >
-            Add task
-          </button>
-        }
-      >
-        <form id={formId} onSubmit={handleSubmit} className="rs-panel rounded-xl p-4">
-          {formFields}
-        </form>
-      </MobilePageShell>
-    );
-  }
-
   return (
-    <NativeDialog
+    <ResponsiveOverlay
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabelledBy={titleId}
+      title="Add a recurring task"
+      mobileTitle="Add task"
+      ariaLabel="Add a task"
+      closeButtonLabel="Close modal"
+      headerIcon={
+        <CalendarPlus
+          className="h-5 w-5 text-[var(--rs-accent-text)]"
+          aria-hidden="true"
+        />
+      }
       maxWidthClass="max-w-lg"
       align="top"
-    >
-      <div
-        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4"
-        style={{ backgroundColor: 'var(--rs-header-glass)' }}
-      >
-        <div className="flex items-center gap-2">
-          <CalendarPlus className="h-5 w-5 text-[var(--rs-accent-text)]" aria-hidden="true" />
-          <h1 id={titleId} className="text-base font-semibold text-[var(--rs-ink)]">
-            Add a recurring task
-          </h1>
-        </div>
+      asPage={asPage}
+      mobileFooter={
         <button
-          type="button"
-          onClick={onClose}
-          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
-          aria-label="Close modal"
+          type="submit"
+          form={formId}
+          className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold"
         >
-          <X className="h-5 w-5" aria-hidden="true" />
+          Add task
         </button>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-5">
-        {formFields}
-
-        <div className="flex justify-end gap-2 pt-2">
+      }
+      footer={
+        <div className="ml-auto flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -556,12 +524,17 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           </button>
           <button
             type="submit"
+            form={formId}
             className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold"
           >
             Add task
           </button>
         </div>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit}>
+        {formFields}
       </form>
-    </NativeDialog>
+    </ResponsiveOverlay>
   );
 };

@@ -9,20 +9,16 @@ import {
   ShieldCheck,
   Undo2,
 } from 'lucide-react';
-import { AddTaskModal } from './components/AddTaskModal';
 import { AppHeader } from './components/AppHeader';
+import { AppOverlays } from './components/AppOverlays';
 import { EmptyScheduleState } from './components/EmptyScheduleState';
 import { MobileQuickNav } from './components/MobileQuickNav';
 import { MonthCalendar } from './components/MonthCalendar';
-import { MoveOccurrenceModal } from './components/MoveOccurrenceModal';
-import { PastDueModal } from './components/PastDueModal';
 import { PeriodNavBar } from './components/PeriodNavBar';
 import { PeriodSnapshotStrip } from './components/PeriodSnapshotStrip';
 import { PLAN_TABS, PlanToolbar, ScheduleFilterBar, type ScheduleFilterBarProps } from './components/PlanToolbar';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
-import { SkipConfirmModal } from './components/SkipConfirmModal';
 import { SwipePeriodPager } from './components/SwipePeriodPager';
-import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { TasksOverviewPanel } from './components/TasksOverviewPanel';
 import { ToastBanner } from './components/ToastBanner';
 import { TodayFocusView } from './components/TodayFocusView';
@@ -71,48 +67,15 @@ import {
   serializeHomeModeHash,
 } from './utils/mobileRoute';
 import { forceRefreshAppUpdate } from './utils/pwaUpdate';
-import {
-  decodeSharePackFromString,
-  type SanitizedRoutinePack,
-} from './utils/sharePack';
 import { computeTaskAttentionMap, getOverdueOccurrences } from './utils/taskAttention';
 import { computePeriodSnapshot } from './utils/taskHistory';
 import { normalizeCompareKey } from './utils/textSafety';
 import { useThemePreference } from './utils/theme';
 
-const AboutModal = React.lazy(() =>
-  import('./components/AboutModal').then((m) => ({ default: m.AboutModal })),
-);
-const KeyboardShortcutsModal = React.lazy(() =>
-  import('./components/KeyboardShortcutsModal').then((m) => ({
-    default: m.KeyboardShortcutsModal,
-  })),
-);
-const OnboardingModal = React.lazy(() =>
-  import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal })),
-);
 const OverviewInsightsPanel = React.lazy(() =>
   import('./components/OverviewInsightsPanel').then((m) => ({
     default: m.OverviewInsightsPanel,
   })),
-);
-const RebalanceDiffModal = React.lazy(() =>
-  import('./components/RebalanceDiffModal').then((m) => ({
-    default: m.RebalanceDiffModal,
-  })),
-);
-const SettingsBackupModal = React.lazy(() =>
-  import('./components/SettingsBackupModal').then((m) => ({
-    default: m.SettingsBackupModal,
-  })),
-);
-const SharePackImportModal = React.lazy(() =>
-  import('./components/SharePackImportModal').then((m) => ({
-    default: m.SharePackImportModal,
-  })),
-);
-const TaskCatalogDrawer = React.lazy(() =>
-  import('./components/TaskCatalogDrawer').then((m) => ({ default: m.TaskCatalogDrawer })),
 );
 const YearHeatmap = React.lazy(() =>
   import('./components/YearHeatmap').then((m) => ({ default: m.YearHeatmap })),
@@ -143,7 +106,6 @@ export function App() {
   const [scrollToTodaySignal, setScrollToTodaySignal] = React.useState(0);
   const [isShortcutsOpen, setIsShortcutsOpen] = React.useState(false);
   const [isRebalanceDiffOpen, setIsRebalanceDiffOpen] = React.useState(false);
-  const [incomingPack, setIncomingPack] = React.useState<SanitizedRoutinePack | null>(null);
   const [confirmDbReset, setConfirmDbReset] = React.useState(false);
 
   // Filters
@@ -195,6 +157,7 @@ export function App() {
     tasks: store.tasks,
     occurrences: store.occurrences,
     isOnboardingOpen: store.isOnboardingOpen,
+    onImportPackError: (msg) => store.showToast(msg, 'warning'),
   });
 
   React.useEffect(() => {
@@ -212,30 +175,7 @@ export function App() {
     settings,
     undoStack,
     toast,
-    showToast,
   } = store;
-
-  React.useEffect(() => {
-    const readPackFromHash = () => {
-      const hash = window.location.hash;
-      if (!hash.startsWith('#/import-pack')) return;
-      const queryIdx = hash.indexOf('?');
-      if (queryIdx === -1) return;
-      const params = new URLSearchParams(hash.slice(queryIdx + 1));
-      const encoded = params.get('pack');
-      if (!encoded) return;
-      try {
-        const decoded = decodeSharePackFromString(encoded);
-        setIncomingPack(decoded);
-      } catch {
-        showToast('Could not read the shared routine pack link.', 'warning');
-        window.history.replaceState(null, '', '#/');
-      }
-    };
-    readPackFromHash();
-    window.addEventListener('hashchange', readPackFromHash);
-    return () => window.removeEventListener('hashchange', readPackFromHash);
-  }, [showToast]);
 
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
@@ -444,11 +384,15 @@ export function App() {
     [planTab, syncModeHash, selectedWeekStart, selectedMonthStart, todayIso],
   );
 
+  const homeVisible =
+    nav.showHomeShell &&
+    !(nav.isMobile && (Boolean(nav.incomingPack) || isRebalanceDiffOpen || isShortcutsOpen));
+
   const anyOverlayOpen =
     store.isOnboardingOpen ||
     isShortcutsOpen ||
     isRebalanceDiffOpen ||
-    Boolean(incomingPack) ||
+    Boolean(nav.incomingPack) ||
     nav.catalogOpen ||
     nav.addOpen ||
     nav.settingsOpen ||
@@ -963,17 +907,7 @@ export function App() {
         onDismiss={store.dismissToast}
       />
 
-      <div
-        className={
-          nav.showHomeShell &&
-          !(
-            nav.isMobile &&
-            (Boolean(incomingPack) || isRebalanceDiffOpen || isShortcutsOpen)
-          )
-            ? ''
-            : 'hidden'
-        }
-      >
+      <div className={homeVisible ? '' : 'hidden'}>
         {/* Top Application Bar */}
         <AppHeader
           appMode={appMode}
@@ -1164,7 +1098,7 @@ export function App() {
               {planTab === 'week' && (
                 <>
                   <SwipePeriodPager
-                    enabled={nav.isMobile}
+                    enabled={nav.isMobile && homeVisible}
                     periodKey={selectedWeekStart}
                     canPrev={!disablePrevPeriod}
                     canNext={!disableNextPeriod}
@@ -1234,7 +1168,7 @@ export function App() {
               {planTab === 'month' && (
                 <>
                   <SwipePeriodPager
-                    enabled={nav.isMobile}
+                    enabled={nav.isMobile && homeVisible}
                     periodKey={selectedMonthStart}
                     canPrev={!disablePrevPeriod}
                     canNext={!disableNextPeriod}
@@ -1420,7 +1354,7 @@ export function App() {
                       todayIso={todayIso}
                       onApplyAdvisorPatch={(patch) => void store.handleApplyAdvisorPatch(patch)}
                       onSelectTask={nav.openTaskDetail}
-                      onOpenPackPreview={(pack) => setIncomingPack(pack)}
+                      onOpenPackPreview={nav.openImportPack}
                     />
                   </React.Suspense>
                 </div>
@@ -1482,201 +1416,23 @@ export function App() {
       </div>
 
       {/* Desktop Native Dialogs / Mobile Full-Page Views */}
-      {nav.catalogOpen && (
-        <React.Suspense fallback={null}>
-          <TaskCatalogDrawer
-            isOpen={nav.catalogOpen}
-            onClose={nav.closeCatalog}
-            tasks={tasks}
-            classes={classes}
-            onSaveClasses={store.handleSaveClasses}
-            onCreateCategory={store.handleCreateCategory}
-            onDeleteCategory={store.handleDeleteCategory}
-            asPage={nav.isMobile}
-          />
-        </React.Suspense>
-      )}
-
-      <TaskDetailDrawer
-        task={nav.activeTask}
-        focusedOccurrence={nav.activeTaskOccurrence}
-        tasks={tasks}
-        classes={classes}
-        classMeta={
-          nav.activeTask
-            ? classes.find((c) => c.classCode === nav.activeTask?.classCode)
-            : undefined
-        }
-        occurrences={occurrences}
-        todayIso={todayIso}
-        attention={nav.activeTask ? taskAttentionMap.get(nav.activeTask.id) : undefined}
-        onClose={nav.closeTaskDetail}
-        onToggleComplete={store.handleToggleComplete}
-        onToggleChecklistItem={store.handleToggleChecklistItem}
-        onOpenMoveModal={(occ) => nav.openMoveModal(occ)}
-        onRequestSkip={nav.openSkipModal}
-        onTogglePin={store.handleTogglePin}
-        onUpdateOccurrenceNote={store.handleUpdateOccurrenceNote}
-        onSaveTask={store.handleSaveTask}
-        onDeleteTask={store.handleDeleteTask}
-        onCreateCategory={store.handleCreateCategory}
-        asPage={nav.isMobile}
-      />
-
-      <AddTaskModal
-        isOpen={nav.addOpen}
-        onClose={nav.closeAddTask}
-        existingTasks={tasks}
-        classes={classes}
-        horizonStartDate={settings.horizonStartDate}
-        onAddTask={store.handleAddTask}
-        onCreateCategory={store.handleCreateCategory}
-        asPage={nav.isMobile}
-      />
-
-      <MoveOccurrenceModal
-        occurrence={nav.activeMoveTarget?.occ ?? null}
-        initialTargetDate={nav.activeMoveTarget?.targetDate ?? null}
-        onClose={nav.closeMoveModal}
-        tasks={tasks}
-        allOccurrences={occurrences}
+      <AppOverlays
+        nav={nav}
+        store={store}
         settings={settings}
-        todayIso={todayIso}
-        onConfirmMove={store.handleConfirmMove}
-        asPage={nav.isMobile}
-      />
-
-      <SkipConfirmModal
-        occurrence={nav.activeSkipTarget}
-        task={nav.skipTaskDef}
-        onClose={nav.closeSkipModal}
-        onConfirmSkip={store.handleConfirmSkip}
-        asPage={nav.isMobile}
-      />
-
-      {nav.settingsOpen && (
-        <React.Suspense fallback={null}>
-          <SettingsBackupModal
-            isOpen={nav.settingsOpen}
-            onClose={nav.closeSettings}
-            settings={settings}
-            onUpdateSettings={(next) =>
-              store.handleUpdateSettings(next, selectedWeekStart)
-            }
-            onApplyStarterPack={(packId, mode) =>
-              void store.handleApplyStarterPack(packId, mode)
-            }
-            onExportJson={store.handleExportJson}
-            onImportJson={store.handleImportJson}
-            onResetSeed={store.handleResetSeed}
-            onOpenAbout={nav.openAbout}
-            lastBackupAt={store.lastBackupAt}
-            storageDurability={store.storageDurability}
-            classes={classes}
-            tasks={tasks}
-            occurrences={occurrences}
-            todayIso={todayIso}
-            overdueCount={overdueOccurrences.length}
-            changesSinceBackup={store.changesSinceBackup}
-            autoBackupFileName={store.autoBackupFileName}
-            autoBackupStatus={store.autoBackupStatus}
-            onImportState={(incoming, mode, sourceLabel) =>
-              void store.handleImportState(incoming, mode, sourceLabel)
-            }
-            onMarkBackupCompleted={(iso) => void store.markBackupCompleted(iso)}
-            onLinkAutoBackupFile={() => void store.handleLinkAutoBackupFile()}
-            onReconnectAutoBackupFile={() => void store.handleReconnectAutoBackupFile()}
-            onUnlinkAutoBackupFile={() => void store.handleUnlinkAutoBackupFile()}
-            asPage={nav.isMobile}
-          />
-        </React.Suspense>
-      )}
-
-      {incomingPack && (
-        <React.Suspense fallback={null}>
-          <SharePackImportModal
-            pack={incomingPack}
-            onClose={() => {
-              setIncomingPack(null);
-              if (window.location.hash.startsWith('#/import-pack')) {
-                window.history.replaceState(window.history.state, '', '#/');
-              }
-            }}
-            onApply={(pack, mode) => {
-              void store.handleApplyRoutinePack(pack, mode);
-              setIncomingPack(null);
-              if (window.location.hash.startsWith('#/import-pack')) {
-                window.history.replaceState(window.history.state, '', '#/');
-              }
-            }}
-            asPage={nav.isMobile}
-          />
-        </React.Suspense>
-      )}
-
-      {nav.aboutOpen && (
-        <React.Suspense fallback={null}>
-          <AboutModal
-            isOpen={nav.aboutOpen}
-            onClose={nav.closeAbout}
-            onReplayTour={() => store.setIsOnboardingOpen(true)}
-            onOpenSettings={nav.openSettings}
-            asPage={nav.isMobile}
-          />
-        </React.Suspense>
-      )}
-
-      {store.isOnboardingOpen && (
-        <React.Suspense fallback={null}>
-          <OnboardingModal
-            isOpen={store.isOnboardingOpen}
-            settings={settings}
-            hasExistingUserActivity={store.hasExistingUserActivity}
-            onSkip={store.handleSkipOnboarding}
-            onComplete={store.handleCompleteOnboarding}
-            asPage={nav.isMobile}
-          />
-        </React.Suspense>
-      )}
-
-      {isShortcutsOpen && (
-        <React.Suspense fallback={null}>
-          <KeyboardShortcutsModal
-            isOpen={isShortcutsOpen}
-            onClose={() => setIsShortcutsOpen(false)}
-            asPage={nav.isMobile}
-          />
-        </React.Suspense>
-      )}
-
-      {isRebalanceDiffOpen && store.lastRebalanceDiff && (
-        <React.Suspense fallback={null}>
-          <RebalanceDiffModal
-            isOpen={isRebalanceDiffOpen}
-            report={store.lastRebalanceDiff}
-            classes={classes}
-            canUndo={undoStack.length > 0}
-            onUndo={store.handleUndo}
-            onClose={() => setIsRebalanceDiffOpen(false)}
-            asPage={nav.isMobile}
-          />
-        </React.Suspense>
-      )}
-
-      <PastDueModal
-        isOpen={nav.pastDueOpen}
-        onClose={nav.closePastDue}
+        classes={classes}
+        tasks={tasks}
+        occurrences={occurrences}
         overdueOccurrences={overdueOccurrences}
         atRiskTasks={atRiskTasks}
-        tasks={tasks}
-        classes={classes}
+        taskAttentionMap={taskAttentionMap}
         todayIso={todayIso}
-        onMarkDone={store.handleToggleComplete}
-        onBulkMarkDone={store.handleBulkMarkDone}
-        onBulkSkipAll={store.handleBulkSkipAll}
-        onMoveToDate={(occ, suggestedDate) => nav.openMoveModal(occ, suggestedDate)}
-        onRequestSkip={nav.openSkipModal}
-        asPage={nav.isMobile}
+        selectedWeekStart={selectedWeekStart}
+        undoCount={undoStack.length}
+        isShortcutsOpen={isShortcutsOpen}
+        onCloseShortcuts={() => setIsShortcutsOpen(false)}
+        isRebalanceDiffOpen={isRebalanceDiffOpen}
+        onCloseRebalanceDiff={() => setIsRebalanceDiffOpen(false)}
       />
     </div>
   );

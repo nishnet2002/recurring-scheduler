@@ -15,7 +15,6 @@ import {
   Sun,
   Trash2,
   Upload,
-  X,
 } from 'lucide-react';
 import {
   CURRENT_SCHEMA_VERSION,
@@ -53,8 +52,7 @@ import {
   useColorPalette,
   useThemePreference,
 } from '../utils/theme';
-import { MobilePageShell } from './MobilePageShell';
-import { NativeDialog } from './NativeDialog';
+import { ResponsiveOverlay } from './ResponsiveOverlay';
 import { SyncTransferSection } from './SyncTransferSection';
 
 interface SettingsBackupModalProps {
@@ -131,7 +129,6 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
 }) => {
   const detectedMobile = useIsMobile();
   const isPageMode = asPage ?? detectedMobile;
-  const titleId = React.useId();
   const { preference: themePref, systemScheme, setPreference: setThemePref } =
     useThemePreference();
   const { palette: colorPalette, setPalette: setColorPalette } = useColorPalette();
@@ -1278,105 +1275,81 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
     </div>
   );
 
-  if (isPageMode) {
-    return (
-      <MobilePageShell
-        title="Settings & Backup"
-        subtitle="Preferences, schedule, sync & exports"
-        ariaLabel="Settings and Local Datastore Backup"
-        onBack={onClose}
-        footer={
-          <div className="space-y-2">
-            <p
-              className={`text-center text-[0.6875rem] font-medium ${
-                hasTargetError
-                  ? 'text-[var(--rs-danger-ink)]'
-                  : isDirty
-                    ? 'text-[var(--rs-accent-text)]'
-                    : 'text-[var(--rs-ink-muted)]'
-              }`}
-            >
-              {footerStatusText}
-            </p>
-            <button
-              type="button"
-              disabled={hasTargetError}
-              onClick={saveAndClose}
-              className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              Save Settings
-            </button>
-          </div>
-        }
-      >
-        {body}
-      </MobilePageShell>
-    );
-  }
-
   return (
-    <NativeDialog
+    <ResponsiveOverlay
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabelledBy={titleId}
+      title="Settings & Browser Backup"
+      mobileTitle="Settings & Backup"
+      mobileSubtitle="Preferences, schedule, sync & exports"
+      ariaLabel="Settings and Local Datastore Backup"
+      closeButtonLabel="Close settings"
+      headerIcon={
+        <Settings
+          className="h-5 w-5 text-[var(--rs-ink-secondary)]"
+          aria-hidden="true"
+        />
+      }
       maxWidthClass="max-w-lg"
-    >
-      <div
-        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 sm:px-5 sm:py-4"
-      >
-        <div className="flex items-center gap-2">
-          <Settings
-            className="h-5 w-5 text-[var(--rs-ink-secondary)]"
-            aria-hidden="true"
-          />
-          <h1 id={titleId} className="text-base font-semibold text-[var(--rs-ink)]">
-            Settings &amp; Browser Backup
-          </h1>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
-          aria-label="Close settings"
-        >
-          <X className="h-5 w-5" aria-hidden="true" />
-        </button>
-      </div>
-
-      <div className="p-4 sm:p-5">{body}</div>
-
-      <div
-        className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 sm:px-5"
-      >
-        <p
-          className={`text-[0.6875rem] font-medium ${
-            hasTargetError
-              ? 'text-[var(--rs-danger-ink)]'
-              : isDirty
-                ? 'text-[var(--rs-accent-text)]'
-                : 'text-[var(--rs-ink-muted)]'
-          }`}
-        >
-          {footerStatusText}
-        </p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rs-btn-secondary cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold"
+      noMobileCard
+      asPage={asPage}
+      mobileFooter={
+        <div className="space-y-2">
+          <p
+            className={`text-center text-[0.6875rem] font-medium ${
+              hasTargetError
+                ? 'text-[var(--rs-danger-ink)]'
+                : isDirty
+                  ? 'text-[var(--rs-accent-text)]'
+                  : 'text-[var(--rs-ink-muted)]'
+            }`}
           >
-            Close
-          </button>
+            {footerStatusText}
+          </p>
           <button
             type="button"
             disabled={hasTargetError}
             onClick={saveAndClose}
-            className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+            className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
             Save Settings
           </button>
         </div>
-      </div>
-    </NativeDialog>
+      }
+      footer={
+        <>
+          <p
+            className={`text-[0.6875rem] font-medium ${
+              hasTargetError
+                ? 'text-[var(--rs-danger-ink)]'
+                : isDirty
+                  ? 'text-[var(--rs-accent-text)]'
+                  : 'text-[var(--rs-ink-muted)]'
+            }`}
+          >
+            {footerStatusText}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rs-btn-secondary cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              disabled={hasTargetError}
+              onClick={saveAndClose}
+              className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Save Settings
+            </button>
+          </div>
+        </>
+      }
+    >
+      {body}
+    </ResponsiveOverlay>
   );
 };
