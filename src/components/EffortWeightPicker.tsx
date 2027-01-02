@@ -27,7 +27,7 @@ export const EffortWeightPicker: React.FC<EffortWeightPickerProps> = ({
         <span className="block text-xs font-semibold text-[var(--rs-ink-secondary)]">
           Effort Weight (1–5 points)
         </span>
-        <span className="tabular-nums text-[11px] font-semibold text-[var(--rs-accent-text)]">
+        <span className="tabular-nums text-[0.6875rem] font-semibold text-[var(--rs-accent-text)]">
           {clamped} {clamped === 1 ? 'pt' : 'pts'} ·{' '}
           {WEIGHT_OPTIONS.find((o) => o.value === clamped)?.hint}
         </span>
@@ -57,7 +57,7 @@ export const EffortWeightPicker: React.FC<EffortWeightPickerProps> = ({
                 {option.value}
               </span>
               <span
-                className={`mt-1 text-[11px] font-medium leading-none ${
+                className={`mt-1 text-[0.6875rem] font-medium leading-none ${
                   selected ? 'opacity-90' : 'text-[var(--rs-ink-muted)]'
                 }`}
               >

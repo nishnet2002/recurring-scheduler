@@ -12,7 +12,6 @@ import {
   type StarterPackId,
 } from '../data/starterPacks';
 import {
-  applyChecklistItemToggle,
   applyOccurrenceWriteBatch,
   archiveOccurrencesBefore,
   classifyStartupError,
@@ -40,7 +39,6 @@ import {
   setOnboardingCompleted,
   type LoadedAppState,
   type OccurrenceWriteOp,
-  type StartupErrorInfo,
 } from '../db/database';
 import { rebalanceScheduleAsync } from '../engine/rebalanceAsync';
 import {
@@ -52,7 +50,6 @@ import type {
   ClassMetadata,
   OccurrenceStatus,
   ScheduleSettings,
-  ScheduleSnapshot,
   SkipPolicy,
   TaskDefinition,
   TaskOccurrence,
@@ -85,291 +82,25 @@ import { mergeScheduleStates } from '../utils/stateMerge';
 import {
   getStorageDurability,
   requestPersistentStorage,
-  type StorageDurabilityStatus,
 } from '../utils/storagePersistence';
 import { notifyOtherTabs, subscribeToTabSync } from '../utils/tabSync';
+import { sanitizeDisplayText } from '../utils/textSafety';
 import {
   createWriteCoalescer,
   type WriteCoalescer,
 } from '../utils/writeCoalescer';
 
-export type AutoBackupStatus = 'unlinked' | 'ready' | 'needs-permission' | 'unsupported';
+import { INITIAL_STORE, storeReducer } from './scheduleStore/reducer';
+import type {
+  AutoBackupStatus,
+  ScheduleStoreState,
+  StoreAction,
+  ToastMessage,
+  UseScheduleStoreCallbacks,
+} from './scheduleStore/types';
 
-export interface ToastMessage {
-  id: number;
-  text: string;
-  tone: 'info' | 'success' | 'warning';
-  hasDiff?: boolean;
-}
-
-export interface ScheduleStoreState {
-  loading: boolean;
-  loadError: StartupErrorInfo | null;
-  loadSlowOrBlocked: boolean;
-  classes: ClassMetadata[];
-  tasks: TaskDefinition[];
-  occurrences: TaskOccurrence[];
-  /**
-   * Reference-stable occurrences list for schedule analytics (metrics, attention,
-   * overdue, snapshots, insights). Updates on every structural/status/date change
-   * but stays reference-identical on TOGGLE_CHECKLIST_ITEM so rapid checklist clicks
-   * never trigger 365-day analytics recomputations.
-   */
-  scheduleOccurrences: TaskOccurrence[];
-  settings: ScheduleSettings | null;
-  undoStack: ScheduleSnapshot[];
-  lastBackupAt: string | null;
-  changesSinceBackup: number;
-  autoBackupFileName: string | null;
-  autoBackupStatus: AutoBackupStatus;
-  storageDurability: StorageDurabilityStatus;
-  isOnboardingOpen: boolean;
-}
-
-export type StoreAction =
-  | {
-      type: 'HYDRATE';
-      payload: {
-        classes: ClassMetadata[];
-        tasks: TaskDefinition[];
-        occurrences: TaskOccurrence[];
-        settings: ScheduleSettings;
-        lastBackupAt: string | null;
-        changesSinceBackup?: number;
-        autoBackupFileName?: string | null;
-        autoBackupStatus?: AutoBackupStatus;
-        storageDurability: StorageDurabilityStatus;
-        openOnboarding?: boolean;
-      };
-    }
-  | { type: 'LOAD_START' }
-  | { type: 'LOAD_BLOCKED' }
-  | { type: 'LOAD_FAILED'; error: StartupErrorInfo }
-  | {
-      type: 'APPLY_MUTATION';
-      payload: {
-        classes?: ClassMetadata[];
-        tasks?: TaskDefinition[];
-        occurrences?: TaskOccurrence[];
-        settings?: ScheduleSettings;
-        undoLabel?: string;
-        undoId?: string;
-        undoTimestamp?: string;
-      };
-    }
-  | {
-      type: 'TOGGLE_CHECKLIST_ITEM';
-      occurrenceId: string;
-      itemId: string;
-      updatedAt: string;
-    }
-  | {
-      type: 'PATCH_OCCURRENCE';
-      occurrenceId: string;
-      patch: Partial<Omit<TaskOccurrence, 'occurrenceId'>> & { updatedAt: string };
-      undoLabel?: string;
-      undoId?: string;
-      undoTimestamp?: string;
-    }
-  | { type: 'POP_UNDO'; snapshot: ScheduleSnapshot }
-  | {
-      type: 'RESET_ALL';
-      payload: {
-        classes: ClassMetadata[];
-        tasks: TaskDefinition[];
-        occurrences: TaskOccurrence[];
-        settings: ScheduleSettings;
-      };
-    }
-  | { type: 'SET_ONBOARDING_OPEN'; open: boolean }
-  | { type: 'SET_LAST_BACKUP_AT'; iso: string | null }
-  | { type: 'SET_CHANGES_SINCE_BACKUP'; count: number }
-  | {
-      type: 'SET_AUTO_BACKUP';
-      fileName: string | null;
-      status: AutoBackupStatus;
-    }
-  | { type: 'SET_STORAGE_DURABILITY'; status: StorageDurabilityStatus };
-
-export function storeReducer(
-  state: ScheduleStoreState,
-  action: StoreAction,
-): ScheduleStoreState {
-  switch (action.type) {
-    case 'HYDRATE':
-      return {
-        ...state,
-        loading: false,
-        loadError: null,
-        loadSlowOrBlocked: false,
-        classes: action.payload.classes,
-        tasks: action.payload.tasks,
-        occurrences: action.payload.occurrences,
-        scheduleOccurrences: action.payload.occurrences,
-        settings: action.payload.settings,
-        lastBackupAt: action.payload.lastBackupAt,
-        changesSinceBackup:
-          action.payload.changesSinceBackup !== undefined
-            ? action.payload.changesSinceBackup
-            : state.changesSinceBackup,
-        autoBackupFileName:
-          action.payload.autoBackupFileName !== undefined
-            ? action.payload.autoBackupFileName
-            : state.autoBackupFileName,
-        autoBackupStatus:
-          action.payload.autoBackupStatus !== undefined
-            ? action.payload.autoBackupStatus
-            : state.autoBackupStatus,
-        storageDurability: action.payload.storageDurability,
-        isOnboardingOpen:
-          action.payload.openOnboarding !== undefined
-            ? action.payload.openOnboarding
-            : state.isOnboardingOpen,
-      };
-    case 'LOAD_START':
-      return { ...state, loading: true, loadError: null, loadSlowOrBlocked: false };
-    case 'LOAD_BLOCKED':
-      return state.loading ? { ...state, loadSlowOrBlocked: true } : state;
-    case 'LOAD_FAILED':
-      return {
-        ...state,
-        loading: false,
-        loadError: action.error,
-        loadSlowOrBlocked: false,
-      };
-    case 'APPLY_MUTATION': {
-      const nextUndo =
-        action.payload.undoLabel && state.settings
-          ? [
-              {
-                id: action.payload.undoId ?? String(Date.now()),
-                label: action.payload.undoLabel,
-                timestamp: action.payload.undoTimestamp ?? new Date().toISOString(),
-                classes: state.classes,
-                tasks: state.tasks,
-                occurrences: state.occurrences,
-                settings: state.settings,
-              },
-              ...state.undoStack,
-            ].slice(0, 20)
-          : state.undoStack;
-      const nextOccurrences = action.payload.occurrences ?? state.occurrences;
-      return {
-        ...state,
-        classes: action.payload.classes ?? state.classes,
-        tasks: action.payload.tasks ?? state.tasks,
-        occurrences: nextOccurrences,
-        scheduleOccurrences:
-          action.payload.occurrences !== undefined
-            ? nextOccurrences
-            : state.scheduleOccurrences,
-        settings: action.payload.settings ?? state.settings,
-        undoStack: nextUndo,
-      };
-    }
-    case 'TOGGLE_CHECKLIST_ITEM': {
-      let found = false;
-      const nextOccurrences = state.occurrences.map((o) => {
-        if (o.occurrenceId !== action.occurrenceId) return o;
-        found = true;
-        return applyChecklistItemToggle(o, action.itemId, action.updatedAt);
-      });
-      return found ? { ...state, occurrences: nextOccurrences } : state;
-    }
-    case 'PATCH_OCCURRENCE': {
-      let found = false;
-      const nextOccurrences = state.occurrences.map((o) => {
-        if (o.occurrenceId !== action.occurrenceId) return o;
-        found = true;
-        return {
-          ...o,
-          ...action.patch,
-        };
-      });
-      if (!found) return state;
-      const nextUndo =
-        action.undoLabel && state.settings
-          ? [
-              {
-                id: action.undoId ?? String(Date.now()),
-                label: action.undoLabel,
-                timestamp: action.undoTimestamp ?? action.patch.updatedAt,
-                classes: state.classes,
-                tasks: state.tasks,
-                occurrences: state.occurrences,
-                settings: state.settings,
-              },
-              ...state.undoStack,
-            ].slice(0, 20)
-          : state.undoStack;
-      return {
-        ...state,
-        occurrences: nextOccurrences,
-        scheduleOccurrences: nextOccurrences,
-        undoStack: nextUndo,
-      };
-    }
-    case 'POP_UNDO':
-      return {
-        ...state,
-        classes: action.snapshot.classes,
-        tasks: action.snapshot.tasks,
-        occurrences: action.snapshot.occurrences,
-        scheduleOccurrences: action.snapshot.occurrences,
-        settings: action.snapshot.settings,
-        undoStack: state.undoStack.slice(1),
-      };
-    case 'RESET_ALL':
-      return {
-        ...state,
-        classes: action.payload.classes,
-        tasks: action.payload.tasks,
-        occurrences: action.payload.occurrences,
-        scheduleOccurrences: action.payload.occurrences,
-        settings: action.payload.settings,
-        undoStack: [],
-      };
-    case 'SET_ONBOARDING_OPEN':
-      return { ...state, isOnboardingOpen: action.open };
-    case 'SET_LAST_BACKUP_AT':
-      return { ...state, lastBackupAt: action.iso };
-    case 'SET_CHANGES_SINCE_BACKUP':
-      return { ...state, changesSinceBackup: action.count };
-    case 'SET_AUTO_BACKUP':
-      return {
-        ...state,
-        autoBackupFileName: action.fileName,
-        autoBackupStatus: action.status,
-      };
-    case 'SET_STORAGE_DURABILITY':
-      return { ...state, storageDurability: action.status };
-  }
-}
-
-export const INITIAL_STORE: ScheduleStoreState = {
-  loading: true,
-  loadError: null,
-  loadSlowOrBlocked: false,
-  classes: [],
-  tasks: [],
-  occurrences: [],
-  scheduleOccurrences: [],
-  settings: null,
-  undoStack: [],
-  lastBackupAt: null,
-  changesSinceBackup: 0,
-  autoBackupFileName: null,
-  autoBackupStatus: 'unlinked',
-  storageDurability: 'unsupported',
-  isOnboardingOpen: false,
-};
-
-interface UseScheduleStoreCallbacks {
-  onInitialPeriod: (weekStart: string, monthStart: string) => void;
-  onSyncPeriodForSettings: (weekStart: string, monthStart?: string) => void;
-  onOpenMoveModal: (occ: TaskOccurrence, targetDate?: string) => void;
-  onOpenAddTask: () => void;
-}
+export { INITIAL_STORE, storeReducer };
+export type { AutoBackupStatus, ScheduleStoreState, StoreAction, ToastMessage };
 
 export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
   const [state, dispatch] = React.useReducer(storeReducer, INITIAL_STORE);
@@ -544,14 +275,15 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
 
   const showToast = React.useCallback(
     (text: string, tone: ToastMessage['tone'] = 'info', hasDiff = false) => {
-      const id = Date.now();
+      const id = Date.now() + Math.floor(Math.random() * 1000);
       setToast({ id, text, tone, hasDiff });
-      window.setTimeout(() => {
-        setToast((cur) => (cur?.id === id ? null : cur));
-      }, hasDiff ? 7000 : 5000);
     },
     [],
   );
+
+  const dismissToast = React.useCallback(() => {
+    setToast(null);
+  }, []);
 
   React.useEffect(() => {
     showToastRef.current = showToast;
@@ -1742,14 +1474,19 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       await enqueueMutation(async () => {
         if (!liveStateRef.current.settings) return;
         ensurePersistentStorage();
+        const sanitizedClasses = updatedClasses.map((cls) => ({
+          ...cls,
+          name: sanitizeDisplayText(cls.name) || `Category ${cls.classCode}`,
+          description: sanitizeDisplayText(cls.description, { multiline: true }),
+        }));
         commitAction({
           type: 'APPLY_MUTATION',
           payload: {
-            classes: updatedClasses,
+            classes: sanitizedClasses,
             ...makeUndoMeta('Update categories'),
           },
         });
-        await saveClassesMetadata(updatedClasses);
+        await saveClassesMetadata(sanitizedClasses);
         bumpChangeCounter();
         notifyOtherTabs('save-classes');
         showToast('Category names & colors saved.', 'success');
@@ -1771,7 +1508,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       colorHex?: string;
       description?: string;
     }): Promise<ClassMetadata | null> => {
-      const trimmedName = input.name.trim();
+      const trimmedName = sanitizeDisplayText(input.name);
       if (!trimmedName) return null;
 
       return enqueueMutation(async () => {
@@ -1793,7 +1530,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           classCode,
           name: trimmedName,
           colorHex,
-          description: (input.description ?? '').trim(),
+          description: sanitizeDisplayText(input.description ?? '', { multiline: true }),
         };
         const nextClasses = [...cur.classes, created];
 
@@ -2537,6 +2274,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
     hasExistingUserActivity,
     setIsOnboardingOpen,
     showToast,
+    dismissToast,
     dismissPersistenceError,
     handleRetryPersist,
     retryLoad,

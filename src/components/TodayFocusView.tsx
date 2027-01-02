@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Clock,
   FastForward,
+  Plus,
   RotateCcw,
   Sparkles,
   StickyNote,
@@ -42,6 +43,7 @@ interface TodayFocusViewProps {
   onSelectTask: (taskId: string, occurrenceId?: string) => void;
   onOpenPastDue: () => void;
   onOpenPlan?: (tab?: PlanTabId) => void;
+  onAddTask?: () => void;
 }
 
 /**
@@ -63,6 +65,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
   onSelectTask,
   onOpenPastDue,
   onOpenPlan,
+  onAddTask,
 }) => {
   const isMobile = useIsMobile();
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
@@ -161,7 +164,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                 {formatFullDate(todayIso)}
               </h2>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[0.6875rem] font-semibold ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
               >
                 <span
                   aria-hidden="true"
@@ -206,8 +209,8 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                 <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Overdue ({overdueOccurrences.length})</span>
               </div>
-              <span className="text-[11px] font-medium text-[var(--rs-warning-ink)] opacity-80 sm:hidden">
-                Swipe → done
+              <span className="text-[0.6875rem] font-medium text-[var(--rs-warning-ink)] opacity-80 sm:hidden">
+                Swipe right for Done
               </span>
             </div>
             <button
@@ -252,7 +255,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                           >
                             {task.label}
                           </button>
-                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px]">
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[0.6875rem]">
                             <CategoryBadge
                               classMeta={cls}
                               classCode={task.classCode}
@@ -278,7 +281,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                           type="button"
                           onClick={() => onOpenMoveModal(occ)}
                           title={`Move ${task.label}`}
-                          aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
+                          aria-label={`Move ${task.label} from ${occ.scheduledDate}`}
                           className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold"
                         >
                           <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
@@ -317,14 +320,26 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
       {/* Scheduled Tasks */}
       <section aria-label="Today's scheduled tasks" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold tracking-wide text-[var(--rs-ink-muted)] uppercase">
-            Scheduled ({todayActiveCount}
-            {todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''})
-          </h3>
-          {todayOccurrences.some((o) => o.status !== 'skipped') && (
-            <span className="text-[11px] font-medium text-[var(--rs-ink-muted)] sm:hidden">
-              Swipe → done
-            </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-xs font-semibold tracking-wide text-[var(--rs-ink-muted)] uppercase">
+              Scheduled ({todayActiveCount}
+              {todaySkippedCount > 0 ? ` · ${todaySkippedCount} skipped` : ''})
+            </h3>
+            {todayOccurrences.some((o) => o.status !== 'skipped') && (
+              <span className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)] sm:hidden">
+                Swipe right for Done
+              </span>
+            )}
+          </div>
+          {onAddTask && (
+            <button
+              type="button"
+              onClick={onAddTask}
+              className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Add Task</span>
+            </button>
           )}
         </div>
 
@@ -426,7 +441,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                                 </button>
                                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                   <CategoryBadge classMeta={cls} classCode={task.classCode} hideDot />
-                                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2.5 py-0.5 text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
                                     {formatCadenceLabel(
                                       task.cadenceType,
                                       task.intervalDays,
@@ -436,7 +451,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                                     · {task.effortWeight} pt{task.effortWeight === 1 ? '' : 's'}
                                   </span>
                                   {attention?.isAtRisk && (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
                                       <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                                       {attention.consecutiveMisses}× missed
                                     </span>
@@ -514,7 +529,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                                   type="button"
                                   onClick={() => onOpenMoveModal(occ)}
                                   title={`Move ${task.label}`}
-                                  aria-label={`Move ${task.id} from ${occ.scheduledDate}`}
+                                  aria-label={`Move ${task.label} from ${occ.scheduledDate}`}
                                   className="rs-btn-secondary inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold sm:px-3"
                                 >
                                   <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />

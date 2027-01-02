@@ -69,7 +69,7 @@ export const EmptyScheduleState: React.FC<EmptyScheduleStateProps> = ({
                     {pack.name}
                   </span>
                   {pack.badge && (
-                    <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-accent-soft-ink)]">
+                    <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[0.6875rem] font-semibold leading-none text-[var(--rs-accent-soft-ink)]">
                       {pack.badge}
                     </span>
                   )}
@@ -78,7 +78,7 @@ export const EmptyScheduleState: React.FC<EmptyScheduleStateProps> = ({
                   {pack.tagline}
                 </p>
               </div>
-              <p className="mt-3 truncate text-[11px] font-medium text-[var(--rs-ink-muted)]">
+              <p className="mt-3 truncate text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
                 {pack.previewItems.slice(0, 2).join(' · ')}
               </p>
             </button>

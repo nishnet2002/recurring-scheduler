@@ -2,16 +2,21 @@ import React from 'react';
 import { Check, Plus } from 'lucide-react';
 import { CLASS_PALETTE, pickNextCategoryColor } from '../data/seedData';
 import type { ClassMetadata } from '../types/schedule';
+import {
+  graphemeLength,
+  normalizeCompareKey,
+  sanitizeDisplayText,
+} from '../utils/textSafety';
 
 const COLOR_LABELS: Record<string, string> = {
-  '#4F46E5': 'Indigo',
-  '#0F766E': 'Teal',
+  '#2F6F5E': 'Pine',
+  '#3B6B8C': 'Slate Blue',
+  '#A65D3B': 'Terracotta',
+  '#6B7B3A': 'Olive',
+  '#8A5A44': 'Umber',
+  '#2B7A78': 'Sea Teal',
   '#B45309': 'Amber',
-  '#BE185D': 'Pink',
-  '#1D4ED8': 'Blue',
-  '#6D28D9': 'Violet',
-  '#047857': 'Emerald',
-  '#B91C1C': 'Red',
+  '#52606D': 'Stone',
 };
 
 interface CategoryQuickCreateProps {
@@ -52,13 +57,22 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
   const customColorId = React.useId();
 
   const handleSubmit = async () => {
-    const trimmed = name.trim();
+    const trimmed = sanitizeDisplayText(name);
     if (!trimmed) {
       setError('Enter a category name (e.g., Health, Home, Work).');
       return;
     }
+    if (graphemeLength(trimmed) > 40) {
+      setError('Category name must be 40 characters or fewer.');
+      return;
+    }
+    const cleanDesc = sanitizeDisplayText(description);
+    if (graphemeLength(cleanDesc) > 120) {
+      setError('Category description must be 120 characters or fewer.');
+      return;
+    }
     const duplicate = existingClasses.some(
-      (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      (c) => normalizeCompareKey(c.name) === normalizeCompareKey(trimmed),
     );
     if (duplicate) {
       setError(`Category "${trimmed}" already exists.`);
@@ -70,7 +84,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
       const created = await onCreate({
         name: trimmed,
         colorHex,
-        description: description.trim(),
+        description: cleanDesc,
       });
       if (created) {
         setName('');
@@ -118,7 +132,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
             id={nameId}
             type="text"
             value={name}
-            maxLength={40}
+            maxLength={160}
             onChange={(e) => {
               setName(e.target.value);
               if (error) setError('');
@@ -147,8 +161,11 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
               id={descId}
               type="text"
               value={description}
-              maxLength={120}
-              onChange={(e) => setDescription(e.target.value)}
+              maxLength={400}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (error) setError('');
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                   e.preventDefault();
@@ -164,7 +181,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <span className="block text-[11px] font-semibold text-[var(--rs-accent-soft-ink)]">
+          <span className="block text-[0.6875rem] font-semibold text-[var(--rs-accent-soft-ink)]">
             Accent Color
           </span>
           <div
@@ -196,7 +213,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
             })}
             <label
               htmlFor={customColorId}
-              className="rs-btn-secondary inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-medium"
+              className="rs-btn-secondary inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[0.6875rem] font-medium"
             >
               <span>Custom</span>
               <input

@@ -5,6 +5,7 @@ import type {
   TaskDefinition,
 } from '../types/schedule';
 import { getTodayISO } from '../utils/dates';
+import { normalizeCompareKey } from '../utils/textSafety';
 import {
   createSeedClasses,
   createSeedTasks,
@@ -128,7 +129,7 @@ export const STARTER_PACKS: StarterPack[] = [
       {
         classCode: 'P',
         name: 'Personal & Admin',
-        colorHex: '#4F46E5',
+        colorHex: '#3B6B8C',
         description: 'Finances, backups, personal routines, and weekly resets.',
       },
     ],
@@ -256,7 +257,7 @@ export const STARTER_PACKS: StarterPack[] = [
       {
         classCode: 'D',
         name: 'DevOps & Ops',
-        colorHex: '#6D28D9',
+        colorHex: '#52606D',
         description: 'Reliability, security, backups, and infrastructure hygiene.',
       },
     ],
@@ -399,11 +400,11 @@ export function mergeStarterPack(
   const mergedTasks = [...existingTasks];
   const addedTasks: TaskDefinition[] = [];
   const existingLabels = new Set(
-    existingTasks.map((t) => `${t.classCode}:${t.label.trim().toLowerCase()}`),
+    existingTasks.map((t) => `${t.classCode}:${normalizeCompareKey(t.label)}`),
   );
 
   for (const task of packTasks) {
-    const labelKey = `${task.classCode}:${task.label.trim().toLowerCase()}`;
+    const labelKey = `${task.classCode}:${normalizeCompareKey(task.label)}`;
     if (existingLabels.has(labelKey)) continue;
 
     const idTaken = mergedTasks.some((t) => t.id === task.id);

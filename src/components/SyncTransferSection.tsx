@@ -29,6 +29,7 @@ import {
   syncWithGoogleDriveAppData,
 } from '../utils/googleDriveSync';
 import { decodeSyncCode, encodeQrMatrix, encodeSyncCode } from '../utils/syncCode';
+import { graphemeLength } from '../utils/textSafety';
 
 interface SyncTransferSectionProps {
   currentState: LoadedAppState;
@@ -253,12 +254,12 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             className="h-4 w-4 text-[var(--rs-accent-text)]"
             aria-hidden="true"
           />
-          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+          <h2 className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
             Multi-Device Sync &amp; Auto-Backup
           </h2>
         </div>
         {needsBackupNudge && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2.5 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-warning-ink)]">
             <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
             {changesSinceBackup} changes since backup
           </span>
@@ -279,7 +280,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
           <h3 className="text-xs font-semibold text-[var(--rs-ink)]">
             QR &amp; Sync Code Transfer (Zero Server)
           </h3>
-          <p className="mt-0.5 text-[11px] text-[var(--rs-ink-secondary)]">
+          <p className="mt-0.5 text-[0.6875rem] text-[var(--rs-ink-secondary)]">
             Copy a compressed code or scan the QR to move your schedule directly between
             phone and desktop.
           </p>
@@ -310,7 +311,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
           <div className="flex-1">
             <label
               htmlFor={syncPassId}
-              className="block text-[11px] font-medium text-[var(--rs-ink-secondary)]"
+              className="block text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]"
             >
               Optional encryption passphrase
             </label>
@@ -320,7 +321,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
               autoComplete="off"
               value={syncPassphrase}
               onChange={(e) => setSyncPassphrase(e.target.value)}
-              placeholder="Leave blank for plain compressed code"
+              placeholder="Optional passphrase"
               className="rs-input mt-1 w-full rounded-lg px-2.5 py-1.5 text-base sm:text-xs"
             />
           </div>
@@ -369,7 +370,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                     onMarkBackupCompleted();
                     setSyncStatusMsg('Marked QR transfer as backed up.');
                   }}
-                  className="rs-btn-ghost cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold"
+                  className="rs-btn-ghost cursor-pointer rounded-md px-2.5 py-1 text-[0.6875rem] font-semibold"
                 >
                   I scanned this QR — mark backup done
                 </button>
@@ -382,7 +383,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 aria-label="Generated sync code"
                 rows={2}
                 value={generatedCode}
-                className="rs-input min-w-0 flex-1 rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[11px]"
+                className="rs-input min-w-0 flex-1 rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[0.6875rem]"
               />
               <div className="relative flex shrink-0 flex-col items-center gap-1">
                 <button
@@ -403,7 +404,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 </button>
                 <span
                   role="status"
-                  className={`text-[11px] font-semibold transition-opacity ${
+                  className={`text-[0.6875rem] font-semibold transition-opacity ${
                     copyFeedback ? 'opacity-100 text-[var(--rs-ink)]' : 'opacity-0'
                   }`}
                 >
@@ -417,7 +418,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
         <div className="space-y-2 border-t border-[var(--rs-border)] pt-2.5">
           <label
             htmlFor={incomingCodeId}
-            className="block text-[11px] font-semibold text-[var(--rs-ink-secondary)]"
+            className="block text-[0.6875rem] font-semibold text-[var(--rs-ink-secondary)]"
           >
             Paste sync code from another device
           </label>
@@ -429,14 +430,14 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
               setIncomingCode(e.target.value);
               setConfirmReplaceCode(false);
             }}
-            placeholder="RS4Q.... or RS4F.... or RS4E...."
-            className="rs-input w-full rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[11px]"
+            placeholder="Paste RS4 code"
+            className="rs-input w-full rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[0.6875rem]"
           />
           {incomingCode.trim().startsWith('RS4E.') && (
             <div>
               <label
                 htmlFor={importPassId}
-                className="block text-[11px] font-medium text-[var(--rs-ink-secondary)]"
+                className="block text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]"
               >
                 Passphrase for encrypted code
               </label>
@@ -519,14 +520,14 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
           </h3>
         </div>
         {autoBackupStatus === 'unsupported' ? (
-          <p className="text-[11px] text-[var(--rs-ink-secondary)]">
+          <p className="text-[0.6875rem] text-[var(--rs-ink-secondary)]">
             Direct folder auto-backup isn&apos;t supported in this browser (requires
             Chrome, Edge, or desktop Chromium). Use manual JSON export or Sync Codes
             instead.
           </p>
         ) : (
           <>
-            <p className="text-[11px] text-[var(--rs-ink-secondary)]">
+            <p className="text-[0.6875rem] text-[var(--rs-ink-secondary)]">
               {autoBackupStatus === 'ready' && autoBackupFileName
                 ? `Auto-saving changes to "${autoBackupFileName}".`
                 : autoBackupStatus === 'needs-permission' && autoBackupFileName
@@ -582,7 +583,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
           </h3>
         </div>
         {!isCryptoAvailable() ? (
-          <p className="text-[11px] text-[var(--rs-ink-secondary)]">
+          <p className="text-[0.6875rem] text-[var(--rs-ink-secondary)]">
             Encryption requires a secure browser context (HTTPS or localhost).
           </p>
         ) : (
@@ -590,7 +591,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             <div>
               <label
                 htmlFor={backupPassId}
-                className="block text-[11px] font-medium text-[var(--rs-ink-secondary)]"
+                className="block text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]"
               >
                 Encryption passphrase (stays on your device)
               </label>
@@ -600,7 +601,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 autoComplete="off"
                 value={backupPassphrase}
                 onChange={(e) => setBackupPassphrase(e.target.value)}
-                placeholder="At least 4 characters"
+                placeholder="Min. 4 characters"
                 className="rs-input mt-1 w-full rounded-lg px-2.5 py-1.5 text-base sm:text-xs"
               />
             </div>
@@ -608,7 +609,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={backupPassphrase.trim().length < 4}
+                disabled={graphemeLength(backupPassphrase.trim()) < 4}
                 onClick={() => void handleDownloadEncrypted()}
                 className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -617,7 +618,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
               </button>
               <button
                 type="button"
-                disabled={backupPassphrase.trim().length < 4}
+                disabled={graphemeLength(backupPassphrase.trim()) < 4}
                 onClick={() => encFileRef.current?.click()}
                 className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -646,7 +647,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 Optional: Google Drive AppData Sync
               </summary>
               <div className="mt-2.5 space-y-2">
-                <p className="text-[11px] text-[var(--rs-ink-secondary)]">
+                <p className="text-[0.6875rem] text-[var(--rs-ink-secondary)]">
                   Stores your encrypted backup inside your private Google Drive AppData
                   folder using your own OAuth Web Client ID (with `drive.appdata` scope).
                   No developer server sees your data.
@@ -654,7 +655,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 <div>
                   <label
                     htmlFor={driveClientIdInputId}
-                    className="block text-[11px] font-medium text-[var(--rs-ink-secondary)]"
+                    className="block text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]"
                   >
                     Google OAuth Client ID
                   </label>
@@ -663,8 +664,8 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                     type="text"
                     value={driveClientId}
                     onChange={(e) => setDriveClientId(e.target.value)}
-                    placeholder="123456-abc.apps.googleusercontent.com"
-                    className="rs-input mt-1 w-full rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[11px]"
+                    placeholder="OAuth Web Client ID"
+                    className="rs-input mt-1 w-full rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[0.6875rem]"
                   />
                 </div>
                 <button
@@ -672,7 +673,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                   disabled={
                     driveBusy ||
                     !driveClientId.trim() ||
-                    backupPassphrase.trim().length < 4
+                    graphemeLength(backupPassphrase.trim()) < 4
                   }
                   onClick={() => void handleDriveSync()}
                   className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"

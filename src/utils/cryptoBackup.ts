@@ -1,3 +1,5 @@
+import { graphemeLength } from './textSafety';
+
 const ENCRYPTED_FORMAT_ID = 'recurring-scheduler-encrypted-backup';
 const PBKDF2_ITERATIONS = 200_000;
 
@@ -85,7 +87,7 @@ export async function encryptJsonWithPassphrase(
   if (!isCryptoAvailable()) {
     throw new Error('Web Crypto API is unavailable in this environment.');
   }
-  if (!passphrase || passphrase.length < 4) {
+  if (!passphrase || graphemeLength(passphrase) < 4) {
     throw new Error('Passphrase must be at least 4 characters long.');
   }
 

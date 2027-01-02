@@ -160,7 +160,7 @@ export function renderQrCodeSvg(data: string): string | null {
       ecc: 'L',
       pixelSize: 4,
       whiteColor: '#FFFFFF',
-      blackColor: '#0F172A',
+      blackColor: '#101312',
     });
   } catch {
     return null;

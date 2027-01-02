@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarPlus, Plus, Sparkles, X } from 'lucide-react';
+import { CalendarPlus, Plus, Sparkles } from 'lucide-react';
 import {
   defaultIntervalForCadence,
   formatCategoryDisplayName,
@@ -7,7 +7,6 @@ import {
   getDefaultClassColor,
   normalizeClassCode,
 } from '../data/seedData';
-import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   CadenceType,
   ChecklistItem,
@@ -18,11 +17,11 @@ import type {
   TaskDefinition,
 } from '../types/schedule';
 import { getTodayISO } from '../utils/dates';
+import { isValidTaskCode, sanitizeDisplayText } from '../utils/textSafety';
 import { CategoryQuickCreate } from './CategoryQuickCreate';
 import { ChecklistEditor } from './ChecklistEditor';
 import { EffortWeightPicker } from './EffortWeightPicker';
-import { MobilePageShell } from './MobilePageShell';
-import { NativeDialog } from './NativeDialog';
+import { ResponsiveOverlay } from './ResponsiveOverlay';
 import { WeekdayRulePicker } from './WeekdayRulePicker';
 
 interface AddTaskModalProps {
@@ -50,9 +49,6 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   onCreateCategory,
   asPage,
 }) => {
-  const detectedMobile = useIsMobile();
-  const isPageMode = asPage ?? detectedMobile;
-  const titleId = React.useId();
   const taskNameId = React.useId();
   const categorySelectId = React.useId();
   const shortCodeId = React.useId();
@@ -104,13 +100,16 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
   if (!isOpen) return null;
 
-  const trimmedLabel = label.trim();
+  const trimmedLabel = sanitizeDisplayText(label);
   const chosenClassCode = normalizeClassCode(selectedClassCode || '1', '1');
   const autoCode = generateNextTaskCode(existingTasks, chosenClassCode);
-  const normalizedCode = (code.trim() || autoCode).toUpperCase();
+  const rawCustomCode = code.trim();
+  const hasInvalidCustomCode = rawCustomCode.length > 0 && !isValidTaskCode(rawCustomCode);
+  const normalizedCode = (rawCustomCode || autoCode).toUpperCase();
   const existingClass = classes.find((c) => c.classCode === chosenClassCode);
   const classColor = existingClass?.colorHex ?? getDefaultClassColor(chosenClassCode);
   const formId = 'add-task-form';
+  const shortCodeErrorId = `${shortCodeId}-error`;
 
   const supportsNthWeekday =
     cadenceType === 'monthly' ||
@@ -138,8 +137,14 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!trimmedLabel && !code.trim()) {
+    if (!trimmedLabel && !rawCustomCode) {
       setError('Enter a task name (e.g., Replace HVAC Filter).');
+      return;
+    }
+    if (hasInvalidCustomCode) {
+      setError(
+        'Short code must use letters A–Z, numbers 0–9, - or _ (no spaces, emojis, or __). Emojis are welcome in Task Name, Notes, and Checklists.',
+      );
       return;
     }
     if (existingTasks.some((t) => t.id === normalizedCode)) {
@@ -149,14 +154,14 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
     const parsedInterval = Math.min(365, Math.max(1, Number(intervalDaysInput) || 1));
     const cleanedChecklist = checklist
-      .map((i) => ({ ...i, text: i.text.trim() }))
+      .map((i) => ({ ...i, text: sanitizeDisplayText(i.text) }))
       .filter((i) => i.text.length > 0)
       .slice(0, 8);
     onAddTask({
       id: normalizedCode,
       classCode: chosenClassCode,
       label: trimmedLabel || `Task ${normalizedCode}`,
-      notes: notes.trim(),
+      notes: sanitizeDisplayText(notes, { multiline: true }),
       cadenceType,
       intervalDays:
         cadenceType === 'every_n_days'
@@ -291,14 +296,28 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
             autoCorrect="off"
             autoCapitalize="characters"
             spellCheck={false}
+            aria-invalid={hasInvalidCustomCode}
+            aria-describedby={hasInvalidCustomCode ? shortCodeErrorId : undefined}
             onChange={(e) => {
               setCode(e.target.value.toUpperCase());
               setError('');
             }}
             placeholder={`Auto: ${autoCode}`}
-            className="rs-input w-full rounded-lg px-3 py-2 font-mono text-base font-semibold uppercase sm:py-1.5 sm:text-sm"
+            className={`rs-input w-full rounded-lg px-3 py-2 font-mono text-base font-semibold uppercase sm:py-1.5 sm:text-sm ${
+              hasInvalidCustomCode ? 'border-[var(--rs-danger-border)]' : ''
+            }`}
           />
-          <p className="text-[11px] text-[var(--rs-ink-muted)]">
+          {hasInvalidCustomCode && (
+            <p
+              id={shortCodeErrorId}
+              role="alert"
+              className="text-[0.6875rem] font-medium text-[var(--rs-danger-ink)]"
+            >
+              Short code must use letters A–Z, numbers 0–9, - or _ (no spaces, emojis, or __).
+              Emojis are welcome in Task Name, Notes, and Checklists.
+            </p>
+          )}
+          <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
             Optional compact ID for search or calendar exports. Leave blank to auto-assign{' '}
             <span className="font-mono">{autoCode}</span>.
           </p>
@@ -468,61 +487,34 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
     </div>
   );
 
-  if (isPageMode) {
-    return (
-      <MobilePageShell
-        title="Add task"
-        ariaLabel="Add a task"
-        onBack={onClose}
-        footer={
-          <button
-            type="submit"
-            form={formId}
-            className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold"
-          >
-            Add task
-          </button>
-        }
-      >
-        <form id={formId} onSubmit={handleSubmit} className="rs-panel rounded-xl p-4">
-          {formFields}
-        </form>
-      </MobilePageShell>
-    );
-  }
-
   return (
-    <NativeDialog
+    <ResponsiveOverlay
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabelledBy={titleId}
+      title="Add a recurring task"
+      mobileTitle="Add task"
+      ariaLabel="Add a task"
+      closeButtonLabel="Close modal"
+      headerIcon={
+        <CalendarPlus
+          className="h-5 w-5 text-[var(--rs-accent-text)]"
+          aria-hidden="true"
+        />
+      }
       maxWidthClass="max-w-lg"
       align="top"
-    >
-      <div
-        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4"
-        style={{ backgroundColor: 'var(--rs-header-glass)' }}
-      >
-        <div className="flex items-center gap-2">
-          <CalendarPlus className="h-5 w-5 text-[var(--rs-accent-text)]" aria-hidden="true" />
-          <h1 id={titleId} className="text-base font-semibold text-[var(--rs-ink)]">
-            Add a recurring task
-          </h1>
-        </div>
+      asPage={asPage}
+      mobileFooter={
         <button
-          type="button"
-          onClick={onClose}
-          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
-          aria-label="Close modal"
+          type="submit"
+          form={formId}
+          className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold"
         >
-          <X className="h-5 w-5" aria-hidden="true" />
+          Add task
         </button>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4 p-4 sm:p-5">
-        {formFields}
-
-        <div className="flex justify-end gap-2 pt-2">
+      }
+      footer={
+        <div className="ml-auto flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -532,12 +524,17 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
           </button>
           <button
             type="submit"
+            form={formId}
             className="rs-btn-primary cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold"
           >
             Add task
           </button>
         </div>
+      }
+    >
+      <form id={formId} onSubmit={handleSubmit}>
+        {formFields}
       </form>
-    </NativeDialog>
+    </ResponsiveOverlay>
   );
 };

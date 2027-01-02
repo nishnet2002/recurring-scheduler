@@ -32,6 +32,7 @@ import {
 } from '../utils/icsExport';
 import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
+import { safeFilenamePart, sanitizeDisplayText } from '../utils/textSafety';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
 import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 import { MobilePageShell } from './MobilePageShell';
@@ -98,6 +99,8 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     () => (history && history.totalCompleted === 0 ? 'upcoming' : 'completed'),
   );
   const [isEditing, setIsEditing] = React.useState(false);
+  const [isEditDirty, setIsEditDirty] = React.useState(false);
+  const [confirmDiscardEdit, setConfirmDiscardEdit] = React.useState(false);
   const [editingNoteOccId, setEditingNoteOccId] = React.useState<string | null>(null);
   const [noteDraft, setNoteDraft] = React.useState('');
   const desktopScrollRef = React.useRef<HTMLDivElement | null>(null);
@@ -109,9 +112,22 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   React.useEffect(() => {
     setHistoryTab(initialCompletedCountRef.current === 0 ? 'upcoming' : 'completed');
     setIsEditing(false);
+    setIsEditDirty(false);
+    setConfirmDiscardEdit(false);
     setEditingNoteOccId(null);
     setNoteDraft('');
   }, [task?.id]);
+
+  const requestExitEdit = (thenClose = false) => {
+    if (isEditDirty) {
+      setConfirmDiscardEdit(true);
+      return;
+    }
+    setIsEditing(false);
+    setIsEditDirty(false);
+    setConfirmDiscardEdit(false);
+    if (thenClose) onClose();
+  };
 
   React.useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -170,7 +186,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onUpdateOccurrenceNote(occ, noteDraft.trim());
+            onUpdateOccurrenceNote(occ, sanitizeDisplayText(noteDraft, { multiline: true }));
             setEditingNoteOccId(null);
             setNoteDraft('');
           }}
@@ -186,7 +202,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           />
           <button
             type="submit"
-            className="rs-btn-primary min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold"
+            className="rs-btn-primary min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-[0.6875rem] font-semibold"
           >
             Save
           </button>
@@ -196,7 +212,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               setEditingNoteOccId(null);
               setNoteDraft('');
             }}
-            className="rs-btn-secondary min-h-8 cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold"
+            className="rs-btn-secondary min-h-8 cursor-pointer rounded-md px-2 py-1 text-[0.6875rem] font-semibold"
           >
             Cancel
           </button>
@@ -207,7 +223,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     if (!occ.note && !onUpdateOccurrenceNote) return null;
 
     return (
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[0.6875rem]">
         {occ.note ? (
           <p className="inline-flex items-center gap-1 text-[var(--rs-ink-secondary)]">
             <StickyNote
@@ -272,7 +288,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           onClick={() => {
             downloadIcsFile(
               generateSingleEventIcs(occ, task, classMeta),
-              `${task.id}-${occ.scheduledDate}.ics`,
+              `${safeFilenamePart(task.id, 'task')}-${occ.scheduledDate}.ics`,
             );
             if (calendarMenuRef.current) calendarMenuRef.current.open = false;
           }}
@@ -305,17 +321,17 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             <CategoryBadge classMeta={classMeta} classCode={task.classCode} full hideDot />
             {task.recurrenceMode === 'floating' && (
-              <span className="rounded-full border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-info-ink)]">
+              <span className="rounded-full border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-info-ink)]">
                 Floating
               </span>
             )}
             {!task.isActive && (
-              <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+              <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-warning-ink)]">
                 Paused
               </span>
             )}
             {attention?.isAtRisk && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 {attention.consecutiveMisses}× missed
               </span>
@@ -344,7 +360,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       )}
       {checklistOcc && task.checklist && task.checklist.length > 0 && (
         <div className="pt-1.5">
-          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
+          <div className="mb-1 flex items-center justify-between text-[0.6875rem] font-semibold text-[var(--rs-ink-secondary)]">
             <span className="inline-flex items-center gap-1">
               <ListChecks className="h-3.5 w-3.5 text-[var(--rs-accent-text)]" aria-hidden="true" />
               Checklist for {formatShortDate(checklistOcc.scheduledDate)}
@@ -390,7 +406,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const summaryCards = (
     <div className="grid grid-cols-2 divide-y divide-[var(--rs-border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
       <div className="col-span-2 pb-2.5 sm:col-span-1 sm:pr-4 sm:pb-0">
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--rs-accent-text)]">
+        <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-[var(--rs-accent-text)]">
           <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
           Next Scheduled
         </div>
@@ -399,7 +415,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             <p className="mt-1 text-sm font-semibold text-[var(--rs-ink)]">
               {formatShortDate(nextOcc.scheduledDate)}
             </p>
-            <p className="text-[11px] text-[var(--rs-ink-muted)]">
+            <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
               {daysUntilNext === 0
                 ? 'Today'
                 : daysUntilNext === 1
@@ -415,7 +431,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       </div>
 
       <div className="pt-2.5 pr-3 sm:px-4 sm:pt-0 sm:pr-4">
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--rs-success-ink)]">
+        <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-[var(--rs-success-ink)]">
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
           Last Done
         </div>
@@ -424,7 +440,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             <p className="mt-1 text-sm font-semibold text-[var(--rs-ink)]">
               {formatShortDate(history.lastCompletedDate)}
             </p>
-            <p className="text-[11px] text-[var(--rs-ink-muted)]">
+            <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
               {daysSinceLast === 0
                 ? 'Today'
                 : daysSinceLast === 1
@@ -438,14 +454,14 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       </div>
 
       <div className="border-l border-[var(--rs-border)] pt-2.5 pl-3 sm:border-l-0 sm:pl-4 sm:pt-0">
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--rs-ink-muted)]">
+        <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-[var(--rs-ink-muted)]">
           <History className="h-3.5 w-3.5" aria-hidden="true" />
           Totals
         </div>
         <p className="tabular-nums mt-1 text-sm font-semibold text-[var(--rs-ink)]">
           {history.totalCompleted} done
         </p>
-        <p className="tabular-nums text-[11px] text-[var(--rs-ink-muted)]">
+        <p className="tabular-nums text-[0.6875rem] text-[var(--rs-ink-muted)]">
           {history.totalSkipped} skipped · {history.totalOverdue} due
         </p>
       </div>
@@ -461,27 +477,27 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     const dayDiff = diffDays(todayIso, focusedOccurrence.scheduledDate);
 
     const statusBadge = isCompleted ? (
-      <span className="rounded-full border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-success-ink)]">
+      <span className="rounded-full border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-success-ink)]">
         Completed
       </span>
     ) : isSkipped ? (
-      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-muted)]">
+      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-ink-muted)]">
         Skipped
       </span>
     ) : isOverdue ? (
-      <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+      <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
         Overdue
       </span>
     ) : dayDiff === 0 ? (
-      <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-accent-soft-ink)]">
+      <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-accent-soft-ink)]">
         Today
       </span>
     ) : dayDiff === 1 ? (
-      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
+      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-ink-secondary)]">
         Tomorrow
       </span>
     ) : (
-      <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
+      <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-ink-secondary)]">
         In {dayDiff}d
       </span>
     );
@@ -498,7 +514,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             {statusBadge}
             {focusedOccurrence.isPinned && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-warning-ink)]">
                 <Lock className="h-3 w-3" aria-hidden="true" />
                 Pinned
               </span>
@@ -785,7 +801,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                           {formatFullDate(occ.scheduledDate)}
                         </p>
                         {completedDay && completedDay !== occ.scheduledDate && (
-                          <p className="text-[11px] text-[var(--rs-ink-muted)]">
+                          <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                             Marked done on {formatShortDate(completedDay)}
                           </p>
                         )}
@@ -794,7 +810,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleComplete(occ)}
-                      className="rs-btn-ghost inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold"
+                      className="rs-btn-ghost inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-1 text-[0.6875rem] font-semibold"
                       title="Undo completion"
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -826,7 +842,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     <p className="font-semibold text-[var(--rs-ink)]">
                       {formatFullDate(occ.scheduledDate)}
                     </p>
-                    <p className="text-[11px] text-[var(--rs-ink-muted)]">Skipped</p>
+                    <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">Skipped</p>
                   </div>
                 </div>
                 {renderOccurrenceNoteBlock(occ)}
@@ -849,12 +865,12 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     <p className="font-semibold text-[var(--rs-ink)]">
                       {formatFullDate(occ.scheduledDate)}
                       {idx === 0 && (
-                        <span className="ml-2 rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-accent-soft-ink)]">
+                        <span className="ml-2 rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-accent-soft-ink)]">
                           Next
                         </span>
                       )}
                     </p>
-                    <p className="text-[11px] text-[var(--rs-ink-muted)]">
+                    <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                       {occ.scheduledDate === todayIso
                         ? 'Scheduled for today'
                         : `In ${diffDays(todayIso, occ.scheduledDate)} days`}
@@ -864,7 +880,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenMoveModal(occ)}
-                    className="rs-btn-secondary min-h-8 cursor-pointer rounded px-2.5 py-1 text-[11px] font-semibold"
+                    className="rs-btn-secondary min-h-8 cursor-pointer rounded px-2.5 py-1 text-[0.6875rem] font-semibold"
                   >
                     Move
                   </button>
@@ -877,27 +893,64 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     </>
   );
 
+  const discardPrompt = confirmDiscardEdit ? (
+    <div
+      role="alert"
+      className="mb-3 flex flex-col gap-2 rounded-xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] p-3 text-xs text-[var(--rs-ink)] sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="font-semibold">Discard unsaved changes?</p>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setConfirmDiscardEdit(false)}
+          className="rs-btn-secondary min-h-9 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+        >
+          Keep Editing
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setConfirmDiscardEdit(false);
+            setIsEditDirty(false);
+            setIsEditing(false);
+          }}
+          className="rs-btn-danger min-h-9 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+        >
+          Discard
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   const editFormContent = onSaveTask ? (
-    <TaskEditForm
-      task={task}
-      tasks={tasks ?? [task]}
-      classes={classes ?? (classMeta ? [classMeta] : [])}
-      onSave={(updated, rebalance) => {
-        onSaveTask(updated, rebalance);
-        setIsEditing(false);
-      }}
-      onCancel={() => setIsEditing(false)}
-      onDelete={
-        onDeleteTask
-          ? (taskId) => {
-              onDeleteTask(taskId);
-              setIsEditing(false);
-              onClose();
-            }
-          : undefined
-      }
-      onCreateCategory={onCreateCategory}
-    />
+    <>
+      {discardPrompt}
+      <TaskEditForm
+        task={task}
+        tasks={tasks ?? [task]}
+        classes={classes ?? (classMeta ? [classMeta] : [])}
+        onDirtyChange={setIsEditDirty}
+        onSave={(updated, rebalance) => {
+          onSaveTask(updated, rebalance);
+          setIsEditDirty(false);
+          setConfirmDiscardEdit(false);
+          setIsEditing(false);
+        }}
+        onCancel={() => requestExitEdit(false)}
+        onDelete={
+          onDeleteTask
+            ? (taskId) => {
+                onDeleteTask(taskId);
+                setIsEditDirty(false);
+                setConfirmDiscardEdit(false);
+                setIsEditing(false);
+                onClose();
+              }
+            : undefined
+        }
+        onCreateCategory={onCreateCategory}
+      />
+    </>
   ) : null;
 
   if (isPageMode) {
@@ -917,7 +970,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           ) : undefined
         }
         ariaLabel={`Task details for ${task.label} (${task.id})`}
-        onBack={isEditing ? () => setIsEditing(false) : onClose}
+        onBack={isEditing ? () => requestExitEdit(false) : onClose}
         noPadding={!isEditing}
       >
         {isEditing && editFormContent ? (
@@ -940,7 +993,12 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 {quickActions}
               </div>
             )}
-            <div className="sticky top-14 z-20">{tabsBar}</div>
+            <div
+              className="sticky z-20"
+              style={{ top: 'var(--rs-mobile-header-h, calc(3.5rem + env(safe-area-inset-top, 0px)))' }}
+            >
+              {tabsBar}
+            </div>
             <div
               id={`${tabsIdPrefix}-panel`}
               role="tabpanel"
@@ -958,8 +1016,9 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   return (
     <NativeDialog
       isOpen
-      onClose={onClose}
+      onClose={isEditing ? () => requestExitEdit(true) : onClose}
       ariaLabelledBy={titleId}
+      closedBy={isEditing && isEditDirty ? 'none' : 'any'}
       variant="drawer"
       maxWidthClass="max-w-lg"
     >
@@ -989,7 +1048,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={isEditing ? () => requestExitEdit(true) : onClose}
               className="rs-btn-ghost cursor-pointer rounded-lg p-2"
               aria-label="Close task details"
             >

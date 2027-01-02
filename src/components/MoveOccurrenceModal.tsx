@@ -5,10 +5,8 @@ import {
   CheckCircle2,
   ShieldAlert,
   Sparkles,
-  X,
 } from 'lucide-react';
 import { validateMove } from '../engine/scheduler';
-import { useIsMobile } from '../hooks/useIsMobile';
 import type {
   ScheduleSettings,
   TaskDefinition,
@@ -16,9 +14,8 @@ import type {
 } from '../types/schedule';
 import { addDays, formatFullDate, formatShortDate, getTodayISO } from '../utils/dates';
 import { findQuickRescheduleOptions } from '../utils/quickReschedule';
-import { MobilePageShell } from './MobilePageShell';
 import { MoveMiniCalendar } from './MoveMiniCalendar';
-import { NativeDialog } from './NativeDialog';
+import { ResponsiveOverlay } from './ResponsiveOverlay';
 
 interface MoveOccurrenceModalProps {
   occurrence: TaskOccurrence | null;
@@ -47,9 +44,6 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
   onConfirmMove,
   asPage,
 }) => {
-  const detectedMobile = useIsMobile();
-  const isPageMode = asPage ?? detectedMobile;
-  const titleId = React.useId();
   const customDateId = React.useId();
 
   const [targetDate, setTargetDate] = React.useState(
@@ -153,7 +147,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
                     />
                     {opt.label}
                   </span>
-                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                  <span className="tabular-nums text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
                     {formatShortDate(opt.date)} · {opt.dayPoints} pt
                     {opt.dayPoints === 1 ? '' : 's'}
                   </span>
@@ -287,60 +281,35 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
     </div>
   );
 
-  if (isPageMode) {
-    return (
-      <MobilePageShell
-        title="Move Task"
-        subtitle={task.label}
-        ariaLabel={`Move ${task.label}`}
-        onBack={onClose}
-        footer={
-          <button
-            type="button"
-            disabled={!canSubmit}
-            onClick={confirmAndClose}
-            className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
-          >
-            Confirm Move
-          </button>
-        }
-      >
-        <div className="rs-panel rounded-xl p-4">{body}</div>
-      </MobilePageShell>
-    );
-  }
-
   return (
-    <NativeDialog
+    <ResponsiveOverlay
       isOpen
       onClose={onClose}
-      ariaLabelledBy={titleId}
+      title={`Move ${task.label}`}
+      mobileTitle="Move Task"
+      mobileSubtitle={task.label}
+      ariaLabel={`Move ${task.label}`}
+      closeButtonLabel="Close move modal"
+      headerIcon={
+        <ArrowRightLeft
+          className="h-5 w-5 shrink-0 text-[var(--rs-accent-text)]"
+          aria-hidden="true"
+        />
+      }
       maxWidthClass="max-w-md"
-    >
-      <div
-        className="sticky top-0 z-10 flex items-center justify-between border-b border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-5 sm:py-4"
-        style={{ backgroundColor: 'var(--rs-header-glass)' }}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <ArrowRightLeft className="h-5 w-5 shrink-0 text-[var(--rs-accent-text)]" aria-hidden="true" />
-          <h1 id={titleId} className="truncate text-base font-semibold text-[var(--rs-ink)]">
-            Move {task.label}
-          </h1>
-        </div>
+      asPage={asPage}
+      mobileFooter={
         <button
           type="button"
-          onClick={onClose}
-          className="rs-btn-ghost cursor-pointer rounded-lg p-1.5"
-          aria-label="Close move modal"
+          disabled={!canSubmit}
+          onClick={confirmAndClose}
+          className="rs-btn-primary w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <X className="h-5 w-5" aria-hidden="true" />
+          Confirm Move
         </button>
-      </div>
-
-      <div className="space-y-4 p-4 sm:p-5">
-        {body}
-
-        <div className="flex justify-end gap-2 pt-1">
+      }
+      footer={
+        <div className="ml-auto flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
@@ -357,7 +326,9 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
             Confirm Move
           </button>
         </div>
-      </div>
-    </NativeDialog>
+      }
+    >
+      {body}
+    </ResponsiveOverlay>
   );
 };

@@ -231,17 +231,17 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                     </span>
                   )}
                   {hasToday && (
-                    <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-accent-soft-ink)]">
+                    <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[0.6875rem] font-semibold leading-none text-[var(--rs-accent-soft-ink)]">
                       Current week
                     </span>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                  <span className="tabular-nums text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
                     {week.taskCount} {week.taskCount === 1 ? 'task' : 'tasks'} · {week.points} pts
                   </span>
                   <span
-                    className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
+                    className={`rounded border px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none ${weekVisual.badgeBg} ${weekVisual.badgeText} ${weekVisual.badgeBorder}`}
                   >
                     {weekVisual.label}
                   </span>
@@ -342,12 +342,12 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         }}
                       >
                         <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink)]">
-                          <span className="text-[11px] font-semibold uppercase text-[var(--rs-ink-secondary)] lg:hidden">
+                          <span className="text-[0.6875rem] font-semibold uppercase text-[var(--rs-ink-secondary)] lg:hidden">
                             {formatWeekdayShort(date)}
                           </span>
                           <span className="tabular-nums">{Number(date.slice(-2))}</span>
                           {isToday && (
-                            <span className="rounded-full bg-[var(--rs-accent)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-accent-ink)]">
+                            <span className="rounded-full bg-[var(--rs-accent)] px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-[var(--rs-accent-ink)]">
                               Today
                             </span>
                           )}
@@ -355,7 +355,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         {dayStats.points > 0 && (
                           <span
                             title={`${dayStats.points} effort ${dayStats.points === 1 ? 'point' : 'points'}`}
-                            className={`tabular-nums rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
+                            className={`tabular-nums rounded border px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
                           >
                             {dayStats.points} pt
                           </span>
@@ -363,7 +363,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                       </div>
 
                       {blackout && (
-                        <div className="mx-2 mt-1.5 truncate rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--rs-info-ink)]">
+                        <div className="mx-2 mt-1.5 truncate rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1.5 py-0.5 text-[0.6875rem] font-medium text-[var(--rs-info-ink)]">
                           Away · {blackout.label}
                         </div>
                       )}
@@ -373,7 +373,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                         {interactive && isDragOver && dropInfo && (
                           <div
                             role="status"
-                            className={`pointer-events-none absolute inset-x-1 top-1 z-20 rounded border px-1.5 py-1 text-[11px] font-medium shadow-[var(--rs-shadow-sm)] ${
+                            className={`pointer-events-none absolute inset-x-1 top-1 z-20 rounded border px-1.5 py-1 text-[0.6875rem] font-medium shadow-[var(--rs-shadow-sm)] ${
                               dropInfo.severity === 'error'
                                 ? 'border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] text-[var(--rs-danger-ink)]'
                                 : dropInfo.severity === 'warning'
@@ -521,7 +521,7 @@ export const MonthCalendar: React.FC<MonthCalendarProps> = ({
                                       aria-hidden="true"
                                     />
                                   )}
-                                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                                  <span className="tabular-nums text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
                                     {task.effortWeight}p
                                   </span>
                                 </div>

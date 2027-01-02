@@ -6,6 +6,7 @@ import type {
   TaskDefinition,
   TaskOccurrence,
 } from '../types/schedule';
+import { normalizeCompareKey } from './textSafety';
 
 function getTaskTimestamp(task: TaskDefinition): number {
   const iso = task.updatedAt ?? task.createdAt ?? '';
@@ -25,7 +26,7 @@ function mergeBlackoutWindows(
 ): BlackoutWindow[] {
   const map = new Map<string, BlackoutWindow>();
   for (const w of [...local, ...remote]) {
-    const key = `${w.startDate}__${w.endDate}__${w.label.trim().toLowerCase()}`;
+    const key = `${w.startDate}__${w.endDate}__${normalizeCompareKey(w.label)}`;
     if (!map.has(key)) map.set(key, w);
   }
   return Array.from(map.values()).toSorted((a, b) =>

@@ -22,6 +22,7 @@ interface YearHeatmapProps {
   settings: ScheduleSettings;
   selectedWeekStart: string;
   onSelectWeek: (weekStart: string) => void;
+  filterControls?: React.ReactNode;
 }
 
 const MONTH_ABBR = [
@@ -45,6 +46,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
   settings,
   selectedWeekStart,
   onSelectWeek,
+  filterControls,
 }) => {
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
@@ -127,7 +129,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
             your {settings.dailyCapacityPoints}-point daily target.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--rs-ink-secondary)]">
+        <div className="flex flex-wrap items-center gap-2.5 text-[0.6875rem] text-[var(--rs-ink-secondary)]">
           <span className="font-semibold text-[var(--rs-ink)]">Load scale:</span>
           {[
             { label: 'Free', token: 'var(--rs-heat-0)' },
@@ -148,12 +150,18 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
         </div>
       </div>
 
+      {filterControls && (
+        <div className="mb-3.5 border-t border-[var(--rs-border)] pt-3">
+          {filterControls}
+        </div>
+      )}
+
       <div className="snap-x snap-proximity overflow-x-auto overscroll-x-contain pb-1">
         <div className="inline-flex items-start gap-2">
           {/* Weekday axis */}
           <div
             aria-hidden="true"
-            className="mt-[22px] flex shrink-0 flex-col gap-1 pt-1 text-[11px] font-medium leading-3 text-[var(--rs-ink-muted)]"
+            className="mt-[22px] flex shrink-0 flex-col gap-1 pt-1 text-[0.6875rem] font-medium leading-3 text-[var(--rs-ink-muted)]"
           >
             {weekdayAxis.map((label, idx) => (
               <span key={idx} className="flex h-3 items-center justify-end pr-0.5">
@@ -184,7 +192,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
                 >
                   <span
                     aria-hidden="true"
-                    className="mb-1 h-4 text-[11px] font-semibold leading-4 text-[var(--rs-ink-muted)]"
+                    className="mb-1 h-4 text-[0.6875rem] font-semibold leading-4 text-[var(--rs-ink-muted)]"
                   >
                     {w.monthLabel}
                   </span>
@@ -232,7 +240,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
         </div>
       </div>
 
-      <p className="mt-1.5 text-[11px] text-[var(--rs-ink-muted)] sm:hidden">
+      <p className="mt-1.5 text-[0.6875rem] text-[var(--rs-ink-muted)] sm:hidden">
         Swipe horizontally to browse all {weeks.length} weeks.
       </p>
     </section>

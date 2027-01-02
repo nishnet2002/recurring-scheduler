@@ -5,6 +5,10 @@ import {
   parseRouteHash,
   serializeRouteHash,
 } from '../utils/mobileRoute';
+import {
+  decodeSharePackFromString,
+  type SanitizedRoutinePack,
+} from '../utils/sharePack';
 import { runDirectionalViewTransition } from '../utils/viewTransitions';
 import { useIsMobile } from './useIsMobile';
 
@@ -12,25 +16,72 @@ interface UseAppNavigationArgs {
   tasks: TaskDefinition[];
   occurrences: TaskOccurrence[];
   isOnboardingOpen: boolean;
+  onImportPackError?: (message: string) => void;
 }
 
 export function useAppNavigation({
   tasks,
   occurrences,
   isOnboardingOpen,
+  onImportPackError,
 }: UseAppNavigationArgs) {
   const isMobile = useIsMobile();
   const [mobileRoute, setMobileRoute] = React.useState<AppRoute>(() =>
     typeof window !== 'undefined' ? parseRouteHash(window.location.hash) : { kind: 'home' },
   );
+  const [incomingPack, setIncomingPack] = React.useState<SanitizedRoutinePack | null>(
+    null,
+  );
   const savedHomeScrollYRef = React.useRef(0);
   const isOnboardingOpenRef = React.useRef(isOnboardingOpen);
+  const onImportPackErrorRef = React.useRef(onImportPackError);
   const pendingBackTransitionRef = React.useRef(false);
   const pendingBackTimerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     isOnboardingOpenRef.current = isOnboardingOpen;
   }, [isOnboardingOpen]);
+
+  React.useEffect(() => {
+    onImportPackErrorRef.current = onImportPackError;
+  }, [onImportPackError]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const readPackFromHash = () => {
+      const hash = window.location.hash;
+      if (!hash.startsWith('#/import-pack')) return;
+      const queryIdx = hash.indexOf('?');
+      if (queryIdx === -1) return;
+      const params = new URLSearchParams(hash.slice(queryIdx + 1));
+      const encoded = params.get('pack');
+      if (!encoded) return;
+      try {
+        const decoded = decodeSharePackFromString(encoded);
+        setIncomingPack(decoded);
+      } catch {
+        onImportPackErrorRef.current?.('Could not read the shared routine pack link.');
+        window.history.replaceState(window.history.state, '', '#/');
+      }
+    };
+    readPackFromHash();
+    window.addEventListener('hashchange', readPackFromHash);
+    return () => window.removeEventListener('hashchange', readPackFromHash);
+  }, []);
+
+  const openImportPack = React.useCallback((pack: SanitizedRoutinePack) => {
+    setIncomingPack(pack);
+  }, []);
+
+  const closeImportPack = React.useCallback(() => {
+    setIncomingPack(null);
+    if (
+      typeof window !== 'undefined' &&
+      window.location.hash.startsWith('#/import-pack')
+    ) {
+      window.history.replaceState(window.history.state, '', '#/');
+    }
+  }, []);
 
   const [isCatalogOpen, setIsCatalogOpen] = React.useState(false);
   const [isAddOpen, setIsAddOpen] = React.useState(false);
@@ -345,6 +396,7 @@ export function useAppNavigation({
   return {
     isMobile,
     showHomeShell,
+    incomingPack,
     catalogOpen,
     addOpen,
     settingsOpen,
@@ -371,5 +423,7 @@ export function useAppNavigation({
     closeSettings,
     closeAbout,
     closePastDue,
+    openImportPack,
+    closeImportPack,
   };
 }

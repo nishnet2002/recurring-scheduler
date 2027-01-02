@@ -1,6 +1,7 @@
 import React from 'react';
 import { ListChecks, Plus, Trash2 } from 'lucide-react';
 import type { ChecklistItem } from '../types/schedule';
+import { createUniqueItemId, sanitizeDisplayText } from '../utils/textSafety';
 
 interface ChecklistEditorProps {
   items: ChecklistItem[];
@@ -17,9 +18,9 @@ export const ChecklistEditor: React.FC<ChecklistEditorProps> = ({
   const inputId = React.useId();
 
   const addItem = () => {
-    const text = draftText.trim();
+    const text = sanitizeDisplayText(draftText);
     if (!text || items.length >= maxItems) return;
-    const id = `step-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const id = createUniqueItemId('step');
     onChange([...items, { id, text }]);
     setDraftText('');
   };

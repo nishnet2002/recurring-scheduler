@@ -1,0 +1,264 @@
+/* Shared semantic surface & control classes for consistent Quiet Almanac polish */
+@layer components {
+  .rs-panel {
+    background-color: var(--rs-surface);
+    border: 1px solid var(--rs-border);
+    box-shadow: var(--rs-shadow-xs);
+  }
+
+  .rs-panel-subtle {
+    background-color: var(--rs-surface-subtle);
+    border: 1px solid var(--rs-border);
+  }
+
+  .rs-input {
+    background-color: var(--rs-surface);
+    border: 1px solid var(--rs-border-strong);
+    color: var(--rs-ink);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rs-input {
+      transition: border-color 150ms ease, box-shadow 150ms ease;
+    }
+  }
+
+  .rs-input:hover:not(:disabled) {
+    border-color: var(--rs-ink-muted);
+  }
+
+  .rs-input:focus-visible {
+    border-color: var(--rs-focus-ring);
+    outline: 2px solid var(--rs-focus-ring);
+    outline-offset: 0px;
+  }
+
+  .rs-btn-primary {
+    background-color: var(--rs-accent);
+    color: var(--rs-accent-ink);
+    border: 1px solid transparent;
+    box-shadow: var(--rs-shadow-xs);
+  }
+
+  .rs-btn-primary:hover:not(:disabled) {
+    background-color: var(--rs-accent-hover);
+  }
+
+  .rs-btn-secondary {
+    background-color: var(--rs-surface);
+    color: var(--rs-ink);
+    border: 1px solid var(--rs-border-strong);
+  }
+
+  .rs-btn-secondary:hover:not(:disabled) {
+    background-color: var(--rs-surface-subtle);
+  }
+
+  .rs-btn-ghost {
+    background-color: transparent;
+    color: var(--rs-ink-secondary);
+    border: 1px solid transparent;
+  }
+
+  .rs-btn-ghost:hover:not(:disabled) {
+    background-color: var(--rs-surface-subtle);
+    color: var(--rs-ink);
+  }
+
+  .rs-btn-done {
+    background-color: var(--rs-success-solid);
+    color: var(--rs-success-solid-ink);
+    border: 1px solid transparent;
+  }
+
+  .rs-btn-done:hover:not(:disabled) {
+    background-color: var(--rs-success-solid-hover);
+  }
+
+  .rs-btn-danger {
+    background-color: var(--rs-danger-solid);
+    color: var(--rs-danger-solid-ink);
+    border: 1px solid transparent;
+  }
+
+  .rs-btn-danger:hover:not(:disabled) {
+    background-color: var(--rs-danger-solid-hover);
+  }
+
+  .rs-btn-warning {
+    background-color: var(--rs-warning-solid);
+    color: var(--rs-warning-solid-ink);
+    border: 1px solid transparent;
+  }
+
+  .rs-btn-warning:hover:not(:disabled) {
+    background-color: var(--rs-warning-solid-hover);
+  }
+
+  /* Pure solid category circle ("profile picture" anchor without letters) */
+  .rs-category-avatar {
+    box-shadow:
+      inset 0 0 0 1px rgb(0 0 0 / 0.14),
+      0 1px 2px rgb(16 24 23 / 0.12);
+  }
+
+  :root[data-theme="dark"] .rs-category-avatar,
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .rs-category-avatar {
+    box-shadow:
+      inset 0 0 0 1.5px rgb(255 255 255 / 0.2),
+      0 1px 3px rgb(0 0 0 / 0.45);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .rs-category-avatar {
+      box-shadow:
+        inset 0 0 0 1.5px rgb(255 255 255 / 0.2),
+        0 1px 3px rgb(0 0 0 / 0.45);
+    }
+  }
+
+  /* Category-tinted pill keeping --rs-ink for guaranteed WCAG AA contrast */
+  .rs-category-pill {
+    --rs-cat-tint-bg: 13%;
+    --rs-cat-tint-border: 34%;
+    background-color: var(--rs-surface-subtle);
+    border-color: var(--rs-border);
+    color: var(--rs-ink);
+  }
+
+  @supports (background-color: color-mix(in srgb, red 15%, white)) {
+    .rs-category-pill {
+      background-color: color-mix(in srgb, var(--rs-cat-color) var(--rs-cat-tint-bg), var(--rs-surface));
+      border-color: color-mix(in srgb, var(--rs-cat-color) var(--rs-cat-tint-border), var(--rs-border));
+    }
+  }
+
+  :root[data-theme="dark"] .rs-category-pill,
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) .rs-category-pill {
+    --rs-cat-tint-bg: 22%;
+    --rs-cat-tint-border: 42%;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]):not(:has(> head > meta[name="color-scheme"][content="light"])) .rs-category-pill {
+      --rs-cat-tint-bg: 22%;
+      --rs-cat-tint-border: 42%;
+    }
+  }
+
+  /* Modern Web Guidance stretched-trigger clickable card & row patterns */
+  .rs-task-card {
+    position: relative;
+    container-type: inline-size;
+    width: 100%;
+  }
+
+  .rs-task-row {
+    position: relative;
+  }
+
+  .rs-card-trigger::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  .rs-task-card :where(a, button:not(.rs-card-trigger), input, select, textarea, summary, label:has(input)),
+  .rs-task-row :where(a, button:not(.rs-card-trigger), input, select, textarea, summary, label:has(input)) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .rs-task-card .rs-card-trigger:focus-visible,
+  .rs-task-row .rs-card-trigger:focus-visible {
+    outline: none;
+  }
+
+  .rs-task-card:has(.rs-card-trigger:focus-visible),
+  .rs-task-row:has(.rs-card-trigger:focus-visible) {
+    outline: 2px solid var(--rs-focus-ring);
+    outline-offset: 2px;
+  }
+
+  .rs-task-card:has(.rs-card-trigger:hover):not([data-status="completed"]):not([data-status="skipped"]),
+  .rs-task-row:has(.rs-card-trigger:hover):not([data-status="completed"]):not([data-status="skipped"]) {
+    border-color: var(--rs-border-strong);
+    background-color: var(--rs-surface-subtle);
+  }
+
+  .rs-task-card:has(.rs-card-trigger:hover) .rs-card-title,
+  .rs-task-row:has(.rs-card-trigger:hover) .rs-card-title {
+    color: var(--rs-accent-text);
+  }
+
+  /* Container-aware sizing for Plan > Week cards */
+  .rs-week-avatar {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+
+  .rs-week-title {
+    font-size: 0.875rem;
+  }
+
+  .rs-week-action-label {
+    display: inline;
+  }
+
+  @container (min-width: 240px) {
+    .rs-week-card {
+      padding: 0.875rem;
+    }
+
+    .rs-week-avatar {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+
+    .rs-week-title {
+      font-size: 1rem;
+    }
+  }
+
+  /* Smooth initial data hydration & skeleton shimmer */
+  @keyframes rs-skeleton-pulse {
+    0%, 100% {
+      opacity: 0.55;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes rs-hydrate-fade {
+    from {
+      opacity: 0.65;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .rs-skeleton {
+    background-color: var(--rs-surface-subtle);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rs-skeleton {
+      animation: rs-skeleton-pulse 1.5s ease-in-out infinite;
+    }
+
+    .rs-hydrate-in {
+      animation: rs-hydrate-fade 160ms ease-out;
+    }
+  }
+
+  .rs-scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .rs-scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}

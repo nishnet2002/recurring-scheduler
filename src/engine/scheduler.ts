@@ -15,6 +15,7 @@ import {
   minISO,
   parseISODateUTC,
 } from '../utils/dates';
+import { sliceGraphemes } from '../utils/textSafety';
 import {
   formatAllowedWeekdaysSummary,
   formatNthWeekdayRule,
@@ -101,7 +102,7 @@ function getCooldownDays(task: TaskDefinition): number {
 }
 
 function getPrefixFamily(taskId: string): string {
-  return taskId.length >= 2 ? taskId.slice(0, 2).toUpperCase() : taskId.toUpperCase();
+  return sliceGraphemes(taskId, 2).toUpperCase();
 }
 
 function buildOccurrenceId(taskId: string, date: string, index: number): string {

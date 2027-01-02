@@ -16,6 +16,7 @@ import type {
   SkipPolicy,
   TaskDefinition,
 } from '../types/schedule';
+import { sanitizeDisplayText } from '../utils/textSafety';
 import { CategoryQuickCreate } from './CategoryQuickCreate';
 import { ChecklistEditor } from './ChecklistEditor';
 import { EffortWeightPicker } from './EffortWeightPicker';
@@ -28,6 +29,7 @@ interface TaskEditFormProps {
   onSave: (updated: TaskDefinition, rebalanceFuture: boolean) => void;
   onCancel: () => void;
   onDelete?: (taskId: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   onCreateCategory?: (input: {
     name: string;
     colorHex?: string;
@@ -49,6 +51,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
   onSave,
   onCancel,
   onDelete,
+  onDirtyChange,
   onCreateCategory,
 }) => {
   const [draftTask, setDraftTask] = React.useState<TaskDefinition>({ ...task });
@@ -58,6 +61,35 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
   const [rebalanceOnSave, setRebalanceOnSave] = React.useState(false);
   const [showInlineNewCategory, setShowInlineNewCategory] = React.useState(false);
   const fieldIdPrefix = React.useId();
+
+  const isDirty = React.useMemo(() => {
+    const intervalChanged =
+      draftTask.cadenceType === 'every_n_days' &&
+      draftIntervalInput !== String(task.intervalDays);
+    return (
+      intervalChanged ||
+      draftTask.label !== task.label ||
+      draftTask.notes !== task.notes ||
+      draftTask.classCode !== task.classCode ||
+      draftTask.cadenceType !== task.cadenceType ||
+      draftTask.intervalDays !== task.intervalDays ||
+      draftTask.effortWeight !== task.effortWeight ||
+      draftTask.skipPolicy !== task.skipPolicy ||
+      draftTask.recurrenceMode !== task.recurrenceMode ||
+      draftTask.startDate !== task.startDate ||
+      draftTask.isActive !== task.isActive ||
+      JSON.stringify(draftTask.allowedWeekdays ?? []) !==
+        JSON.stringify(task.allowedWeekdays ?? []) ||
+      JSON.stringify(draftTask.nthWeekdayRule ?? null) !==
+        JSON.stringify(task.nthWeekdayRule ?? null) ||
+      JSON.stringify(draftTask.checklist ?? []) !==
+        JSON.stringify(task.checklist ?? [])
+    );
+  }, [draftTask, draftIntervalInput, task]);
+
+  React.useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const classMap = new Map(classes.map((c) => [c.classCode, c]));
   const distinctClasses = Array.from(
@@ -89,22 +121,28 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
 
   const commitTaskEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    const normalizedId = draftTask.id.trim().toUpperCase();
+    const preservedId = task.id;
     const chosenClass = normalizeClassCode(
       draftTask.classCode,
-      extractClassCode(normalizedId),
+      extractClassCode(preservedId),
     );
     const parsedInterval =
       draftTask.cadenceType === 'every_n_days'
         ? Math.min(365, Math.max(1, Number(draftIntervalInput) || 1))
         : defaultIntervalForCadence(draftTask.cadenceType);
+    const cleanedChecklist = draftTask.checklist
+      ?.map((item) => ({ ...item, text: sanitizeDisplayText(item.text) }))
+      .filter((item) => item.text.length > 0)
+      .slice(0, 8);
     const normalizedTask: TaskDefinition = {
       ...draftTask,
-      id: normalizedId,
+      id: preservedId,
       classCode: chosenClass,
       intervalDays: parsedInterval,
       effortWeight: Math.min(5, Math.max(1, draftTask.effortWeight)),
-      label: draftTask.label.trim() || `Task ${normalizedId}`,
+      label: sanitizeDisplayText(draftTask.label) || `Task ${preservedId}`,
+      notes: sanitizeDisplayText(draftTask.notes, { multiline: true, trim: false }),
+      checklist: cleanedChecklist && cleanedChecklist.length > 0 ? cleanedChecklist : undefined,
     };
     const original = tasks.find((t) => t.id === task.id);
     const structuralChange =

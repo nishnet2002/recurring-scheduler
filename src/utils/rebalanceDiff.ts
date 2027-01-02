@@ -1,3 +1,4 @@
+import { extractClassCode } from '../data/seedData';
 import { isFourWeekOrMonthly } from '../engine/scheduler';
 import type { TaskDefinition, TaskOccurrence } from '../types/schedule';
 import { diffDays, formatShortDate } from './dates';
@@ -87,7 +88,7 @@ export function computeRebalanceDiff(args: {
     const nextList = nextByTask.get(taskId) ?? [];
     const task = taskMap.get(taskId);
     const taskLabel = task?.label ?? taskId;
-    const classCode = task?.classCode ?? taskId[0] ?? '1';
+    const classCode = task?.classCode ?? extractClassCode(taskId);
 
     const prevDates = prevList.map((o) => o.scheduledDate);
     const nextDates = nextList.map((o) => o.scheduledDate);

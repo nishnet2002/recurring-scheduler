@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
-  X,
 } from 'lucide-react';
 import {
   GITHUB_BUG_REPORT_URL,
@@ -139,7 +138,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   const stepSubtitles = [
     'Plan a full 365-day calendar of repeating routines without piling up heavy days.',
-    'Everything revolves around short task codes, effort points, and four focused views.',
+    'Everything revolves around categories, effort points, and two focused views.',
     'Choose your week start, comfort pace, and starting workspace. You can adjust anytime.',
     'Your data stays right in this browser—no sign-up, subscription, or cloud tracking.',
   ];
@@ -151,28 +150,18 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--rs-accent)] text-[var(--rs-accent-ink)]">
             <Calendar className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="truncate text-[11px] font-semibold tracking-wider text-[var(--rs-accent-text)] uppercase">
+          <span className="truncate text-[0.6875rem] font-semibold tracking-wider text-[var(--rs-accent-text)] uppercase">
             Step {step + 1} of {TOTAL_STEPS} · {STEP_LABELS[step]}
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onSkip}
-            className="rs-btn-ghost cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold"
-          >
-            Skip tour
-          </button>
-          <button
-            type="button"
-            onClick={onSkip}
-            aria-label="Close onboarding tour"
-            className="rs-btn-ghost inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg p-1.5"
-          >
-            <X className="h-4.5 w-4.5" aria-hidden="true" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onSkip}
+          className="rs-btn-ghost min-h-10 shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold"
+        >
+          Skip tour
+        </button>
       </div>
 
       {/* Clickable Step Progress Bar */}
@@ -349,25 +338,25 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             <div className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-[var(--rs-border)] pt-2.5 text-xs sm:grid-cols-4">
               <div>
                 <div className="font-semibold text-[var(--rs-ink)]">Week</div>
-                <div className="text-[11px] text-[var(--rs-ink-muted)]">
+                <div className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                   7-day plan &amp; DnD
                 </div>
               </div>
               <div>
                 <div className="font-semibold text-[var(--rs-ink)]">Month</div>
-                <div className="text-[11px] text-[var(--rs-ink-muted)]">
+                <div className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                   Week-by-week totals
                 </div>
               </div>
               <div>
                 <div className="font-semibold text-[var(--rs-ink)]">Tasks</div>
-                <div className="text-[11px] text-[var(--rs-ink-muted)]">
+                <div className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                   Next &amp; last done
                 </div>
               </div>
               <div>
                 <div className="font-semibold text-[var(--rs-ink)]">Overview</div>
-                <div className="text-[11px] text-[var(--rs-ink-muted)]">
+                <div className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                   365-day heatmap
                 </div>
               </div>
@@ -380,7 +369,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         <div className="space-y-5">
           {/* Week Start */}
           <fieldset className="space-y-2">
-            <legend className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+            <legend className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
               Week Starts On
             </legend>
             <div className="grid grid-cols-2 gap-2">
@@ -406,7 +395,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     <div className="text-sm font-semibold text-[var(--rs-ink)]">
                       {opt.label}
                     </div>
-                    <div className="text-[11px] text-[var(--rs-ink-muted)]">
+                    <div className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                       {opt.desc}
                     </div>
                   </button>
@@ -417,12 +406,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
           {/* Comfort Pace */}
           <fieldset className="space-y-2">
-            <legend className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+            <legend className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
               Daily &amp; Weekly Comfort Target
             </legend>
             <div className="grid grid-cols-3 gap-2">
               {PACE_PRESETS.map((preset) => {
-                const active = dailyTarget === preset.daily;
+                const active =
+                  dailyTarget === preset.daily && weeklyTarget === preset.weekly;
                 return (
                   <button
                     key={preset.id}
@@ -441,10 +431,10 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                     <div className="text-xs font-semibold text-[var(--rs-ink)]">
                       {preset.label}
                     </div>
-                    <div className="tabular-nums mt-0.5 font-mono text-[11px] font-semibold text-[var(--rs-accent-text)]">
+                    <div className="tabular-nums mt-0.5 font-mono text-[0.6875rem] font-semibold text-[var(--rs-accent-text)]">
                       {preset.daily} pts/day
                     </div>
-                    <div className="text-[11px] text-[var(--rs-ink-muted)]">
+                    <div className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                       {preset.hint}
                     </div>
                   </button>
@@ -456,7 +446,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           {/* Starting Workspace / Starter Packs */}
           {!hasExistingUserActivity ? (
             <fieldset className="space-y-2">
-              <legend className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+              <legend className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
                 Choose a starter pack
               </legend>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -483,12 +473,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
                         <span className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-[var(--rs-ink)]">
                           {pack.name}
                           {pack.badge && (
-                            <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-surface)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--rs-accent-text)]">
+                            <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-surface)] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-accent-text)]">
                               {pack.badge}
                             </span>
                           )}
                         </span>
-                        <span className="mt-0.5 block text-[11px] leading-snug text-[var(--rs-ink-secondary)]">
+                        <span className="mt-0.5 block text-[0.6875rem] leading-snug text-[var(--rs-ink-secondary)]">
                           {pack.tagline}
                         </span>
                       </span>
@@ -551,7 +541,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </div>
 
           <div className="rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-3.5">
-            <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+            <h2 className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
               Help shape Recurring Schedule
             </h2>
             <p className="mt-1 text-xs text-[var(--rs-ink-secondary)]">
@@ -637,10 +627,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   if (isPageMode) {
     return (
       <div className="mobile-page-enter flex min-h-dvh w-full flex-col bg-[var(--rs-canvas)] text-[var(--rs-ink)]">
-        <header
-          className="sticky top-0 z-30 border-b border-[var(--rs-border)] px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-xs"
-          style={{ backgroundColor: 'var(--rs-header-glass)' }}
-        >
+        <header className="sticky top-0 z-30 border-b border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           {headerContent}
         </header>
 
@@ -648,10 +635,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           <div role="region" aria-labelledby={titleId} className="flex flex-1 flex-col">
             <div className="flex-1 px-4 py-4 pb-6">{stepBody}</div>
 
-            <div
-              className="sticky bottom-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xs"
-              style={{ backgroundColor: 'var(--rs-header-glass)' }}
-            >
+            <div className="sticky bottom-0 z-20 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               {footerControls}
             </div>
           </div>
@@ -668,10 +652,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       maxWidthClass="max-w-xl"
     >
       {/* Sticky Top Progress Header */}
-      <div
-        className="sticky top-0 z-10 border-b border-[var(--rs-border)] px-4 py-3.5 backdrop-blur-xs sm:px-6 sm:py-4"
-        style={{ backgroundColor: 'var(--rs-header-glass)' }}
-      >
+      <div className="sticky top-0 z-10 border-b border-[var(--rs-border)] bg-[var(--rs-surface)] px-4 py-3.5 sm:px-6 sm:py-4">
         {headerContent}
       </div>
 
@@ -679,10 +660,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       <div className="p-4 sm:p-6">{stepBody}</div>
 
       {/* Sticky Bottom Footer Controls */}
-      <div
-        className="sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] px-4 py-3 backdrop-blur-xs sm:px-6"
-        style={{ backgroundColor: 'var(--rs-surface-subtle)' }}
-      >
+      <div className="sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-4 py-3 sm:px-6">
         {footerControls}
       </div>
     </NativeDialog>

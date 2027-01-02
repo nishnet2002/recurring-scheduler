@@ -1,16 +1,14 @@
 import React from 'react';
-import { Check, Save, Trash2, X } from 'lucide-react';
+import { Check, Save, Trash2 } from 'lucide-react';
 import {
   CLASS_PALETTE,
   extractClassCode,
   formatCategoryDisplayName,
   getDefaultClassColor,
 } from '../data/seedData';
-import { useIsMobile } from '../hooks/useIsMobile';
 import type { ClassMetadata, TaskDefinition } from '../types/schedule';
 import { CategoryQuickCreate } from './CategoryQuickCreate';
-import { MobilePageShell } from './MobilePageShell';
-import { NativeDialog } from './NativeDialog';
+import { ResponsiveOverlay } from './ResponsiveOverlay';
 
 interface TaskCatalogDrawerProps {
   isOpen: boolean;
@@ -37,10 +35,6 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
   onDeleteCategory,
   asPage,
 }) => {
-  const detectedMobile = useIsMobile();
-  const isPageMode = asPage ?? detectedMobile;
-  const titleId = React.useId();
-
   const [draftClasses, setDraftClasses] = React.useState<ClassMetadata[]>(classes);
   const [deletingClassCode, setDeletingClassCode] = React.useState<string | null>(null);
   const [reassignTargetCode, setReassignTargetCode] = React.useState<string>('');
@@ -142,7 +136,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 pt-6">
-                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
                     {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
                   </span>
                   {canDelete && (
@@ -276,53 +270,22 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
     </div>
   );
 
-  if (isPageMode) {
-    return (
-      <MobilePageShell
-        title="Categories"
-        subtitle={`${distinctClasses.length} ${distinctClasses.length === 1 ? 'category' : 'categories'}`}
-        ariaLabel="Categories"
-        onBack={onClose}
-      >
-        {bodyContent}
-      </MobilePageShell>
-    );
-  }
-
   return (
-    <NativeDialog
+    <ResponsiveOverlay
       isOpen={isOpen}
       onClose={onClose}
-      ariaLabelledBy={titleId}
       variant="drawer"
+      title={`Categories (${distinctClasses.length})`}
+      subtitle="Group tasks by color across every calendar view."
+      mobileTitle="Categories"
+      mobileSubtitle={`${distinctClasses.length} ${distinctClasses.length === 1 ? 'category' : 'categories'}`}
+      ariaLabel="Categories"
+      closeButtonLabel="Close Categories"
       maxWidthClass="max-w-2xl"
+      noMobileCard
+      asPage={asPage}
     >
-      <div className="flex h-dvh flex-col bg-[var(--rs-surface)]">
-        {/* Drawer Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-[var(--rs-border)] px-5 py-4">
-          <div>
-            <h1 id={titleId} className="text-lg font-semibold text-[var(--rs-ink)]">
-              Categories ({distinctClasses.length})
-            </h1>
-            <p className="text-xs text-[var(--rs-ink-muted)]">
-              Group tasks by color across every calendar view.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rs-btn-ghost cursor-pointer rounded-lg p-2"
-            aria-label="Close Categories"
-          >
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-
-        {/* Drawer Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
-          {bodyContent}
-        </div>
-      </div>
-    </NativeDialog>
+      {bodyContent}
+    </ResponsiveOverlay>
   );
 };

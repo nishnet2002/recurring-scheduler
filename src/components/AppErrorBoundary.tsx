@@ -86,7 +86,7 @@ export class AppErrorBoundary extends React.Component<
           </div>
 
           {this.state.errorMessage && (
-            <pre className="max-h-24 overflow-auto rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-2.5 font-mono text-[11px] text-[var(--rs-ink-secondary)]">
+            <pre className="max-h-24 overflow-auto rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] p-2.5 font-mono text-[0.6875rem] text-[var(--rs-ink-secondary)]">
               {this.state.errorMessage}
             </pre>
           )}
