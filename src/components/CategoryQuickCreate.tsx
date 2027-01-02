@@ -9,14 +9,14 @@ import {
 } from '../utils/textSafety';
 
 const COLOR_LABELS: Record<string, string> = {
-  '#4F46E5': 'Indigo',
-  '#0F766E': 'Teal',
+  '#2F6F5E': 'Pine',
+  '#3B6B8C': 'Slate Blue',
+  '#A65D3B': 'Terracotta',
+  '#6B7B3A': 'Olive',
+  '#8A5A44': 'Umber',
+  '#2B7A78': 'Sea Teal',
   '#B45309': 'Amber',
-  '#BE185D': 'Pink',
-  '#1D4ED8': 'Blue',
-  '#6D28D9': 'Violet',
-  '#047857': 'Emerald',
-  '#B91C1C': 'Red',
+  '#52606D': 'Stone',
 };
 
 interface CategoryQuickCreateProps {

@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   Sparkles,
   Tag,
-  X,
 } from 'lucide-react';
 import {
   GITHUB_BUG_REPORT_URL,
@@ -139,7 +138,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
 
   const stepSubtitles = [
     'Plan a full 365-day calendar of repeating routines without piling up heavy days.',
-    'Everything revolves around short task codes, effort points, and four focused views.',
+    'Everything revolves around categories, effort points, and two focused views.',
     'Choose your week start, comfort pace, and starting workspace. You can adjust anytime.',
     'Your data stays right in this browser—no sign-up, subscription, or cloud tracking.',
   ];
@@ -156,23 +155,13 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onSkip}
-            className="rs-btn-ghost cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold"
-          >
-            Skip tour
-          </button>
-          <button
-            type="button"
-            onClick={onSkip}
-            aria-label="Close onboarding tour"
-            className="rs-btn-ghost inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg p-1.5"
-          >
-            <X className="h-4.5 w-4.5" aria-hidden="true" />
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={onSkip}
+          className="rs-btn-ghost min-h-10 shrink-0 cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold"
+        >
+          Skip tour
+        </button>
       </div>
 
       {/* Clickable Step Progress Bar */}
@@ -422,7 +411,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             </legend>
             <div className="grid grid-cols-3 gap-2">
               {PACE_PRESETS.map((preset) => {
-                const active = dailyTarget === preset.daily;
+                const active =
+                  dailyTarget === preset.daily && weeklyTarget === preset.weekly;
                 return (
                   <button
                     key={preset.id}

@@ -1606,4 +1606,12 @@
       animation: rs-hydrate-fade 160ms ease-out;
     }
   }
+
+  .rs-scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .rs-scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
 }

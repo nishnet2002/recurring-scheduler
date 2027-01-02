@@ -10,14 +10,14 @@ import { getTodayISO } from '../utils/dates';
 import { formatNthWeekdayRule } from '../utils/weekdayRules';
 
 export const CLASS_PALETTE = [
-  '#4F46E5', // Indigo 600 (6.3:1)
-  '#0F766E', // Teal 700 (5.4:1)
-  '#B45309', // Amber 700 (5.0:1)
-  '#BE185D', // Pink 700 (6.1:1)
-  '#1D4ED8', // Blue 700 (6.7:1)
-  '#6D28D9', // Violet 700 (7.6:1)
-  '#047857', // Emerald 700 (5.5:1)
-  '#B91C1C', // Red 700 (6.5:1)
+  '#2F6F5E', // Pine (5.9:1)
+  '#3B6B8C', // Slate Blue (5.7:1)
+  '#A65D3B', // Terracotta (4.9:1)
+  '#6B7B3A', // Olive (4.7:1)
+  '#8A5A44', // Umber (5.8:1)
+  '#2B7A78', // Sea Teal (5.1:1)
+  '#B45309', // Amber (5.0:1)
+  '#52606D', // Stone (6.5:1)
 ] as const;
 
 export function extractClassCode(taskCode: string): string {
@@ -73,8 +73,8 @@ export function generateClassCodeFromName(
 }
 
 export function getDefaultClassColor(classCode: string): string {
-  if (classCode === '1') return '#4F46E5';
-  if (classCode === '2') return '#0F766E';
+  if (classCode === '1') return '#2F6F5E';
+  if (classCode === '2') return '#3B6B8C';
   let hash = 0;
   for (let i = 0; i < classCode.length; i++) {
     hash = (hash * 31 + classCode.charCodeAt(i)) >>> 0;
@@ -200,15 +200,15 @@ export function createSeedClasses(): ClassMetadata[] {
   return [
     {
       classCode: '1',
-      name: 'Category 1 — Primary Periodic',
-      colorHex: '#4F46E5',
-      description: 'Deep periodic 4-week inspections and maintenance routines.',
+      name: 'Home & Maintenance',
+      colorHex: '#2F6F5E',
+      description: 'Deep periodic 4-week inspections and home maintenance routines.',
     },
     {
       classCode: '2',
-      name: 'Category 2 — Operational Cadence',
-      colorHex: '#0F766E',
-      description: 'Frequent multi-day and weekly recurring checks.',
+      name: 'Daily & Weekly Habits',
+      colorHex: '#3B6B8C',
+      description: 'Frequent multi-day, weekly, and recurring household checks.',
     },
   ];
 }
@@ -226,26 +226,30 @@ export function createSeedSettings(startDate = getTodayISO()): ScheduleSettings 
 export function createSeedTasks(startDate = getTodayISO()): TaskDefinition[] {
   const now = new Date().toISOString();
 
-  const fourWeekIds = [
-    '1A1',
-    '1B1',
-    '1B2',
-    '1C2',
-    '1D4',
-    '1E1',
-    '1E2',
-    '1E3',
-    '1E4',
-    '2CA',
-    '2CB',
+  const fourWeekSeeds: readonly { id: string; label: string }[] = [
+    { id: '1A1', label: 'Replace HVAC Air Filter' },
+    { id: '1B1', label: 'Clean Dishwasher Filter' },
+    { id: '1B2', label: 'Descale Coffee Maker' },
+    { id: '1C2', label: 'Test Smoke & CO Alarms' },
+    { id: '1D4', label: 'Vacuum Fridge Coils' },
+    { id: '1E1', label: 'Deep Clean Bathroom Tile' },
+    { id: '1E2', label: 'Wipe Kitchen Cabinets' },
+    { id: '1E3', label: 'Wash Window Tracks' },
+    { id: '1E4', label: 'Refresh Pantry Inventory' },
+    { id: '2CA', label: 'Review Monthly Budget' },
+    { id: '2CB', label: 'Run Cloud Photo Backup' },
   ];
 
-  const weeklyIds = ['2B', '2DA', '2DB'];
+  const weeklySeeds: readonly { id: string; label: string }[] = [
+    { id: '2B', label: 'Vacuum High-Traffic Floors' },
+    { id: '2DA', label: 'Wash Bedding & Towels' },
+    { id: '2DB', label: 'Tidy Desk & Inbox Zero' },
+  ];
 
-  const fourWeekTasks: TaskDefinition[] = fourWeekIds.map((id) => ({
+  const fourWeekTasks: TaskDefinition[] = fourWeekSeeds.map(({ id, label }) => ({
     id,
     classCode: extractClassCode(id),
-    label: `Task ${id}`,
+    label,
     notes: 'Every 4 weeks recurring task (click Edit to customize label & details).',
     cadenceType: 'every_4_weeks',
     intervalDays: 28,
@@ -256,10 +260,10 @@ export function createSeedTasks(startDate = getTodayISO()): TaskDefinition[] {
     createdAt: now,
   }));
 
-  const weeklyTasks: TaskDefinition[] = weeklyIds.map((id) => ({
+  const weeklyTasks: TaskDefinition[] = weeklySeeds.map(({ id, label }) => ({
     id,
     classCode: extractClassCode(id),
-    label: `Task ${id}`,
+    label,
     notes: 'Weekly recurring task.',
     cadenceType: 'weekly',
     intervalDays: 7,
@@ -273,7 +277,7 @@ export function createSeedTasks(startDate = getTodayISO()): TaskDefinition[] {
   const twoDayTask: TaskDefinition = {
     id: '2A',
     classCode: extractClassCode('2A'),
-    label: 'Task 2A',
+    label: 'Water Indoor Plants',
     notes: 'Every 2 days recurring task.',
     cadenceType: 'every_n_days',
     intervalDays: 2,

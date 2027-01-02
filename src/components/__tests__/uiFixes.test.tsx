@@ -87,12 +87,12 @@ describe('UI fixes regression checks', () => {
     expect(html).not.toContain('order-1');
     expect(html).toContain('overflow-hidden rounded-lg');
     // Today (2026-12-17) shows Done, Move, Skip inline
-    expect(html).toContain('aria-label="Mark Task 2A done on 2026-12-17"');
-    expect(html).toContain('aria-label="Move Task 2A from 2026-12-17"');
-    expect(html).toContain('aria-label="Skip Task 2A on 2026-12-17"');
+    expect(html).toContain('aria-label="Mark Water Indoor Plants done on 2026-12-17"');
+    expect(html).toContain('aria-label="Move Water Indoor Plants from 2026-12-17"');
+    expect(html).toContain('aria-label="Skip Water Indoor Plants on 2026-12-17"');
     // Future (2026-12-18) shows Move + Pin inline instead of Done/ellipsis menu
-    expect(html).toContain('aria-label="Move Task 1E1 from 2026-12-18"');
-    expect(html).toContain('aria-label="Pin Task 1E1 on 2026-12-18"');
+    expect(html).toContain('aria-label="Move Deep Clean Bathroom Tile from 2026-12-18"');
+    expect(html).toContain('aria-label="Pin Deep Clean Bathroom Tile on 2026-12-18"');
     expect(html).not.toContain('aria-label="More actions for 2A"');
     expect(html).not.toContain('aria-label="More actions for 1E1"');
   });
@@ -114,7 +114,7 @@ describe('UI fixes regression checks', () => {
     expect(html).toContain('Week 1');
     expect(html).toContain('Week 5');
     expect(html).toContain('data-month-task-row="true"');
-    expect(html).toContain('aria-label="Open Task 2A (2A) on 2026-12-17"');
+    expect(html).toContain('aria-label="Open Water Indoor Plants (2A) on 2026-12-17"');
     expect(html).not.toContain('aria-label="More actions for 2A"');
   });
 
@@ -185,7 +185,7 @@ describe('UI fixes regression checks', () => {
 
     expect(addHtml).toContain('Task Name');
     expect(addHtml).toContain('aria-label="Task category"');
-    expect(addHtml).toContain('Category 1');
+    expect(addHtml).toContain('Home &amp; Maintenance');
     expect(addHtml).toContain('Short Code');
     expect(addHtml).toContain('Allowed days');
     expect(addHtml).toContain('Any day');
@@ -393,7 +393,7 @@ describe('UI fixes regression checks', () => {
     expect(catalogHtml).toContain('Categories (2)');
     expect(catalogHtml).toContain('Save Categories');
     expect(catalogHtml).not.toContain('Tasks &amp; Categories');
-    expect(catalogHtml).not.toContain('title="View history for Task 2A"');
+    expect(catalogHtml).not.toContain('title="View history for Water Indoor Plants"');
     expect(catalogHtml).not.toContain('>Edit</button>');
     expect(catalogHtml).not.toContain('>History</button>');
   });
@@ -688,7 +688,7 @@ describe('UI fixes regression checks', () => {
       />,
     );
     expect(html).toContain('Save Task');
-    expect(html).toContain('value="Task 2A"');
+    expect(html).toContain('value="Water Indoor Plants"');
     expect(html).toContain('Delete');
   });
 

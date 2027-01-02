@@ -129,7 +129,7 @@ export const STARTER_PACKS: StarterPack[] = [
       {
         classCode: 'P',
         name: 'Personal & Admin',
-        colorHex: '#4F46E5',
+        colorHex: '#3B6B8C',
         description: 'Finances, backups, personal routines, and weekly resets.',
       },
     ],
@@ -257,7 +257,7 @@ export const STARTER_PACKS: StarterPack[] = [
       {
         classCode: 'D',
         name: 'DevOps & Ops',
-        colorHex: '#6D28D9',
+        colorHex: '#52606D',
         description: 'Reliability, security, backups, and infrastructure hygiene.',
       },
     ],

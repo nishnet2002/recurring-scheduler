@@ -321,7 +321,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
               autoComplete="off"
               value={syncPassphrase}
               onChange={(e) => setSyncPassphrase(e.target.value)}
-              placeholder="Leave blank for plain compressed code"
+              placeholder="Optional passphrase"
               className="rs-input mt-1 w-full rounded-lg px-2.5 py-1.5 text-base sm:text-xs"
             />
           </div>
@@ -430,7 +430,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
               setIncomingCode(e.target.value);
               setConfirmReplaceCode(false);
             }}
-            placeholder="RS4Q.... or RS4F.... or RS4E...."
+            placeholder="Paste RS4 code"
             className="rs-input w-full rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[11px]"
           />
           {incomingCode.trim().startsWith('RS4E.') && (
@@ -601,7 +601,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                 autoComplete="off"
                 value={backupPassphrase}
                 onChange={(e) => setBackupPassphrase(e.target.value)}
-                placeholder="At least 4 characters"
+                placeholder="Min. 4 characters"
                 className="rs-input mt-1 w-full rounded-lg px-2.5 py-1.5 text-base sm:text-xs"
               />
             </div>
@@ -664,7 +664,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                     type="text"
                     value={driveClientId}
                     onChange={(e) => setDriveClientId(e.target.value)}
-                    placeholder="123456-abc.apps.googleusercontent.com"
+                    placeholder="OAuth Web Client ID"
                     className="rs-input mt-1 w-full rounded-lg px-2.5 py-1.5 font-mono text-base sm:text-[11px]"
                   />
                 </div>
@@ -673,7 +673,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
                   disabled={
                     driveBusy ||
                     !driveClientId.trim() ||
-                    backupPassphrase.trim().length < 4
+                    graphemeLength(backupPassphrase.trim()) < 4
                   }
                   onClick={() => void handleDriveSync()}
                   className="rs-btn-primary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
