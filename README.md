@@ -34,7 +34,7 @@ Most to-do apps let recurring tasks pile up on the same day or silently drift ou
 - **100% Local Storage (IndexedDB / Dexie v4)**: Everything stays on your device with automatic `navigator.storage.persist()` protection, >1-year historical archiving, and live multi-tab sync (`BroadcastChannel`).
 - **Zero-Server Sync & Automated Backups**: Transfer between devices with compressed **QR & Sync Codes** (`RS4Q.`/`RS4F.`/`RS4E.`), link a local JSON file via the **File System Access API** for debounced auto-backups, create **AES-256-GCM passphrase-encrypted backups**, or optionally connect your own OAuth Client ID for encrypted **Google Drive AppData** sync with timestamp-based conflict merging.
 - **Versioned JSON Backups & Schema Migrations**: Strictly validated JSON Export/Import includes archived history, surfaces a backup-health badge after `20+` unsaved changes, stamps app & schema versions, automatically migrates older backups (`v1 → v2 → v3 → v4`), and guards against importing newer schemas into stale tabs.
-- **Offline PWA & Live Build Info**: Cached for offline use via a Workbox service worker with a one-click update banner, a live build version badge (`v1.4.0 · <sha>`) across Footer / About Us / Settings, a manual **Check for updates** control, 20-step Undo, and a crash-safe **Emergency JSON Backup** boundary.
+- **Offline PWA & Live Build Info**: Cached for offline use via a Workbox service worker with a one-click update banner, a live build version badge (`v<version> · <sha>`) across Footer / About Us / Settings, a manual **Check for updates** control, 20-step Undo, and a crash-safe **Emergency JSON Backup** boundary.
 
 > [!NOTE]
 > **Where is my data stored?**
@@ -137,8 +137,10 @@ recurring-scheduler/
 
 ## CI/CD & Deployment
 
-- **Pull Request CI** ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)): Runs `typecheck`, `lint`, `test`, `build`, and Playwright E2E + Light/Dark accessibility checks on every pull request and push to `main`.
-- **GitHub Pages Deployment** ([`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml)): Automatically validates, builds, and deploys `dist/` to <https://nishnet2002.github.io/recurring-scheduler/> whenever changes land on `main`.
+- **Pull Request CI** ([`.github/workflows/ci.yml`](./.github/workflows/ci.yml)): Runs version/changelog validation, `typecheck`, `lint`, tiered design checks, unit tests, production `build`, and Playwright E2E + Light/Dark accessibility checks on every pull request and push to `main`.
+- **GitHub Pages Deployment** ([`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml)): Automatically validates version metadata, builds `dist/`, and deploys continuously to <https://nishnet2002.github.io/recurring-scheduler/> whenever changes land on `main`.
+- **Automated Releases** ([`.github/workflows/release.yml`](./.github/workflows/release.yml)): When `package.json` advances on `main`, automatically tags `vX.Y.Z` and publishes a GitHub Release using notes extracted from [`CHANGELOG.md`](./CHANGELOG.md).
+- **Workflow & Versioning Policy**: See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the GitHub Flow branching model, SemVer rules, and decoupled storage schema versioning.
 
 ---
 
