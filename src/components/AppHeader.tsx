@@ -158,7 +158,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                   : 'Nothing to undo'
               }
               aria-label="Undo last change"
-              className="rs-btn-secondary hidden min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 sm:inline-flex sm:min-h-9 sm:min-w-0 sm:px-3 sm:py-2"
+              className={`rs-btn-secondary min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40 sm:inline-flex sm:min-h-9 sm:min-w-0 sm:px-3 sm:py-2 ${
+                undoCount > 0 ? 'inline-flex' : 'hidden'
+              }`}
             >
               <Undo2 className="h-4 w-4" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">Undo</span>

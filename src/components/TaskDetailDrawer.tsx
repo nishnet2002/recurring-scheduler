@@ -99,6 +99,8 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     () => (history && history.totalCompleted === 0 ? 'upcoming' : 'completed'),
   );
   const [isEditing, setIsEditing] = React.useState(false);
+  const [isEditDirty, setIsEditDirty] = React.useState(false);
+  const [confirmDiscardEdit, setConfirmDiscardEdit] = React.useState(false);
   const [editingNoteOccId, setEditingNoteOccId] = React.useState<string | null>(null);
   const [noteDraft, setNoteDraft] = React.useState('');
   const desktopScrollRef = React.useRef<HTMLDivElement | null>(null);
@@ -110,9 +112,22 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   React.useEffect(() => {
     setHistoryTab(initialCompletedCountRef.current === 0 ? 'upcoming' : 'completed');
     setIsEditing(false);
+    setIsEditDirty(false);
+    setConfirmDiscardEdit(false);
     setEditingNoteOccId(null);
     setNoteDraft('');
   }, [task?.id]);
+
+  const requestExitEdit = (thenClose = false) => {
+    if (isEditDirty) {
+      setConfirmDiscardEdit(true);
+      return;
+    }
+    setIsEditing(false);
+    setIsEditDirty(false);
+    setConfirmDiscardEdit(false);
+    if (thenClose) onClose();
+  };
 
   React.useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -878,27 +893,64 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     </>
   );
 
+  const discardPrompt = confirmDiscardEdit ? (
+    <div
+      role="alert"
+      className="mb-3 flex flex-col gap-2 rounded-xl border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] p-3 text-xs text-[var(--rs-ink)] sm:flex-row sm:items-center sm:justify-between"
+    >
+      <p className="font-semibold">Discard unsaved changes?</p>
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setConfirmDiscardEdit(false)}
+          className="rs-btn-secondary min-h-9 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+        >
+          Keep Editing
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setConfirmDiscardEdit(false);
+            setIsEditDirty(false);
+            setIsEditing(false);
+          }}
+          className="rs-btn-danger min-h-9 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold"
+        >
+          Discard
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   const editFormContent = onSaveTask ? (
-    <TaskEditForm
-      task={task}
-      tasks={tasks ?? [task]}
-      classes={classes ?? (classMeta ? [classMeta] : [])}
-      onSave={(updated, rebalance) => {
-        onSaveTask(updated, rebalance);
-        setIsEditing(false);
-      }}
-      onCancel={() => setIsEditing(false)}
-      onDelete={
-        onDeleteTask
-          ? (taskId) => {
-              onDeleteTask(taskId);
-              setIsEditing(false);
-              onClose();
-            }
-          : undefined
-      }
-      onCreateCategory={onCreateCategory}
-    />
+    <>
+      {discardPrompt}
+      <TaskEditForm
+        task={task}
+        tasks={tasks ?? [task]}
+        classes={classes ?? (classMeta ? [classMeta] : [])}
+        onDirtyChange={setIsEditDirty}
+        onSave={(updated, rebalance) => {
+          onSaveTask(updated, rebalance);
+          setIsEditDirty(false);
+          setConfirmDiscardEdit(false);
+          setIsEditing(false);
+        }}
+        onCancel={() => requestExitEdit(false)}
+        onDelete={
+          onDeleteTask
+            ? (taskId) => {
+                onDeleteTask(taskId);
+                setIsEditDirty(false);
+                setConfirmDiscardEdit(false);
+                setIsEditing(false);
+                onClose();
+              }
+            : undefined
+        }
+        onCreateCategory={onCreateCategory}
+      />
+    </>
   ) : null;
 
   if (isPageMode) {
@@ -918,7 +970,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           ) : undefined
         }
         ariaLabel={`Task details for ${task.label} (${task.id})`}
-        onBack={isEditing ? () => setIsEditing(false) : onClose}
+        onBack={isEditing ? () => requestExitEdit(false) : onClose}
         noPadding={!isEditing}
       >
         {isEditing && editFormContent ? (
@@ -941,7 +993,12 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                 {quickActions}
               </div>
             )}
-            <div className="sticky top-14 z-20">{tabsBar}</div>
+            <div
+              className="sticky z-20"
+              style={{ top: 'var(--rs-mobile-header-h, calc(3.5rem + env(safe-area-inset-top, 0px)))' }}
+            >
+              {tabsBar}
+            </div>
             <div
               id={`${tabsIdPrefix}-panel`}
               role="tabpanel"
@@ -959,8 +1016,9 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   return (
     <NativeDialog
       isOpen
-      onClose={onClose}
+      onClose={isEditing ? () => requestExitEdit(true) : onClose}
       ariaLabelledBy={titleId}
+      closedBy={isEditing && isEditDirty ? 'none' : 'any'}
       variant="drawer"
       maxWidthClass="max-w-lg"
     >
@@ -990,7 +1048,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={isEditing ? () => requestExitEdit(true) : onClose}
               className="rs-btn-ghost cursor-pointer rounded-lg p-2"
               aria-label="Close task details"
             >

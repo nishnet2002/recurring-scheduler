@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { formatShortDate, formatWeekdayShort } from '../utils/dates';
 import type { PeriodSnapshotMetrics } from '../utils/taskHistory';
 
@@ -8,25 +9,24 @@ interface PeriodSnapshotStripProps {
 }
 
 /**
- * Single hairline-divided telemetry rail summarizing the active week or month
- * without nested mini-card clutter.
+ * Single hairline-divided telemetry rail summarizing the active week or month.
+ * Collapses behind a compact Summary toggle on mobile while staying expanded on sm+.
  */
 export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
   mode,
   metrics,
 }) => {
+  const [mobileExpanded, setMobileExpanded] = React.useState(false);
+  const detailsId = React.useId();
   const periodLabel = mode === 'week' ? 'Week' : 'Month';
   const peakLabel = metrics.peakDayDate
     ? `${metrics.peakDayPoints} pts · ${formatWeekdayShort(metrics.peakDayDate)} ${formatShortDate(metrics.peakDayDate)}`
     : '—';
 
-  return (
-    <section
-      aria-label={`${periodLabel} snapshot metrics`}
-      className="grid grid-cols-2 gap-x-4 gap-y-2.5 border-t border-[var(--rs-border)] pt-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-0 lg:divide-x lg:divide-[var(--rs-border)]"
-    >
+  const metricsGrid = (
+    <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3 lg:grid-cols-6 lg:gap-0 lg:divide-x lg:divide-[var(--rs-border)]">
       <div className="lg:pr-4">
-        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
+        <div className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
           Completion
         </div>
         <div className="tabular-nums mt-0.5 text-sm font-semibold leading-snug text-[var(--rs-ink)]">
@@ -38,7 +38,7 @@ export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
       </div>
 
       <div className="lg:px-4">
-        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
+        <div className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
           Remaining pts
         </div>
         <div className="tabular-nums mt-0.5 text-sm font-semibold leading-snug text-[var(--rs-ink)]">
@@ -50,7 +50,7 @@ export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
       </div>
 
       <div className="lg:px-4">
-        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
+        <div className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
           Overdue
         </div>
         <div
@@ -63,7 +63,7 @@ export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
       </div>
 
       <div className="lg:px-4">
-        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
+        <div className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
           Skipped
         </div>
         <div className="tabular-nums mt-0.5 text-sm font-semibold leading-snug text-[var(--rs-ink)]">
@@ -72,7 +72,7 @@ export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
       </div>
 
       <div className="lg:px-4">
-        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
+        <div className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
           4W / monthly
         </div>
         <div className="tabular-nums mt-0.5 text-sm font-semibold leading-snug text-[var(--rs-periodic-ink)]">
@@ -82,7 +82,7 @@ export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
       </div>
 
       <div className="lg:pl-4">
-        <div className="text-[11px] font-medium text-[var(--rs-ink-muted)]">
+        <div className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
           Peak day
         </div>
         <div
@@ -91,6 +91,44 @@ export const PeriodSnapshotStrip: React.FC<PeriodSnapshotStripProps> = ({
         >
           {peakLabel}
         </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <section
+      aria-label={`${periodLabel} snapshot metrics`}
+      className="border-t border-[var(--rs-border)] pt-2.5 sm:pt-3"
+    >
+      {/* Mobile compact summary row + expandable toggle */}
+      <div className="flex items-center justify-between gap-2 sm:hidden">
+        <p className="tabular-nums text-xs font-medium text-[var(--rs-ink-secondary)]">
+          <strong className="text-[var(--rs-success-ink)]">{metrics.completed}</strong> done ·{' '}
+          <strong className="text-[var(--rs-ink)]">{metrics.remainingPoints}</strong> pts left
+          {metrics.overdue > 0 && (
+            <>
+              {' '}· <strong className="text-[var(--rs-danger-ink)]">{metrics.overdue}</strong> due
+            </>
+          )}
+        </p>
+        <button
+          type="button"
+          aria-expanded={mobileExpanded}
+          aria-controls={detailsId}
+          onClick={() => setMobileExpanded((v) => !v)}
+          className="rs-btn-ghost inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--rs-accent-text)]"
+        >
+          <span>Summary</span>
+          {mobileExpanded ? (
+            <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+
+      <div id={detailsId} className={mobileExpanded ? 'mt-2.5 block' : 'hidden sm:block'}>
+        {metricsGrid}
       </div>
     </section>
   );

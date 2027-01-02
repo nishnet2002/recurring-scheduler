@@ -1463,7 +1463,7 @@
   }
 
   .rs-week-action-label {
-    display: none;
+    display: inline;
   }
 
   @container (min-width: 240px) {
@@ -1478,10 +1478,6 @@
 
     .rs-week-title {
       font-size: 1rem;
-    }
-
-    .rs-week-action-label {
-      display: inline;
     }
   }
 

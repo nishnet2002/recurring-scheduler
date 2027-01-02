@@ -22,6 +22,7 @@ interface YearHeatmapProps {
   settings: ScheduleSettings;
   selectedWeekStart: string;
   onSelectWeek: (weekStart: string) => void;
+  filterControls?: React.ReactNode;
 }
 
 const MONTH_ABBR = [
@@ -45,6 +46,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
   settings,
   selectedWeekStart,
   onSelectWeek,
+  filterControls,
 }) => {
   const taskMap = React.useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
 
@@ -127,7 +129,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
             your {settings.dailyCapacityPoints}-point daily target.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[var(--rs-ink-secondary)]">
+        <div className="flex flex-wrap items-center gap-2.5 text-[0.6875rem] text-[var(--rs-ink-secondary)]">
           <span className="font-semibold text-[var(--rs-ink)]">Load scale:</span>
           {[
             { label: 'Free', token: 'var(--rs-heat-0)' },
@@ -147,6 +149,12 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
           ))}
         </div>
       </div>
+
+      {filterControls && (
+        <div className="mb-3.5 border-t border-[var(--rs-border)] pt-3">
+          {filterControls}
+        </div>
+      )}
 
       <div className="snap-x snap-proximity overflow-x-auto overscroll-x-contain pb-1">
         <div className="inline-flex items-start gap-2">

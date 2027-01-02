@@ -473,7 +473,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                               onClick={() => onToggleComplete(occ)}
                               className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
                               title="Reopen task"
-                              aria-label={`Undo ${task.id} on ${dateIso}`}
+                              aria-label={`Undo ${task.label} on ${dateIso}`}
                             >
                               <RotateCcw className="h-3 w-3" aria-hidden="true" />
                               Undo
@@ -495,22 +495,22 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                       )}
 
                       {occ.status === 'pending' && (
-                        <div className="mt-2.5 flex min-w-0 items-center justify-between gap-1 border-t border-[var(--rs-border)] pt-2">
+                        <div className="mt-2.5 flex min-w-0 flex-wrap items-center justify-between gap-1 border-t border-[var(--rs-border)] pt-2">
                           {isFuture ? (
                             <>
                               {interactive && onOpenMoveModal ? (
                                 <button
                                   type="button"
                                   onClick={() => onOpenMoveModal(occ)}
-                                  className="rs-btn-secondary inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold sm:min-h-9"
+                                  className="rs-btn-secondary inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold sm:min-h-9"
                                   title="Move task to another date"
-                                  aria-label={`Move ${task.id} from ${dateIso}`}
+                                  aria-label={`Move ${task.label} from ${dateIso}`}
                                 >
                                   <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                                   <span>Move</span>
                                 </button>
                               ) : (
-                                <span className="rs-btn-secondary inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold sm:min-h-9">
+                                <span className="rs-btn-secondary inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold sm:min-h-9">
                                   <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                                   <span>Move</span>
                                 </span>
@@ -530,7 +530,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                                       ? 'Unpin from date (allow rebalancing)'
                                       : 'Pin to date (freeze during rebalancing)'
                                   }
-                                  aria-label={`${occ.isPinned ? 'Unpin' : 'Pin'} ${task.id} on ${dateIso}`}
+                                  aria-label={`${occ.isPinned ? 'Unpin' : 'Pin'} ${task.label} on ${dateIso}`}
                                 >
                                   {occ.isPinned ? (
                                     <Lock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -566,34 +566,34 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onToggleComplete(occ)}
-                                  className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)] sm:min-h-9"
+                                  className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2 py-1 text-xs font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)] sm:min-h-9"
                                   title="Mark done"
-                                  aria-label={`Mark ${task.id} done on ${dateIso}`}
+                                  aria-label={`Mark ${task.label} done on ${dateIso}`}
                                 >
                                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                                   <span>Done</span>
                                 </button>
                               ) : (
-                                <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--rs-success-ink)] sm:min-h-9">
+                                <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2 py-1 text-xs font-semibold text-[var(--rs-success-ink)] sm:min-h-9">
                                   <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                                   <span>Done</span>
                                 </span>
                               )}
 
-                              <div className="flex items-center gap-1">
+                              <div className="flex flex-wrap items-center gap-1">
                                 {interactive && onOpenMoveModal ? (
                                   <button
                                     type="button"
                                     onClick={() => onOpenMoveModal(occ)}
-                                    className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)] sm:min-h-9"
+                                    className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-surface-subtle)] hover:text-[var(--rs-ink)] sm:min-h-9"
                                     title="Move task to another date"
-                                    aria-label={`Move ${task.id} from ${dateIso}`}
+                                    aria-label={`Move ${task.label} from ${dateIso}`}
                                   >
                                     <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                                     <span className="rs-week-action-label">Move</span>
                                   </button>
                                 ) : (
-                                  <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] sm:min-h-9">
+                                  <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] sm:min-h-9">
                                     <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
                                     <span className="rs-week-action-label">Move</span>
                                   </span>
@@ -603,15 +603,15 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => onRequestSkip(occ)}
-                                    className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-warning-bg)] hover:text-[var(--rs-warning-ink)] sm:min-h-9"
+                                    className="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] hover:bg-[var(--rs-warning-bg)] hover:text-[var(--rs-warning-ink)] sm:min-h-9"
                                     title="Skip this task and adjust the schedule"
-                                    aria-label={`Skip ${task.id} on ${dateIso}`}
+                                    aria-label={`Skip ${task.label} on ${dateIso}`}
                                   >
                                     <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
                                     <span className="rs-week-action-label">Skip</span>
                                   </button>
                                 ) : (
-                                  <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] sm:min-h-9">
+                                  <span className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-xs font-semibold text-[var(--rs-ink-secondary)] sm:min-h-9">
                                     <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
                                     <span className="rs-week-action-label">Skip</span>
                                   </span>

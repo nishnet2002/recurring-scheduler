@@ -28,8 +28,8 @@ interface MoveMiniCalendarProps {
   todayIso: string;
 }
 
-const WEEKDAY_HEADERS_MON = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const WEEKDAY_HEADERS_SUN = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const WEEKDAY_HEADERS_MON = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const WEEKDAY_HEADERS_SUN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 type DayStatus = 'out' | 'current' | 'past' | 'disallowed' | 'conflict' | 'busy' | 'optimal';
 

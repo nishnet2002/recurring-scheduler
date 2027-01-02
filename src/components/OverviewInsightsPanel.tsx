@@ -267,35 +267,60 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
             <span className="text-[11px] text-[var(--rs-ink-muted)]">Last 6 months</span>
           </figcaption>
 
-          <div
-            className="mt-4 grid h-40 grid-cols-6 items-end gap-2.5"
-            aria-hidden="true"
-          >
-            {trends.months.map((m) => (
-              <div key={m.monthKey} className="flex h-full flex-col items-center justify-end gap-1.5">
-                <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-secondary)]">
-                  {m.totalDue > 0 ? `${m.ratePct}%` : '—'}
-                </span>
-                <div className="flex h-24 w-full items-end rounded-md bg-[var(--rs-surface-subtle)] p-0.5">
+          {(() => {
+            const hasMonthlyHistory = trends.months.some((m) => m.totalDue > 0);
+            const activeMonths = trends.months.filter((m) => m.totalDue > 0);
+            const latestMonth = activeMonths.at(-1);
+            const summaryText = hasMonthlyHistory && latestMonth
+              ? `Monthly completion consistency across ${activeMonths.length} active months. Latest month (${latestMonth.label}): ${latestMonth.ratePct}% (${latestMonth.completed} completed, ${latestMonth.skipped} skipped, ${latestMonth.overdue} overdue).`
+              : 'No completion history recorded yet. Complete or skip scheduled tasks to populate monthly consistency.';
+            return (
+              <>
+                <p className="sr-only">{summaryText}</p>
+                {!hasMonthlyHistory ? (
+                  <div className="mt-4 flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] px-4 text-center">
+                    <BarChart3 className="h-5 w-5 text-[var(--rs-ink-muted)]" aria-hidden="true" />
+                    <p className="mt-2 text-xs font-semibold text-[var(--rs-ink)]">
+                      No completion history yet
+                    </p>
+                    <p className="mt-0.5 max-w-xs text-[0.6875rem] text-[var(--rs-ink-muted)]">
+                      Check off tasks in Today or Plan and your monthly consistency bars will appear here automatically.
+                    </p>
+                  </div>
+                ) : (
                   <div
-                    className="w-full rounded-[4px] transition-all"
-                    style={{
-                      height: `${m.totalDue > 0 ? Math.max(8, m.ratePct) : 4}%`,
-                      backgroundColor:
-                        m.totalDue === 0
-                          ? 'var(--rs-border-strong)'
-                          : m.ratePct >= 80
-                            ? 'var(--rs-load-light-fill)'
-                            : m.ratePct >= 50
-                              ? 'var(--rs-load-balanced-fill)'
-                              : 'var(--rs-load-elevated-fill)',
-                    }}
-                  />
-                </div>
-                <span className="text-[11px] font-medium text-[var(--rs-ink-muted)]">{m.label}</span>
-              </div>
-            ))}
-          </div>
+                    className="mt-4 grid h-40 grid-cols-6 items-end gap-2.5"
+                    aria-hidden="true"
+                  >
+                    {trends.months.map((m) => (
+                      <div key={m.monthKey} className="flex h-full flex-col items-center justify-end gap-1.5">
+                        <span className="tabular-nums text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
+                          {m.totalDue > 0 ? `${m.ratePct}%` : '—'}
+                        </span>
+                        <div className="flex h-24 w-full items-end rounded-md bg-[var(--rs-surface-subtle)] p-0.5">
+                          <div
+                            className="w-full rounded-[4px] transition-all"
+                            style={{
+                              height: `${m.totalDue > 0 ? Math.max(8, m.ratePct) : 4}%`,
+                              backgroundColor:
+                                m.totalDue === 0
+                                  ? 'var(--rs-border-strong)'
+                                  : m.ratePct >= 80
+                                    ? 'var(--rs-load-light-fill)'
+                                    : m.ratePct >= 50
+                                      ? 'var(--rs-load-balanced-fill)'
+                                      : 'var(--rs-load-elevated-fill)',
+                            }}
+                          />
+                        </div>
+                        <span className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">{m.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           <details className="mt-3.5 border-t border-[var(--rs-border)] pt-2.5 text-xs">
             <summary className="cursor-pointer font-semibold text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]">
@@ -337,46 +362,73 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
               <BarChart3 className="h-4 w-4 text-[var(--rs-accent-text)]" aria-hidden="true" />
               Day-of-Week Workload
             </span>
-            <span className="tabular-nums text-[11px] text-[var(--rs-ink-muted)]">
+            <span className="tabular-nums text-[0.6875rem] text-[var(--rs-ink-muted)]">
               Target: {settings.dailyCapacityPoints} pts/day
             </span>
           </figcaption>
 
-          <div
-            className="mt-4 grid h-40 grid-cols-7 items-end gap-2"
-            aria-hidden="true"
-          >
-            {trends.weekdays.map((w) => {
-              const pct = Math.min(100, Math.round((w.avgPoints / maxWeekdayPts) * 100));
-              const isOver = w.avgPoints > settings.dailyCapacityPoints;
-              return (
-                <div
-                  key={w.weekday}
-                  className="flex h-full flex-col items-center justify-end gap-1.5"
-                >
-                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-secondary)]">
-                    {w.avgPoints.toFixed(1)}
-                  </span>
-                  <div className="relative flex h-24 w-full items-end rounded-md bg-[var(--rs-surface-subtle)] p-0.5">
-                    <span
-                      className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--rs-ink-muted)]/55"
-                      style={{ bottom: `${targetLinePct}%` }}
-                    />
-                    <div
-                      className="relative z-10 w-full rounded-[4px] transition-all"
-                      style={{
-                        height: `${w.avgPoints > 0 ? Math.max(8, pct) : 4}%`,
-                        backgroundColor: isOver
-                          ? 'var(--rs-load-elevated-fill)'
-                          : 'var(--rs-accent)',
-                      }}
-                    />
+          {(() => {
+            const busiestDay = trends.weekdays.reduce(
+              (best, cur) => (cur.avgPoints > best.avgPoints ? cur : best),
+              trends.weekdays[0],
+            );
+            const hasWeekdayLoad = trends.weekdays.some((w) => w.totalPoints > 0);
+            const summaryText = hasWeekdayLoad && busiestDay
+              ? `Average daily effort across weekdays compared with the ${settings.dailyCapacityPoints} point daily target. Busiest day: ${busiestDay.label} at ${busiestDay.avgPoints.toFixed(1)} average points.`
+              : 'No scheduled tasks across weekdays yet.';
+            return (
+              <>
+                <p className="sr-only">{summaryText}</p>
+                {!hasWeekdayLoad ? (
+                  <div className="mt-4 flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] px-4 text-center">
+                    <BarChart3 className="h-5 w-5 text-[var(--rs-ink-muted)]" aria-hidden="true" />
+                    <p className="mt-2 text-xs font-semibold text-[var(--rs-ink)]">
+                      No weekday load yet
+                    </p>
+                    <p className="mt-0.5 max-w-xs text-[0.6875rem] text-[var(--rs-ink-muted)]">
+                      Add recurring tasks to see how effort distributes across the week.
+                    </p>
                   </div>
-                  <span className="text-[11px] font-medium text-[var(--rs-ink-muted)]">{w.label}</span>
-                </div>
-              );
-            })}
-          </div>
+                ) : (
+                  <div
+                    className="mt-4 grid h-40 grid-cols-7 items-end gap-2"
+                    aria-hidden="true"
+                  >
+                    {trends.weekdays.map((w) => {
+                      const pct = Math.min(100, Math.round((w.avgPoints / maxWeekdayPts) * 100));
+                      const isOver = w.avgPoints > settings.dailyCapacityPoints;
+                      return (
+                        <div
+                          key={w.weekday}
+                          className="flex h-full flex-col items-center justify-end gap-1.5"
+                        >
+                          <span className="tabular-nums text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
+                            {w.avgPoints.toFixed(1)}
+                          </span>
+                          <div className="relative flex h-24 w-full items-end rounded-md bg-[var(--rs-surface-subtle)] p-0.5">
+                            <span
+                              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[var(--rs-ink-muted)]/55"
+                              style={{ bottom: `${targetLinePct}%` }}
+                            />
+                            <div
+                              className="relative z-10 w-full rounded-[4px] transition-all"
+                              style={{
+                                height: `${w.avgPoints > 0 ? Math.max(8, pct) : 4}%`,
+                                backgroundColor: isOver
+                                  ? 'var(--rs-load-elevated-fill)'
+                                  : 'var(--rs-accent)',
+                              }}
+                            />
+                          </div>
+                          <span className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">{w.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           <details className="mt-3.5 border-t border-[var(--rs-border)] pt-2.5 text-xs">
             <summary className="cursor-pointer font-semibold text-[var(--rs-ink-secondary)] hover:text-[var(--rs-ink)]">
@@ -450,9 +502,9 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
             >
               Short description
             </label>
-            <input
+            <textarea
               id={packDescId}
-              type="text"
+              rows={2}
               value={packDescription}
               onChange={(e) => setPackDescription(e.target.value)}
               className="rs-input mt-1 w-full rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-xs"
@@ -488,7 +540,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
             onClick={handleDownloadPack}
             className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
             Download Preset (.json)
           </button>
         </div>
@@ -506,7 +558,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
               type="text"
               value={pasteInput}
               onChange={(e) => setPasteInput(e.target.value)}
-              placeholder="https://.../#/import-pack?pack=..."
+              placeholder="Paste share link or JSON"
               className="rs-input min-w-0 flex-1 rounded-lg px-3 py-2 text-base sm:py-1.5 sm:text-xs"
             />
             <div className="flex items-center gap-2">
@@ -523,7 +575,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
                 onClick={() => packFileInputRef.current?.click()}
                 className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold"
               >
-                <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
                 Preset JSON
               </button>
               <input

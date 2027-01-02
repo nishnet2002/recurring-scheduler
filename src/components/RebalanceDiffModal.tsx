@@ -1,10 +1,9 @@
 import React from 'react';
 import { ArrowRight, Sparkles, Undo2 } from 'lucide-react';
-import { getDefaultClassColor } from '../data/seedData';
 import type { ClassMetadata } from '../types/schedule';
 import { formatShortDate } from '../utils/dates';
 import type { RebalanceDiffReport } from '../utils/rebalanceDiff';
-import { CategoryBadge } from './CategoryBadge';
+import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 import { ResponsiveOverlay } from './ResponsiveOverlay';
 
 interface RebalanceDiffModalProps {
@@ -105,7 +104,6 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
           <ul className="divide-y divide-[var(--rs-border)] rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)]">
             {previewChanges.map((item, idx) => {
               const cls = classMap.get(item.classCode);
-              const color = cls?.colorHex ?? getDefaultClassColor(item.classCode);
               return (
                 <li
                   key={`${item.taskId}-${item.fromDate ?? ''}-${item.toDate ?? ''}-${idx}`}
@@ -113,10 +111,10 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: color }}
-                        aria-hidden="true"
+                      <CategoryCircle
+                        classMeta={cls}
+                        classCode={item.classCode}
+                        size="xs"
                       />
                       <span className="truncate font-semibold text-[var(--rs-ink)]">
                         {item.taskLabel}
@@ -125,6 +123,7 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
                         classMeta={cls}
                         classCode={item.classCode}
                         size="xs"
+                        hideDot
                       />
                     </div>
 

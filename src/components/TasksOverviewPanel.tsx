@@ -250,16 +250,28 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                     )}
                   </span>
 
-                  {(firstOverdue || nextOcc) && (
-                    <button
-                      type="button"
-                      onClick={() => onToggleComplete(firstOverdue ?? nextOcc!)}
-                      className="relative z-10 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2.5 py-1 font-semibold text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]"
-                    >
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      Done
-                    </button>
-                  )}
+                  {(firstOverdue || nextOcc) && (() => {
+                    const targetOcc = firstOverdue ?? nextOcc!;
+                    const isOverdueTarget = Boolean(firstOverdue);
+                    const dateLabel = formatShortDate(targetOcc.scheduledDate);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => onToggleComplete(targetOcc)}
+                        aria-label={`Mark ${task.label} done for ${isOverdueTarget ? `overdue ${dateLabel}` : dateLabel}`}
+                        className={`relative z-10 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 font-semibold ${
+                          isOverdueTarget
+                            ? 'border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] text-[var(--rs-danger-ink)] hover:bg-[var(--rs-danger-hover)]'
+                            : 'border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] text-[var(--rs-success-ink)] hover:bg-[var(--rs-success-hover)]'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                        <span>
+                          Done ({isOverdueTarget ? `overdue ${dateLabel}` : dateLabel})
+                        </span>
+                      </button>
+                    );
+                  })()}
                 </div>
               </article>
             );

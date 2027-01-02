@@ -29,6 +29,7 @@ interface TaskEditFormProps {
   onSave: (updated: TaskDefinition, rebalanceFuture: boolean) => void;
   onCancel: () => void;
   onDelete?: (taskId: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   onCreateCategory?: (input: {
     name: string;
     colorHex?: string;
@@ -50,6 +51,7 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
   onSave,
   onCancel,
   onDelete,
+  onDirtyChange,
   onCreateCategory,
 }) => {
   const [draftTask, setDraftTask] = React.useState<TaskDefinition>({ ...task });
@@ -59,6 +61,35 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
   const [rebalanceOnSave, setRebalanceOnSave] = React.useState(false);
   const [showInlineNewCategory, setShowInlineNewCategory] = React.useState(false);
   const fieldIdPrefix = React.useId();
+
+  const isDirty = React.useMemo(() => {
+    const intervalChanged =
+      draftTask.cadenceType === 'every_n_days' &&
+      draftIntervalInput !== String(task.intervalDays);
+    return (
+      intervalChanged ||
+      draftTask.label !== task.label ||
+      draftTask.notes !== task.notes ||
+      draftTask.classCode !== task.classCode ||
+      draftTask.cadenceType !== task.cadenceType ||
+      draftTask.intervalDays !== task.intervalDays ||
+      draftTask.effortWeight !== task.effortWeight ||
+      draftTask.skipPolicy !== task.skipPolicy ||
+      draftTask.recurrenceMode !== task.recurrenceMode ||
+      draftTask.startDate !== task.startDate ||
+      draftTask.isActive !== task.isActive ||
+      JSON.stringify(draftTask.allowedWeekdays ?? []) !==
+        JSON.stringify(task.allowedWeekdays ?? []) ||
+      JSON.stringify(draftTask.nthWeekdayRule ?? null) !==
+        JSON.stringify(task.nthWeekdayRule ?? null) ||
+      JSON.stringify(draftTask.checklist ?? []) !==
+        JSON.stringify(task.checklist ?? [])
+    );
+  }, [draftTask, draftIntervalInput, task]);
+
+  React.useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   const classMap = new Map(classes.map((c) => [c.classCode, c]));
   const distinctClasses = Array.from(
