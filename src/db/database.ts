@@ -29,6 +29,11 @@ import type {
   TaskOccurrence,
 } from '../types/schedule';
 import { formatUTCDateISO, getTodayISO, parseISODateUTC } from '../utils/dates';
+import {
+  isValidTaskCode,
+  normalizeTaskCode,
+  sanitizeDisplayText,
+} from '../utils/textSafety';
 import { normalizeAllowedWeekdays } from '../utils/weekdayRules';
 import {
   migrateExportBundle,
@@ -978,8 +983,8 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
         startDate: typeof entry.startDate === 'string' ? entry.startDate.trim() : '',
         endDate: typeof entry.endDate === 'string' ? entry.endDate.trim() : '',
         label:
-          typeof entry.label === 'string' && entry.label.trim()
-            ? entry.label.trim()
+          typeof entry.label === 'string' && sanitizeDisplayText(entry.label)
+            ? sanitizeDisplayText(entry.label)
             : 'Away',
       }))
       .filter(
@@ -1022,17 +1027,40 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
   };
 
   const seenTaskIds = new Set<string>();
+  const taskIdRemap = new Map<string, string>();
   const normalizedTasks: TaskDefinition[] = obj.tasks.map((entry, idx) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       throw new Error(`Invalid task entry at index ${idx}.`);
     }
     const t = entry as Record<string, unknown>;
-    const id = typeof t.id === 'string' ? t.id.trim().toUpperCase() : '';
-    if (!id) {
+    const rawId = typeof t.id === 'string' ? t.id.trim().toUpperCase() : '';
+    if (!rawId) {
       throw new Error(`Task at index ${idx} is missing a valid id.`);
     }
-    if (seenTaskIds.has(id)) {
-      throw new Error(`Duplicate task id "${id}" in backup.`);
+
+    const rawClassCode =
+      typeof t.classCode === 'string' && t.classCode.trim()
+        ? normalizeClassCode(t.classCode, extractClassCode(rawId))
+        : extractClassCode(rawId);
+
+    let id: string;
+    if (isValidTaskCode(rawId)) {
+      id = rawId;
+      if (seenTaskIds.has(id)) {
+        throw new Error(`Duplicate task id "${id}" in backup.`);
+      }
+    } else {
+      if (taskIdRemap.has(rawId)) {
+        throw new Error(`Duplicate task id "${rawId}" in backup.`);
+      }
+      const base = normalizeTaskCode(rawId, `${rawClassCode}${idx + 1}`);
+      id = base;
+      let suffix = 2;
+      while (seenTaskIds.has(id)) {
+        id = `${base.slice(0, Math.max(1, 16 - String(suffix).length))}${suffix}`;
+        suffix++;
+      }
+      taskIdRemap.set(rawId, id);
     }
     seenTaskIds.add(id);
 
@@ -1051,11 +1079,6 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
 
     const rawEffort = Number(t.effortWeight);
     const rawInterval = Number(t.intervalDays);
-
-    const rawClassCode =
-      typeof t.classCode === 'string' && t.classCode.trim()
-        ? normalizeClassCode(t.classCode, extractClassCode(id))
-        : extractClassCode(id);
 
     const recurrenceMode: RecurrenceMode =
       t.recurrenceMode === 'floating' ? 'floating' : 'fixed';
@@ -1087,22 +1110,28 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
         )
         .map((item, i) => ({
           id:
-            typeof item.id === 'string' && item.id.trim()
-              ? item.id.trim()
+            typeof item.id === 'string' && sanitizeDisplayText(item.id)
+              ? sanitizeDisplayText(item.id)
               : `step-${i + 1}`,
-          text: typeof item.text === 'string' ? item.text.trim() : '',
+          text: typeof item.text === 'string' ? sanitizeDisplayText(item.text) : '',
         }))
         .filter((item) => item.text.length > 0)
         .slice(0, 8);
       if (cleaned.length > 0) checklist = cleaned;
     }
 
+    const cleanLabel =
+      typeof t.label === 'string' ? sanitizeDisplayText(t.label) : '';
+    const cleanNotes =
+      typeof t.notes === 'string'
+        ? sanitizeDisplayText(t.notes, { multiline: true, trim: false })
+        : '';
+
     return {
       id,
       classCode: rawClassCode,
-      label:
-        typeof t.label === 'string' && t.label.trim() ? t.label.trim() : `Task ${id}`,
-      notes: typeof t.notes === 'string' ? t.notes : '',
+      label: cleanLabel || `Task ${id}`,
+      notes: cleanNotes,
       cadenceType,
       intervalDays: Number.isFinite(rawInterval)
         ? Math.min(365, Math.max(1, Math.round(rawInterval)))
@@ -1135,33 +1164,49 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
       throw new Error(`Invalid occurrence entry at index ${idx}.`);
     }
     const o = entry as Record<string, unknown>;
-    const occurrenceId =
+    const rawOccurrenceId =
       typeof o.occurrenceId === 'string' ? o.occurrenceId.trim() : '';
-    if (!occurrenceId) {
+    if (!rawOccurrenceId) {
       throw new Error(`Occurrence at index ${idx} is missing a valid occurrenceId.`);
     }
-    if (seenOccIds.has(occurrenceId)) {
-      throw new Error(`Duplicate occurrenceId "${occurrenceId}" in backup.`);
-    }
-    seenOccIds.add(occurrenceId);
 
-    const taskId = typeof o.taskId === 'string' ? o.taskId.trim().toUpperCase() : '';
+    const rawTaskId = typeof o.taskId === 'string' ? o.taskId.trim().toUpperCase() : '';
+    const wasRemapped = taskIdRemap.has(rawTaskId);
+    const taskId = taskIdRemap.get(rawTaskId) ?? rawTaskId;
     if (!taskId || !seenTaskIds.has(taskId)) {
       throw new Error(
-        `Occurrence "${occurrenceId}" references unknown taskId "${taskId || '(empty)'}".`,
+        `Occurrence "${rawOccurrenceId}" references unknown taskId "${rawTaskId || '(empty)'}".`,
       );
     }
 
     if (!isValidISODate(o.scheduledDate)) {
       throw new Error(
-        `Occurrence "${occurrenceId}" has an invalid scheduledDate.`,
+        `Occurrence "${rawOccurrenceId}" has an invalid scheduledDate.`,
       );
     }
 
     const status = o.status as OccurrenceStatus;
     if (!VALID_STATUSES.has(status)) {
-      throw new Error(`Occurrence "${occurrenceId}" has an invalid status.`);
+      throw new Error(`Occurrence "${rawOccurrenceId}" has an invalid status.`);
     }
+
+    const cleanOccId = sanitizeDisplayText(rawOccurrenceId);
+    const hasInvalidOccChars = cleanOccId !== rawOccurrenceId || !cleanOccId;
+    let occurrenceId: string;
+    if (!wasRemapped && !hasInvalidOccChars) {
+      occurrenceId = rawOccurrenceId;
+      if (seenOccIds.has(occurrenceId)) {
+        throw new Error(`Duplicate occurrenceId "${occurrenceId}" in backup.`);
+      }
+    } else {
+      let seq = idx + 1;
+      occurrenceId = `${taskId}__${o.scheduledDate}__${seq}`;
+      while (seenOccIds.has(occurrenceId)) {
+        seq++;
+        occurrenceId = `${taskId}__${o.scheduledDate}__${seq}`;
+      }
+    }
+    seenOccIds.add(occurrenceId);
 
     const originalDate = isValidISODate(o.originalDate)
       ? o.originalDate
@@ -1172,10 +1217,16 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
           new Set(
             o.completedChecklistIds
               .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
-              .map((v) => v.trim()),
+              .map((v) => sanitizeDisplayText(v))
+              .filter(Boolean),
           ),
         )
       : undefined;
+
+    const cleanNote =
+      typeof o.note === 'string'
+        ? sanitizeDisplayText(o.note, { multiline: true })
+        : undefined;
 
     return {
       occurrenceId,
@@ -1186,7 +1237,7 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
       isPinned: Boolean(o.isPinned),
       completedAt: typeof o.completedAt === 'string' ? o.completedAt : undefined,
       skippedAt: typeof o.skippedAt === 'string' ? o.skippedAt : undefined,
-      note: typeof o.note === 'string' ? o.note : undefined,
+      note: cleanNote !== undefined && cleanNote.length > 0 ? cleanNote : undefined,
       ...(completedChecklistIds && completedChecklistIds.length > 0
         ? { completedChecklistIds }
         : {}),
@@ -1207,17 +1258,19 @@ function validateNormalizedBundle(obj: Record<string, unknown>): LoadedAppState 
           ? normalizeClassCode(c.classCode, '')
           : '';
       if (!code) continue;
+      const cleanName = typeof c.name === 'string' ? sanitizeDisplayText(c.name) : '';
+      const cleanDesc =
+        typeof c.description === 'string'
+          ? sanitizeDisplayText(c.description, { multiline: true })
+          : '';
       byCode.set(code, {
         classCode: code,
-        name:
-          typeof c.name === 'string' && c.name.trim()
-            ? c.name.trim()
-            : `Category ${code}`,
+        name: cleanName || `Category ${code}`,
         colorHex:
           typeof c.colorHex === 'string' && HEX_COLOR_RE.test(c.colorHex.trim())
             ? c.colorHex.trim()
             : getDefaultClassColor(code),
-        description: typeof c.description === 'string' ? c.description : '',
+        description: cleanDesc,
       });
     }
     classes = byCode.size > 0 ? Array.from(byCode.values()) : createSeedClasses();

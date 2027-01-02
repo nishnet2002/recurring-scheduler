@@ -88,6 +88,7 @@ import {
   type StorageDurabilityStatus,
 } from '../utils/storagePersistence';
 import { notifyOtherTabs, subscribeToTabSync } from '../utils/tabSync';
+import { sanitizeDisplayText } from '../utils/textSafety';
 import {
   createWriteCoalescer,
   type WriteCoalescer,
@@ -1742,14 +1743,19 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       await enqueueMutation(async () => {
         if (!liveStateRef.current.settings) return;
         ensurePersistentStorage();
+        const sanitizedClasses = updatedClasses.map((cls) => ({
+          ...cls,
+          name: sanitizeDisplayText(cls.name) || `Category ${cls.classCode}`,
+          description: sanitizeDisplayText(cls.description, { multiline: true }),
+        }));
         commitAction({
           type: 'APPLY_MUTATION',
           payload: {
-            classes: updatedClasses,
+            classes: sanitizedClasses,
             ...makeUndoMeta('Update categories'),
           },
         });
-        await saveClassesMetadata(updatedClasses);
+        await saveClassesMetadata(sanitizedClasses);
         bumpChangeCounter();
         notifyOtherTabs('save-classes');
         showToast('Category names & colors saved.', 'success');
@@ -1771,7 +1777,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
       colorHex?: string;
       description?: string;
     }): Promise<ClassMetadata | null> => {
-      const trimmedName = input.name.trim();
+      const trimmedName = sanitizeDisplayText(input.name);
       if (!trimmedName) return null;
 
       return enqueueMutation(async () => {
@@ -1793,7 +1799,7 @@ export function useScheduleStore(callbacks: UseScheduleStoreCallbacks) {
           classCode,
           name: trimmedName,
           colorHex,
-          description: (input.description ?? '').trim(),
+          description: sanitizeDisplayText(input.description ?? '', { multiline: true }),
         };
         const nextClasses = [...cur.classes, created];
 

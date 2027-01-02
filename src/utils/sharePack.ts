@@ -15,6 +15,11 @@ import type {
   TaskDefinition,
 } from '../types/schedule';
 import { base64ToBytes, bytesToBase64 } from './cryptoBackup';
+import {
+  normalizeCompareKey,
+  normalizeTaskCode,
+  sanitizeDisplayText,
+} from './textSafety';
 import { normalizeAllowedWeekdays } from './weekdayRules';
 
 export const SHARE_PACK_FORMAT_ID = 'recurring-scheduler-pack';
@@ -73,16 +78,16 @@ export function buildSanitizedRoutinePack(args: {
     .filter((c) => usedClassCodes.has(c.classCode))
     .map((c) => ({
       classCode: c.classCode,
-      name: c.name,
+      name: sanitizeDisplayText(c.name) || `Category ${c.classCode}`,
       colorHex: c.colorHex,
-      description: c.description,
+      description: sanitizeDisplayText(c.description, { multiline: true }),
     }));
 
   const sanitizedTasks: SanitizedRoutineTask[] = activeTasks.map((t) => ({
-    id: t.id,
+    id: normalizeTaskCode(t.id, `${t.classCode}1`),
     classCode: t.classCode,
-    label: t.label,
-    notes: t.notes,
+    label: sanitizeDisplayText(t.label) || `Task ${t.id}`,
+    notes: sanitizeDisplayText(t.notes, { multiline: true, trim: false }),
     cadenceType: t.cadenceType,
     intervalDays: t.intervalDays,
     effortWeight: t.effortWeight,
@@ -93,15 +98,21 @@ export function buildSanitizedRoutinePack(args: {
     ...(t.recurrenceMode === 'floating' ? { recurrenceMode: 'floating' } : {}),
     ...(t.nthWeekdayRule ? { nthWeekdayRule: { ...t.nthWeekdayRule } } : {}),
     ...(t.checklist && t.checklist.length > 0
-      ? { checklist: t.checklist.map((s) => ({ id: s.id, text: s.text })) }
+      ? {
+          checklist: t.checklist
+            .map((s) => ({ id: s.id, text: sanitizeDisplayText(s.text) }))
+            .filter((s) => s.text.length > 0),
+        }
       : {}),
   }));
 
   return {
     format: SHARE_PACK_FORMAT_ID,
     version: 1,
-    name: args.name.trim() || 'Shared Routine Pack',
-    description: args.description.trim() || 'Curated recurring task preset.',
+    name: sanitizeDisplayText(args.name) || 'Shared Routine Pack',
+    description:
+      sanitizeDisplayText(args.description, { multiline: true }) ||
+      'Curated recurring task preset.',
     classes: sanitizedClasses,
     tasks: sanitizedTasks,
     ...(args.settings
@@ -146,12 +157,22 @@ export function validateSanitizedRoutinePack(raw: unknown): SanitizedRoutinePack
     throw new Error('Routine pack does not contain any tasks.');
   }
 
+  const seenPackIds = new Set<string>();
   const tasks: SanitizedRoutineTask[] = obj.tasks.map((entry, idx) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       throw new Error(`Invalid task at index ${idx} in routine pack.`);
     }
     const t = entry as Record<string, unknown>;
-    const id = typeof t.id === 'string' ? t.id.trim().toUpperCase() : `P${idx + 1}`;
+    const rawId = typeof t.id === 'string' ? t.id : `P${idx + 1}`;
+    const baseId = normalizeTaskCode(rawId, `P${idx + 1}`);
+    let id = baseId;
+    let suffix = 2;
+    while (seenPackIds.has(id)) {
+      id = `${baseId.slice(0, Math.max(1, 16 - String(suffix).length))}${suffix}`;
+      suffix++;
+    }
+    seenPackIds.add(id);
+
     const classCode =
       typeof t.classCode === 'string' && t.classCode.trim()
         ? normalizeClassCode(t.classCode, extractClassCode(id))
@@ -188,18 +209,27 @@ export function validateSanitizedRoutinePack(raw: unknown): SanitizedRoutinePack
             Boolean(item && typeof item === 'object' && !Array.isArray(item)),
           )
           .map((item, i) => ({
-            id: typeof item.id === 'string' && item.id.trim() ? item.id.trim() : `step-${i + 1}`,
-            text: typeof item.text === 'string' ? item.text.trim() : '',
+            id:
+              typeof item.id === 'string' && sanitizeDisplayText(item.id)
+                ? sanitizeDisplayText(item.id)
+                : `step-${i + 1}`,
+            text: typeof item.text === 'string' ? sanitizeDisplayText(item.text) : '',
           }))
           .filter((item) => item.text.length > 0)
           .slice(0, 8)
       : undefined;
 
+    const cleanLabel = typeof t.label === 'string' ? sanitizeDisplayText(t.label) : '';
+    const cleanNotes =
+      typeof t.notes === 'string'
+        ? sanitizeDisplayText(t.notes, { multiline: true, trim: false })
+        : '';
+
     return {
       id,
       classCode,
-      label: typeof t.label === 'string' && t.label.trim() ? t.label.trim() : `Task ${id}`,
-      notes: typeof t.notes === 'string' ? t.notes : '',
+      label: cleanLabel || `Task ${id}`,
+      notes: cleanNotes,
       cadenceType,
       intervalDays: Number.isFinite(interval)
         ? Math.min(365, Math.max(1, Math.round(interval)))
@@ -227,17 +257,19 @@ export function validateSanitizedRoutinePack(raw: unknown): SanitizedRoutinePack
             typeof c.classCode === 'string' && c.classCode.trim()
               ? normalizeClassCode(c.classCode, '1')
               : '1';
+          const cleanName = typeof c.name === 'string' ? sanitizeDisplayText(c.name) : '';
+          const cleanDesc =
+            typeof c.description === 'string'
+              ? sanitizeDisplayText(c.description, { multiline: true })
+              : '';
           return {
             classCode: code,
-            name:
-              typeof c.name === 'string' && c.name.trim()
-                ? c.name.trim()
-                : `Category ${code}`,
+            name: cleanName || `Category ${code}`,
             colorHex:
               typeof c.colorHex === 'string' && /^#[0-9a-fA-F]{3,6}$/.test(c.colorHex.trim())
                 ? c.colorHex.trim()
                 : getDefaultClassColor(code),
-            description: typeof c.description === 'string' ? c.description : '',
+            description: cleanDesc,
           };
         })
     : [];
@@ -245,8 +277,14 @@ export function validateSanitizedRoutinePack(raw: unknown): SanitizedRoutinePack
   return {
     format: SHARE_PACK_FORMAT_ID,
     version: 1,
-    name: typeof obj.name === 'string' && obj.name.trim() ? obj.name.trim() : 'Shared Routine Pack',
-    description: typeof obj.description === 'string' ? obj.description : '',
+    name:
+      typeof obj.name === 'string' && sanitizeDisplayText(obj.name)
+        ? sanitizeDisplayText(obj.name)
+        : 'Shared Routine Pack',
+    description:
+      typeof obj.description === 'string'
+        ? sanitizeDisplayText(obj.description, { multiline: true })
+        : '',
     classes,
     tasks,
     ...(typeof obj.recommendedDailyPoints === 'number'
@@ -300,10 +338,10 @@ export function mergeSanitizedRoutinePack(
 
   const nextTasks = [...existingTasks];
   const addedTasks: TaskDefinition[] = [];
-  const existingLabels = new Set(existingTasks.map((t) => t.label.trim().toLowerCase()));
+  const existingLabels = new Set(existingTasks.map((t) => normalizeCompareKey(t.label)));
 
   for (const pt of pack.tasks) {
-    if (existingLabels.has(pt.label.trim().toLowerCase())) continue;
+    if (existingLabels.has(normalizeCompareKey(pt.label))) continue;
     const id = nextTasks.some((t) => t.id === pt.id)
       ? generateNextTaskCode(nextTasks, pt.classCode)
       : pt.id;
@@ -324,7 +362,7 @@ export function mergeSanitizedRoutinePack(
     }
     nextTasks.push(created);
     addedTasks.push(created);
-    existingLabels.add(created.label.trim().toLowerCase());
+    existingLabels.add(normalizeCompareKey(created.label));
   }
 
   return { classes: nextClasses, tasks: nextTasks, addedTasks };

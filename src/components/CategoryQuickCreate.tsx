@@ -2,6 +2,11 @@ import React from 'react';
 import { Check, Plus } from 'lucide-react';
 import { CLASS_PALETTE, pickNextCategoryColor } from '../data/seedData';
 import type { ClassMetadata } from '../types/schedule';
+import {
+  graphemeLength,
+  normalizeCompareKey,
+  sanitizeDisplayText,
+} from '../utils/textSafety';
 
 const COLOR_LABELS: Record<string, string> = {
   '#4F46E5': 'Indigo',
@@ -52,13 +57,22 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
   const customColorId = React.useId();
 
   const handleSubmit = async () => {
-    const trimmed = name.trim();
+    const trimmed = sanitizeDisplayText(name);
     if (!trimmed) {
       setError('Enter a category name (e.g., Health, Home, Work).');
       return;
     }
+    if (graphemeLength(trimmed) > 40) {
+      setError('Category name must be 40 characters or fewer.');
+      return;
+    }
+    const cleanDesc = sanitizeDisplayText(description);
+    if (graphemeLength(cleanDesc) > 120) {
+      setError('Category description must be 120 characters or fewer.');
+      return;
+    }
     const duplicate = existingClasses.some(
-      (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase(),
+      (c) => normalizeCompareKey(c.name) === normalizeCompareKey(trimmed),
     );
     if (duplicate) {
       setError(`Category "${trimmed}" already exists.`);
@@ -70,7 +84,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
       const created = await onCreate({
         name: trimmed,
         colorHex,
-        description: description.trim(),
+        description: cleanDesc,
       });
       if (created) {
         setName('');
@@ -118,7 +132,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
             id={nameId}
             type="text"
             value={name}
-            maxLength={40}
+            maxLength={160}
             onChange={(e) => {
               setName(e.target.value);
               if (error) setError('');
@@ -147,8 +161,11 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
               id={descId}
               type="text"
               value={description}
-              maxLength={120}
-              onChange={(e) => setDescription(e.target.value)}
+              maxLength={400}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (error) setError('');
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                   e.preventDefault();

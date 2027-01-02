@@ -4,12 +4,13 @@ import type {
   TaskOccurrence,
 } from '../types/schedule';
 import { addDays } from './dates';
+import { sanitizeDisplayText, segmentGraphemes } from './textSafety';
 
 /**
  * Escapes text per RFC 5545 §3.3.11 (backslash, semicolon, comma, newline).
  */
 export function escapeIcsText(raw: string): string {
-  return raw
+  return sanitizeDisplayText(raw, { multiline: true, trim: false })
     .replace(/\\/g, '\\\\')
     .replace(/;/g, '\\;')
     .replace(/,/g, '\\,')
@@ -17,25 +18,27 @@ export function escapeIcsText(raw: string): string {
 }
 
 /**
- * Folds content lines longer than 75 UTF-8 octets using CRLF + single space per RFC 5545 §3.1.
+ * Folds content lines longer than 75 UTF-8 octets using CRLF + single space per RFC 5545 §3.1,
+ * never splitting inside a Unicode grapheme cluster (ZWJ emojis, flags, skin tones, variation selectors).
  */
 export function foldIcsLine(line: string): string {
+  const safeLine = sanitizeDisplayText(line, { multiline: false, trim: false });
   const encoder = new TextEncoder();
-  if (encoder.encode(line).length <= 75) return line;
+  if (encoder.encode(safeLine).length <= 75) return safeLine;
 
   const parts: string[] = [];
   let current = '';
   let currentBytes = 0;
 
-  for (const ch of line) {
-    const chBytes = encoder.encode(ch).length;
+  for (const grapheme of segmentGraphemes(safeLine)) {
+    const chBytes = encoder.encode(grapheme).length;
     const limit = parts.length === 0 ? 75 : 74;
-    if (currentBytes + chBytes > limit) {
+    if (current && currentBytes + chBytes > limit) {
       parts.push(current);
-      current = ch;
+      current = grapheme;
       currentBytes = chBytes;
     } else {
-      current += ch;
+      current += grapheme;
       currentBytes += chBytes;
     }
   }

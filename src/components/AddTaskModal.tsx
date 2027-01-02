@@ -18,6 +18,7 @@ import type {
   TaskDefinition,
 } from '../types/schedule';
 import { getTodayISO } from '../utils/dates';
+import { isValidTaskCode, sanitizeDisplayText } from '../utils/textSafety';
 import { CategoryQuickCreate } from './CategoryQuickCreate';
 import { ChecklistEditor } from './ChecklistEditor';
 import { EffortWeightPicker } from './EffortWeightPicker';
@@ -104,13 +105,16 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
   if (!isOpen) return null;
 
-  const trimmedLabel = label.trim();
+  const trimmedLabel = sanitizeDisplayText(label);
   const chosenClassCode = normalizeClassCode(selectedClassCode || '1', '1');
   const autoCode = generateNextTaskCode(existingTasks, chosenClassCode);
-  const normalizedCode = (code.trim() || autoCode).toUpperCase();
+  const rawCustomCode = code.trim();
+  const hasInvalidCustomCode = rawCustomCode.length > 0 && !isValidTaskCode(rawCustomCode);
+  const normalizedCode = (rawCustomCode || autoCode).toUpperCase();
   const existingClass = classes.find((c) => c.classCode === chosenClassCode);
   const classColor = existingClass?.colorHex ?? getDefaultClassColor(chosenClassCode);
   const formId = 'add-task-form';
+  const shortCodeErrorId = `${shortCodeId}-error`;
 
   const supportsNthWeekday =
     cadenceType === 'monthly' ||
@@ -138,8 +142,14 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!trimmedLabel && !code.trim()) {
+    if (!trimmedLabel && !rawCustomCode) {
       setError('Enter a task name (e.g., Replace HVAC Filter).');
+      return;
+    }
+    if (hasInvalidCustomCode) {
+      setError(
+        'Short code must use letters A–Z, numbers 0–9, - or _ (no spaces, emojis, or __). Emojis are welcome in Task Name, Notes, and Checklists.',
+      );
       return;
     }
     if (existingTasks.some((t) => t.id === normalizedCode)) {
@@ -149,14 +159,14 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
 
     const parsedInterval = Math.min(365, Math.max(1, Number(intervalDaysInput) || 1));
     const cleanedChecklist = checklist
-      .map((i) => ({ ...i, text: i.text.trim() }))
+      .map((i) => ({ ...i, text: sanitizeDisplayText(i.text) }))
       .filter((i) => i.text.length > 0)
       .slice(0, 8);
     onAddTask({
       id: normalizedCode,
       classCode: chosenClassCode,
       label: trimmedLabel || `Task ${normalizedCode}`,
-      notes: notes.trim(),
+      notes: sanitizeDisplayText(notes, { multiline: true }),
       cadenceType,
       intervalDays:
         cadenceType === 'every_n_days'
@@ -291,13 +301,27 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
             autoCorrect="off"
             autoCapitalize="characters"
             spellCheck={false}
+            aria-invalid={hasInvalidCustomCode}
+            aria-describedby={hasInvalidCustomCode ? shortCodeErrorId : undefined}
             onChange={(e) => {
               setCode(e.target.value.toUpperCase());
               setError('');
             }}
             placeholder={`Auto: ${autoCode}`}
-            className="rs-input w-full rounded-lg px-3 py-2 font-mono text-base font-semibold uppercase sm:py-1.5 sm:text-sm"
+            className={`rs-input w-full rounded-lg px-3 py-2 font-mono text-base font-semibold uppercase sm:py-1.5 sm:text-sm ${
+              hasInvalidCustomCode ? 'border-[var(--rs-danger-border)]' : ''
+            }`}
           />
+          {hasInvalidCustomCode && (
+            <p
+              id={shortCodeErrorId}
+              role="alert"
+              className="text-[11px] font-medium text-[var(--rs-danger-ink)]"
+            >
+              Short code must use letters A–Z, numbers 0–9, - or _ (no spaces, emojis, or __).
+              Emojis are welcome in Task Name, Notes, and Checklists.
+            </p>
+          )}
           <p className="text-[11px] text-[var(--rs-ink-muted)]">
             Optional compact ID for search or calendar exports. Leave blank to auto-assign{' '}
             <span className="font-mono">{autoCode}</span>.

@@ -29,6 +29,7 @@ import {
   syncWithGoogleDriveAppData,
 } from '../utils/googleDriveSync';
 import { decodeSyncCode, encodeQrMatrix, encodeSyncCode } from '../utils/syncCode';
+import { graphemeLength } from '../utils/textSafety';
 
 interface SyncTransferSectionProps {
   currentState: LoadedAppState;
@@ -608,7 +609,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={backupPassphrase.trim().length < 4}
+                disabled={graphemeLength(backupPassphrase.trim()) < 4}
                 onClick={() => void handleDownloadEncrypted()}
                 className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -617,7 +618,7 @@ export const SyncTransferSection: React.FC<SyncTransferSectionProps> = ({
               </button>
               <button
                 type="button"
-                disabled={backupPassphrase.trim().length < 4}
+                disabled={graphemeLength(backupPassphrase.trim()) < 4}
                 onClick={() => encFileRef.current?.click()}
                 className="rs-btn-secondary inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
               >

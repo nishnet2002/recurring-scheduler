@@ -39,9 +39,13 @@ export function upgradeTaskRecordV2ToV3(
           .trim()
           .toUpperCase()
           .replace(/[^A-Z0-9_-]/g, '')
+          .replace(/_{2,}/g, '_')
+          .replace(/^[_-]+|[_-]+$/g, '')
           .slice(0, 16)
       : '';
-  const classCode = rawClass.length > 0 ? rawClass : rawId.length > 0 ? rawId[0] : '1';
+  const fallbackFromId = rawId.replace(/[^A-Z0-9]/g, '');
+  const classCode =
+    rawClass.length > 0 ? rawClass : fallbackFromId.length > 0 ? fallbackFromId[0] : '1';
   return {
     ...raw,
     classCode,

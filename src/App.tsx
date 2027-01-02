@@ -84,6 +84,7 @@ import {
 } from './utils/sharePack';
 import { computeTaskAttentionMap, getOverdueOccurrences } from './utils/taskAttention';
 import { computePeriodSnapshot } from './utils/taskHistory';
+import { normalizeCompareKey } from './utils/textSafety';
 import { useThemePreference } from './utils/theme';
 
 const AboutModal = React.lazy(() =>
@@ -275,7 +276,7 @@ export function App() {
     if (appMode !== 'plan' || (planTab !== 'week' && planTab !== 'month')) {
       return [];
     }
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeCompareKey(searchQuery);
     return occurrences.filter((occ) => {
       const t = taskMap.get(occ.taskId);
       if (!t) return false;
@@ -283,7 +284,7 @@ export function App() {
       if (cadenceFilter !== 'ALL' && t.cadenceType !== cadenceFilter) return false;
       if (statusFilter !== 'ALL' && occ.status !== statusFilter) return false;
       if (q) {
-        const hay = `${t.id} ${t.label} ${t.notes}`.toLowerCase();
+        const hay = normalizeCompareKey(`${t.id} ${t.label} ${t.notes}`);
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -294,7 +295,7 @@ export function App() {
     if (appMode !== 'plan' || planTab !== 'overview') {
       return [];
     }
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeCompareKey(searchQuery);
     return scheduleOccurrences.filter((occ) => {
       const t = taskMap.get(occ.taskId);
       if (!t) return false;
@@ -302,7 +303,7 @@ export function App() {
       if (cadenceFilter !== 'ALL' && t.cadenceType !== cadenceFilter) return false;
       if (statusFilter !== 'ALL' && occ.status !== statusFilter) return false;
       if (q) {
-        const hay = `${t.id} ${t.label} ${t.notes}`.toLowerCase();
+        const hay = normalizeCompareKey(`${t.id} ${t.label} ${t.notes}`);
         if (!hay.includes(q)) return false;
       }
       return true;

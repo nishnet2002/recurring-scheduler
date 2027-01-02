@@ -15,6 +15,7 @@ import type {
 import { diffDays, formatShortDate } from '../utils/dates';
 import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
+import { normalizeCompareKey } from '../utils/textSafety';
 import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 
 interface TasksOverviewPanelProps {
@@ -50,13 +51,13 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
   );
 
   const rows = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = normalizeCompareKey(searchQuery);
     return tasks
       .filter((t) => {
         if (classFilter !== 'ALL' && t.classCode !== classFilter) return false;
         if (cadenceFilter !== 'ALL' && t.cadenceType !== cadenceFilter) return false;
         if (q) {
-          const hay = `${t.id} ${t.label} ${t.notes}`.toLowerCase();
+          const hay = normalizeCompareKey(`${t.id} ${t.label} ${t.notes}`);
           if (!hay.includes(q)) return false;
         }
         return true;

@@ -32,6 +32,7 @@ import {
 } from '../utils/icsExport';
 import type { TaskAttention } from '../utils/taskAttention';
 import { getTaskHistory } from '../utils/taskHistory';
+import { safeFilenamePart, sanitizeDisplayText } from '../utils/textSafety';
 import { formatAllowedWeekdaysSummary } from '../utils/weekdayRules';
 import { CategoryBadge, CategoryCircle } from './CategoryBadge';
 import { MobilePageShell } from './MobilePageShell';
@@ -170,7 +171,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            onUpdateOccurrenceNote(occ, noteDraft.trim());
+            onUpdateOccurrenceNote(occ, sanitizeDisplayText(noteDraft, { multiline: true }));
             setEditingNoteOccId(null);
             setNoteDraft('');
           }}
@@ -272,7 +273,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           onClick={() => {
             downloadIcsFile(
               generateSingleEventIcs(occ, task, classMeta),
-              `${task.id}-${occ.scheduledDate}.ics`,
+              `${safeFilenamePart(task.id, 'task')}-${occ.scheduledDate}.ics`,
             );
             if (calendarMenuRef.current) calendarMenuRef.current.open = false;
           }}

@@ -43,6 +43,11 @@ import {
 } from '../utils/reminders';
 import type { StorageDurabilityStatus } from '../utils/storagePersistence';
 import {
+  createUniqueItemId,
+  graphemeLength,
+  sanitizeDisplayText,
+} from '../utils/textSafety';
+import {
   COLOR_PALETTES,
   type ThemePreference,
   useColorPalette,
@@ -183,13 +188,15 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
 
   const handleAddBlackout = () => {
     if (!blackoutStart || !blackoutEnd || blackoutStart > blackoutEnd) return;
+    const cleanLabel = sanitizeDisplayText(blackoutLabel);
+    if (graphemeLength(cleanLabel) > 40) return;
     const next = [
       ...(draft.blackoutWindows ?? []),
       {
-        id: `bw-${Date.now().toString(36)}`,
+        id: createUniqueItemId('bw'),
         startDate: blackoutStart,
         endDate: blackoutEnd,
-        label: blackoutLabel.trim() || 'Away',
+        label: cleanLabel || 'Away',
       },
     ];
     setDraft({ ...draft, blackoutWindows: next });
@@ -520,7 +527,7 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                 value={blackoutLabel}
                 onChange={(e) => setBlackoutLabel(e.target.value)}
                 placeholder="e.g. Trip"
-                maxLength={40}
+                maxLength={120}
                 className="rs-input min-w-0 flex-1 rounded-lg px-2.5 py-2 text-base sm:py-1.5 sm:text-xs"
               />
               <button

@@ -12,6 +12,7 @@ import {
   encryptJsonWithPassphrase,
 } from './cryptoBackup';
 import { mergeScheduleStates } from './stateMerge';
+import { graphemeLength } from './textSafety';
 
 const DRIVE_FILE_NAME = 'recurring-schedule-encrypted.json';
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
@@ -149,7 +150,7 @@ async function uploadDriveFile(
     'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
     JSON.stringify(metadata) +
     `\r\n--${boundary}\r\n` +
-    'Content-Type: application/json\r\n\r\n' +
+    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
     content +
     `\r\n--${boundary}--`;
 
@@ -188,7 +189,7 @@ export async function syncWithGoogleDriveAppData(args: {
   const clientId = args.clientId.trim();
   const passphrase = args.passphrase.trim();
   if (!clientId) throw new Error('Enter your Google OAuth Client ID first.');
-  if (passphrase.length < 4) {
+  if (graphemeLength(passphrase) < 4) {
     throw new Error('Enter an encryption passphrase (at least 4 characters).');
   }
 

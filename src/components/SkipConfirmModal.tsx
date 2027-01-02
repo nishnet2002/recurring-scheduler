@@ -3,6 +3,7 @@ import { FastForward, X } from 'lucide-react';
 import { useIsMobile } from '../hooks/useIsMobile';
 import type { SkipPolicy, TaskDefinition, TaskOccurrence } from '../types/schedule';
 import { formatFullDate } from '../utils/dates';
+import { sanitizeDisplayText } from '../utils/textSafety';
 import { MobilePageShell } from './MobilePageShell';
 import { NativeDialog } from './NativeDialog';
 
@@ -40,7 +41,7 @@ export const SkipConfirmModal: React.FC<SkipConfirmModalProps> = ({
   if (!occurrence || !task) return null;
 
   const confirmAndClose = () => {
-    const trimmed = skipNote.trim();
+    const trimmed = sanitizeDisplayText(skipNote, { multiline: true });
     onConfirmSkip(occurrence, policy, trimmed || undefined);
     onClose();
   };

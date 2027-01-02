@@ -16,6 +16,7 @@ import type {
   SkipPolicy,
   TaskDefinition,
 } from '../types/schedule';
+import { sanitizeDisplayText } from '../utils/textSafety';
 import { CategoryQuickCreate } from './CategoryQuickCreate';
 import { ChecklistEditor } from './ChecklistEditor';
 import { EffortWeightPicker } from './EffortWeightPicker';
@@ -89,22 +90,28 @@ export const TaskEditForm: React.FC<TaskEditFormProps> = ({
 
   const commitTaskEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    const normalizedId = draftTask.id.trim().toUpperCase();
+    const preservedId = task.id;
     const chosenClass = normalizeClassCode(
       draftTask.classCode,
-      extractClassCode(normalizedId),
+      extractClassCode(preservedId),
     );
     const parsedInterval =
       draftTask.cadenceType === 'every_n_days'
         ? Math.min(365, Math.max(1, Number(draftIntervalInput) || 1))
         : defaultIntervalForCadence(draftTask.cadenceType);
+    const cleanedChecklist = draftTask.checklist
+      ?.map((item) => ({ ...item, text: sanitizeDisplayText(item.text) }))
+      .filter((item) => item.text.length > 0)
+      .slice(0, 8);
     const normalizedTask: TaskDefinition = {
       ...draftTask,
-      id: normalizedId,
+      id: preservedId,
       classCode: chosenClass,
       intervalDays: parsedInterval,
       effortWeight: Math.min(5, Math.max(1, draftTask.effortWeight)),
-      label: draftTask.label.trim() || `Task ${normalizedId}`,
+      label: sanitizeDisplayText(draftTask.label) || `Task ${preservedId}`,
+      notes: sanitizeDisplayText(draftTask.notes, { multiline: true, trim: false }),
+      checklist: cleanedChecklist && cleanedChecklist.length > 0 ? cleanedChecklist : undefined,
     };
     const original = tasks.find((t) => t.id === task.id);
     const structuralChange =

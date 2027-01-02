@@ -21,7 +21,7 @@ export const CLASS_PALETTE = [
 ] as const;
 
 export function extractClassCode(taskCode: string): string {
-  const normalized = taskCode.trim().toUpperCase();
+  const normalized = taskCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
   return normalized.length > 0 ? normalized[0] : '1';
 }
 
@@ -34,7 +34,10 @@ export function normalizeClassCode(raw: string, fallback = '1'): string {
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9_-]/g, '')
-    .slice(0, 16);
+    .replace(/_{2,}/g, '_')
+    .replace(/^[_-]+|[_-]+$/g, '')
+    .slice(0, 16)
+    .replace(/[_-]+$/g, '');
   return cleaned || fallback;
 }
 
@@ -48,6 +51,7 @@ export function generateClassCodeFromName(
 ): string {
   const used = new Set(Array.from(existingCodes, (c) => c.trim().toUpperCase()));
   const words = name
+    .normalize('NFC')
     .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9\s]/g, ' ')
