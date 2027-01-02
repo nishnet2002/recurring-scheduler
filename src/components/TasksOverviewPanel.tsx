@@ -102,10 +102,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
   ]);
 
   return (
-    <section
-      aria-label="Tasks overview"
-      className="rs-panel rs-surface-card space-y-4 rounded-2xl p-4 sm:p-5"
-    >
+    <section aria-label="Tasks overview" className="space-y-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="tabular-nums text-base font-semibold tracking-tight text-[var(--rs-ink)]">
           {rows.length} {rows.length === 1 ? 'task' : 'tasks'}
@@ -138,7 +135,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
             return (
               <article
                 key={task.id}
-                className="rs-task-card flex flex-col justify-between gap-3 rounded-xl border border-[var(--rs-border)] bg-[var(--rs-surface)] p-4 transition-colors"
+                className="rs-panel rs-task-card flex flex-col justify-between gap-3 rounded-xl p-4 transition-colors"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
@@ -161,16 +158,16 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                         </button>
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <CategoryBadge classMeta={cls} classCode={task.classCode} hideDot />
-                          <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                          <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
                             {formatCadenceLabel(task.cadenceType, task.intervalDays)}
                           </span>
                           {!task.isActive && (
-                            <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+                            <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-warning-ink)]">
                               Paused
                             </span>
                           )}
                           {attention?.isAtRisk && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
                               <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                               {attention.consecutiveMisses}× missed
                             </span>
@@ -178,7 +175,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                         </div>
                       </div>
                     </div>
-                    <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                    <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
                       {task.effortWeight} pt
                       <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </span>
@@ -187,7 +184,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
 
                 <div className="grid grid-cols-2 gap-3 border-t border-[var(--rs-border)] pt-2.5 text-xs">
                   <div>
-                    <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                    <div className="flex items-center gap-1 text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
                       <CalendarClock
                         className="h-3 w-3 text-[var(--rs-accent-text)]"
                         aria-hidden="true"
@@ -213,7 +210,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                   </div>
 
                   <div>
-                    <div className="flex items-center gap-1 text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                    <div className="flex items-center gap-1 text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
                       <CheckCircle2
                         className="h-3 w-3 text-[var(--rs-success-ink)]"
                         aria-hidden="true"
@@ -228,7 +225,7 @@ export const TasksOverviewPanel: React.FC<TasksOverviewPanelProps> = ({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rs-border)] pt-2.5 text-[11px]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--rs-border)] pt-2.5 text-[0.6875rem]">
                   <span className="tabular-nums text-[var(--rs-ink-secondary)]">
                     <strong className="text-[var(--rs-success-ink)]">
                       {history.totalCompleted}

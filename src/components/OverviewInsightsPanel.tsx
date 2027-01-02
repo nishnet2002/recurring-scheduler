@@ -185,7 +185,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
               Smart Bottleneck Advisor
             </h2>
           </div>
-          <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+          <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
             {trends.currentStreakWeeks > 0
               ? `${trends.currentStreakWeeks}-week streak`
               : `${trends.overallCompletionPct}% overall`}
@@ -264,7 +264,7 @@ export const OverviewInsightsPanel: React.FC<OverviewInsightsPanelProps> = ({
               <BarChart3 className="h-4 w-4 text-[var(--rs-accent-text)]" aria-hidden="true" />
               Monthly Completion Consistency
             </span>
-            <span className="text-[11px] text-[var(--rs-ink-muted)]">Last 6 months</span>
+            <span className="text-[0.6875rem] text-[var(--rs-ink-muted)]">Last 6 months</span>
           </figcaption>
 
           {(() => {

@@ -161,7 +161,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
           {/* Weekday axis */}
           <div
             aria-hidden="true"
-            className="mt-[22px] flex shrink-0 flex-col gap-1 pt-1 text-[11px] font-medium leading-3 text-[var(--rs-ink-muted)]"
+            className="mt-[22px] flex shrink-0 flex-col gap-1 pt-1 text-[0.6875rem] font-medium leading-3 text-[var(--rs-ink-muted)]"
           >
             {weekdayAxis.map((label, idx) => (
               <span key={idx} className="flex h-3 items-center justify-end pr-0.5">
@@ -192,7 +192,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
                 >
                   <span
                     aria-hidden="true"
-                    className="mb-1 h-4 text-[11px] font-semibold leading-4 text-[var(--rs-ink-muted)]"
+                    className="mb-1 h-4 text-[0.6875rem] font-semibold leading-4 text-[var(--rs-ink-muted)]"
                   >
                     {w.monthLabel}
                   </span>
@@ -240,7 +240,7 @@ export const YearHeatmap: React.FC<YearHeatmapProps> = ({
         </div>
       </div>
 
-      <p className="mt-1.5 text-[11px] text-[var(--rs-ink-muted)] sm:hidden">
+      <p className="mt-1.5 text-[0.6875rem] text-[var(--rs-ink-muted)] sm:hidden">
         Swipe horizontally to browse all {weeks.length} weeks.
       </p>
     </section>

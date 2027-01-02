@@ -136,7 +136,7 @@ export const TaskCatalogDrawer: React.FC<TaskCatalogDrawerProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 pt-6">
-                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-2.5 py-0.5 text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
                     {taskCount} {taskCount === 1 ? 'task' : 'tasks'}
                   </span>
                   {canDelete && (

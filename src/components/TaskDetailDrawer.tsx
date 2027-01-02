@@ -202,7 +202,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           />
           <button
             type="submit"
-            className="rs-btn-primary min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-semibold"
+            className="rs-btn-primary min-h-8 cursor-pointer rounded-md px-2.5 py-1 text-[0.6875rem] font-semibold"
           >
             Save
           </button>
@@ -212,7 +212,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
               setEditingNoteOccId(null);
               setNoteDraft('');
             }}
-            className="rs-btn-secondary min-h-8 cursor-pointer rounded-md px-2 py-1 text-[11px] font-semibold"
+            className="rs-btn-secondary min-h-8 cursor-pointer rounded-md px-2 py-1 text-[0.6875rem] font-semibold"
           >
             Cancel
           </button>
@@ -223,7 +223,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     if (!occ.note && !onUpdateOccurrenceNote) return null;
 
     return (
-      <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
+      <div className="mt-1.5 flex items-center justify-between gap-2 text-[0.6875rem]">
         {occ.note ? (
           <p className="inline-flex items-center gap-1 text-[var(--rs-ink-secondary)]">
             <StickyNote
@@ -321,17 +321,17 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             <CategoryBadge classMeta={classMeta} classCode={task.classCode} full hideDot />
             {task.recurrenceMode === 'floating' && (
-              <span className="rounded-full border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-info-ink)]">
+              <span className="rounded-full border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-info-ink)]">
                 Floating
               </span>
             )}
             {!task.isActive && (
-              <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+              <span className="rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-warning-ink)]">
                 Paused
               </span>
             )}
             {attention?.isAtRisk && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                 {attention.consecutiveMisses}× missed
               </span>
@@ -360,7 +360,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       )}
       {checklistOcc && task.checklist && task.checklist.length > 0 && (
         <div className="pt-1.5">
-          <div className="mb-1 flex items-center justify-between text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
+          <div className="mb-1 flex items-center justify-between text-[0.6875rem] font-semibold text-[var(--rs-ink-secondary)]">
             <span className="inline-flex items-center gap-1">
               <ListChecks className="h-3.5 w-3.5 text-[var(--rs-accent-text)]" aria-hidden="true" />
               Checklist for {formatShortDate(checklistOcc.scheduledDate)}
@@ -406,7 +406,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const summaryCards = (
     <div className="grid grid-cols-2 divide-y divide-[var(--rs-border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
       <div className="col-span-2 pb-2.5 sm:col-span-1 sm:pr-4 sm:pb-0">
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--rs-accent-text)]">
+        <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-[var(--rs-accent-text)]">
           <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
           Next Scheduled
         </div>
@@ -415,7 +415,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             <p className="mt-1 text-sm font-semibold text-[var(--rs-ink)]">
               {formatShortDate(nextOcc.scheduledDate)}
             </p>
-            <p className="text-[11px] text-[var(--rs-ink-muted)]">
+            <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
               {daysUntilNext === 0
                 ? 'Today'
                 : daysUntilNext === 1
@@ -431,7 +431,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       </div>
 
       <div className="pt-2.5 pr-3 sm:px-4 sm:pt-0 sm:pr-4">
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--rs-success-ink)]">
+        <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-[var(--rs-success-ink)]">
           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
           Last Done
         </div>
@@ -440,7 +440,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
             <p className="mt-1 text-sm font-semibold text-[var(--rs-ink)]">
               {formatShortDate(history.lastCompletedDate)}
             </p>
-            <p className="text-[11px] text-[var(--rs-ink-muted)]">
+            <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
               {daysSinceLast === 0
                 ? 'Today'
                 : daysSinceLast === 1
@@ -454,14 +454,14 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
       </div>
 
       <div className="border-l border-[var(--rs-border)] pt-2.5 pl-3 sm:border-l-0 sm:pl-4 sm:pt-0">
-        <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--rs-ink-muted)]">
+        <div className="flex items-center gap-1 text-[0.6875rem] font-semibold text-[var(--rs-ink-muted)]">
           <History className="h-3.5 w-3.5" aria-hidden="true" />
           Totals
         </div>
         <p className="tabular-nums mt-1 text-sm font-semibold text-[var(--rs-ink)]">
           {history.totalCompleted} done
         </p>
-        <p className="tabular-nums text-[11px] text-[var(--rs-ink-muted)]">
+        <p className="tabular-nums text-[0.6875rem] text-[var(--rs-ink-muted)]">
           {history.totalSkipped} skipped · {history.totalOverdue} due
         </p>
       </div>
@@ -477,27 +477,27 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     const dayDiff = diffDays(todayIso, focusedOccurrence.scheduledDate);
 
     const statusBadge = isCompleted ? (
-      <span className="rounded-full border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-success-ink)]">
+      <span className="rounded-full border border-[var(--rs-success-border)] bg-[var(--rs-success-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-success-ink)]">
         Completed
       </span>
     ) : isSkipped ? (
-      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-muted)]">
+      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-ink-muted)]">
         Skipped
       </span>
     ) : isOverdue ? (
-      <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+      <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
         Overdue
       </span>
     ) : dayDiff === 0 ? (
-      <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-accent-soft-ink)]">
+      <span className="rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-accent-soft-ink)]">
         Today
       </span>
     ) : dayDiff === 1 ? (
-      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
+      <span className="rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-ink-secondary)]">
         Tomorrow
       </span>
     ) : (
-      <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-ink-secondary)]">
+      <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-ink-secondary)]">
         In {dayDiff}d
       </span>
     );
@@ -514,7 +514,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             {statusBadge}
             {focusedOccurrence.isPinned && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-warning-ink)]">
+              <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-warning-ink)]">
                 <Lock className="h-3 w-3" aria-hidden="true" />
                 Pinned
               </span>
@@ -801,7 +801,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                           {formatFullDate(occ.scheduledDate)}
                         </p>
                         {completedDay && completedDay !== occ.scheduledDate && (
-                          <p className="text-[11px] text-[var(--rs-ink-muted)]">
+                          <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                             Marked done on {formatShortDate(completedDay)}
                           </p>
                         )}
@@ -810,7 +810,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     <button
                       type="button"
                       onClick={() => onToggleComplete(occ)}
-                      className="rs-btn-ghost inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold"
+                      className="rs-btn-ghost inline-flex min-h-8 cursor-pointer items-center gap-1 rounded px-2 py-1 text-[0.6875rem] font-semibold"
                       title="Undo completion"
                     >
                       <RotateCcw className="h-3 w-3" aria-hidden="true" />
@@ -842,7 +842,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     <p className="font-semibold text-[var(--rs-ink)]">
                       {formatFullDate(occ.scheduledDate)}
                     </p>
-                    <p className="text-[11px] text-[var(--rs-ink-muted)]">Skipped</p>
+                    <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">Skipped</p>
                   </div>
                 </div>
                 {renderOccurrenceNoteBlock(occ)}
@@ -865,12 +865,12 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     <p className="font-semibold text-[var(--rs-ink)]">
                       {formatFullDate(occ.scheduledDate)}
                       {idx === 0 && (
-                        <span className="ml-2 rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-accent-soft-ink)]">
+                        <span className="ml-2 rounded-full border border-[var(--rs-accent-soft-border)] bg-[var(--rs-accent-soft)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-accent-soft-ink)]">
                           Next
                         </span>
                       )}
                     </p>
-                    <p className="text-[11px] text-[var(--rs-ink-muted)]">
+                    <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
                       {occ.scheduledDate === todayIso
                         ? 'Scheduled for today'
                         : `In ${diffDays(todayIso, occ.scheduledDate)} days`}
@@ -880,7 +880,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => onOpenMoveModal(occ)}
-                    className="rs-btn-secondary min-h-8 cursor-pointer rounded px-2.5 py-1 text-[11px] font-semibold"
+                    className="rs-btn-secondary min-h-8 cursor-pointer rounded px-2.5 py-1 text-[0.6875rem] font-semibold"
                   >
                     Move
                   </button>

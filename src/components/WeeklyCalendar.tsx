@@ -234,7 +234,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                   </span>
                 </div>
                 {isToday && (
-                  <span className="rounded-full bg-[var(--rs-accent)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-accent-ink)]">
+                  <span className="rounded-full bg-[var(--rs-accent)] px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-[var(--rs-accent-ink)]">
                     Today
                   </span>
                 )}
@@ -253,21 +253,21 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
 
               <div className="mt-2 flex items-center justify-between gap-1">
                 <span
-                  className={`tabular-nums text-[11px] font-medium ${
+                  className={`tabular-nums text-[0.6875rem] font-medium ${
                     isToday ? 'text-[var(--rs-accent-soft-ink)]' : 'text-[var(--rs-ink-secondary)]'
                   }`}
                 >
                   {stats.count} {stats.count === 1 ? 'task' : 'tasks'} · {stats.points} pts
                 </span>
                 <span
-                  className={`rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
+                  className={`rounded border px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none ${loadVisual.badgeBg} ${loadVisual.badgeText} ${loadVisual.badgeBorder}`}
                 >
                   {loadVisual.label}
                 </span>
               </div>
 
               {blackout && (
-                <div className="mt-1.5 truncate rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--rs-info-ink)]">
+                <div className="mt-1.5 truncate rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1.5 py-0.5 text-[0.6875rem] font-medium text-[var(--rs-info-ink)]">
                   Away · {blackout.label}
                 </div>
               )}
@@ -278,7 +278,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
               {isDragOver && dropInfo && (
                 <div
                   role="status"
-                  className={`pointer-events-none absolute inset-x-1.5 top-1.5 z-20 rounded-md border px-2 py-1.5 text-[11px] font-medium shadow-[var(--rs-shadow-sm)] ${
+                  className={`pointer-events-none absolute inset-x-1.5 top-1.5 z-20 rounded-md border px-2 py-1.5 text-[0.6875rem] font-medium shadow-[var(--rs-shadow-sm)] ${
                     dropInfo.severity === 'error'
                       ? 'border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] text-[var(--rs-danger-ink)]'
                       : dropInfo.severity === 'warning'
@@ -395,13 +395,13 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                               hideDot
                             />
                             {is4W && (
-                              <span className="rounded border border-[var(--rs-periodic-border)] bg-[var(--rs-periodic-bg)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-periodic-ink)]">
+                              <span className="rounded border border-[var(--rs-periodic-border)] bg-[var(--rs-periodic-bg)] px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-[var(--rs-periodic-ink)]">
                                 4W
                               </span>
                             )}
                             {task.recurrenceMode === 'floating' && (
                               <span
-                                className="rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-info-ink)]"
+                                className="rounded border border-[var(--rs-info-border)] bg-[var(--rs-info-bg)] px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-[var(--rs-info-ink)]"
                                 title="Floating recurrence — shifts from actual completion date"
                               >
                                 Float
@@ -409,7 +409,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             )}
                             {task.checklist && task.checklist.length > 0 && (
                               <span
-                                className="tabular-nums rounded border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-1.5 py-0.5 text-[11px] font-medium leading-none text-[var(--rs-ink-secondary)]"
+                                className="tabular-nums rounded border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-1.5 py-0.5 text-[0.6875rem] font-medium leading-none text-[var(--rs-ink-secondary)]"
                                 title="Checklist progress"
                               >
                                 {(occ.completedChecklistIds ?? []).filter((id) =>
@@ -420,7 +420,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             )}
                             {occ.isPinned && (
                               <span
-                                className="inline-flex items-center rounded border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-1 py-0.5 text-[11px] font-medium leading-none text-[var(--rs-warning-ink)]"
+                                className="inline-flex items-center rounded border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-1 py-0.5 text-[0.6875rem] font-medium leading-none text-[var(--rs-warning-ink)]"
                                 title="Pinned to this date"
                               >
                                 <Lock className="h-3 w-3" aria-hidden="true" />
@@ -428,7 +428,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             )}
                             {isOverdue && (
                               <span
-                                className="rounded border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-danger-ink)]"
+                                className="rounded border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-[var(--rs-danger-ink)]"
                                 title="Past-due pending task"
                               >
                                 Overdue
@@ -436,7 +436,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                             )}
                             {occ.status === 'pending' && attention?.isAtRisk && (
                               <span
-                                className="inline-flex items-center gap-0.5 rounded border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[var(--rs-warning-ink)]"
+                                className="inline-flex items-center gap-0.5 rounded border border-[var(--rs-warning-border)] bg-[var(--rs-warning-bg)] px-1.5 py-0.5 text-[0.6875rem] font-semibold leading-none text-[var(--rs-warning-ink)]"
                                 title={`Missed or skipped ${attention.consecutiveMisses} times in a row`}
                               >
                                 <AlertTriangle className="h-3 w-3" aria-hidden="true" />
@@ -452,7 +452,7 @@ export const WeeklyCalendar: React.FC<WeeklyCalendarProps> = ({
                           {occ.note && (
                             <p
                               title={occ.note}
-                              className="mt-1 flex items-center gap-1 truncate text-[11px] font-medium text-[var(--rs-accent-text)]"
+                              className="mt-1 flex items-center gap-1 truncate text-[0.6875rem] font-medium text-[var(--rs-accent-text)]"
                             >
                               <StickyNote className="h-3 w-3 shrink-0" aria-hidden="true" />
                               <span className="truncate">{occ.note}</span>

@@ -52,7 +52,7 @@ export const KeyboardShortcutsModal: React.FC<KeyboardShortcutsModalProps> = ({
               {item.keys.map((k) => (
                 <kbd
                   key={k}
-                  className="rounded-md border border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[var(--rs-ink)]"
+                  className="rounded-md border border-[var(--rs-border-strong)] bg-[var(--rs-surface-subtle)] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[var(--rs-ink)]"
                   style={{ boxShadow: '0 1px 0 var(--rs-border-strong)' }}
                 >
                   {k}

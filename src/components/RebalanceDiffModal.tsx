@@ -154,7 +154,7 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
                       )}
                     </div>
                   </div>
-                  <p className="mt-1 pl-4 text-[11px] text-[var(--rs-ink-muted)]">
+                  <p className="mt-1 pl-4 text-[0.6875rem] text-[var(--rs-ink-muted)]">
                     {item.reason}
                   </p>
                 </li>
@@ -164,7 +164,7 @@ export const RebalanceDiffModal: React.FC<RebalanceDiffModalProps> = ({
         )}
 
         {report.changes.length > previewChanges.length && (
-          <p className="text-center text-[11px] text-[var(--rs-ink-muted)]">
+          <p className="text-center text-[0.6875rem] text-[var(--rs-ink-muted)]">
             Showing first {previewChanges.length} of {report.changes.length} adjustments.
           </p>
         )}

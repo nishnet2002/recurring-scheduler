@@ -496,11 +496,11 @@ export function App() {
             </div>
 
             {technicalDetail && (
-              <details className="rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-3 py-2 text-[11px] text-[var(--rs-ink-secondary)]">
+              <details className="rounded-lg border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-3 py-2 text-[0.6875rem] text-[var(--rs-ink-secondary)]">
                 <summary className="cursor-pointer font-semibold text-[var(--rs-ink)]">
                   Technical details ({DISPLAY_VERSION} · Schema v{CURRENT_SCHEMA_VERSION})
                 </summary>
-                <pre className="mt-1.5 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-[var(--rs-ink-secondary)]">
+                <pre className="mt-1.5 max-h-24 overflow-auto whitespace-pre-wrap break-words font-mono text-[0.6875rem] text-[var(--rs-ink-secondary)]">
                   {technicalDetail}
                 </pre>
               </details>
@@ -554,7 +554,7 @@ export function App() {
                   </button>
                 ) : (
                   <div className="space-y-2">
-                    <p className="text-[11px] font-medium text-[var(--rs-danger-ink)]">
+                    <p className="text-[0.6875rem] font-medium text-[var(--rs-danger-ink)]">
                       This clears local browser storage for Recurring Schedule and starts
                       fresh. Exported JSON backups are not affected.
                     </p>
@@ -981,7 +981,7 @@ export function App() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="font-semibold">Attention needed</span>
-                    <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                    <span className="rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
                       {atRiskTasks.length} missed 3+ times in a row
                     </span>
                   </div>
@@ -1272,7 +1272,7 @@ export function App() {
                       <p className="tabular-nums mt-1.5 text-2xl font-semibold tracking-tight text-[var(--rs-ink)]">
                         {metrics.fourWeekOverlaps}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[var(--rs-ink-muted)]">
+                      <p className="mt-0.5 text-[0.6875rem] text-[var(--rs-ink-muted)]">
                         {metrics.fourWeekWithAnyOverlap} days share tasks
                       </p>
                     </div>
@@ -1284,7 +1284,7 @@ export function App() {
                       <p className="tabular-nums mt-1.5 text-2xl font-semibold tracking-tight text-[var(--rs-ink)]">
                         {metrics.cooldownViolations}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[var(--rs-ink-muted)]">
+                      <p className="mt-0.5 text-[0.6875rem] text-[var(--rs-ink-muted)]">
                         Repeats spaced at least 4 weeks apart
                       </p>
                     </div>
@@ -1296,7 +1296,7 @@ export function App() {
                       <p className="tabular-nums mt-1.5 text-2xl font-semibold tracking-tight text-[var(--rs-ink)]">
                         {metrics.peakDailyTasks} tasks · {metrics.peakDailyLoad} pts
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[var(--rs-ink-muted)]">
+                      <p className="mt-0.5 text-[0.6875rem] text-[var(--rs-ink-muted)]">
                         Daily target: {settings.dailyCapacityPoints} points
                       </p>
                     </div>
@@ -1311,7 +1311,7 @@ export function App() {
                           / {metrics.totalActiveOccurrences}
                         </span>
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[var(--rs-ink-muted)]">
+                      <p className="mt-0.5 text-[0.6875rem] text-[var(--rs-ink-muted)]">
                         Saved in this browser
                       </p>
                     </div>

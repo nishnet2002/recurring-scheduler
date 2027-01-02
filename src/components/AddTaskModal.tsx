@@ -311,13 +311,13 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
             <p
               id={shortCodeErrorId}
               role="alert"
-              className="text-[11px] font-medium text-[var(--rs-danger-ink)]"
+              className="text-[0.6875rem] font-medium text-[var(--rs-danger-ink)]"
             >
               Short code must use letters A–Z, numbers 0–9, - or _ (no spaces, emojis, or __).
               Emojis are welcome in Task Name, Notes, and Checklists.
             </p>
           )}
-          <p className="text-[11px] text-[var(--rs-ink-muted)]">
+          <p className="text-[0.6875rem] text-[var(--rs-ink-muted)]">
             Optional compact ID for search or calendar exports. Leave blank to auto-assign{' '}
             <span className="font-mono">{autoCode}</span>.
           </p>

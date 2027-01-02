@@ -90,7 +90,7 @@ export const CategoryBadge: React.FC<CategoryBadgeProps> = ({
 
   const sizing =
     size === 'xs'
-      ? 'gap-1 px-2 py-0.5 text-[11px] font-semibold leading-tight'
+      ? 'gap-1 px-2 py-0.5 text-[0.6875rem] font-semibold leading-tight'
       : 'gap-1.5 px-2.5 py-0.5 text-xs font-semibold leading-snug';
 
   return (
@@ -127,7 +127,7 @@ export const TaskCodeTag: React.FC<TaskCodeTagProps> = ({
   className = '',
 }) => (
   <span
-    className={`inline-flex shrink-0 items-center rounded border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[var(--rs-ink-muted)] ${className}`}
+    className={`inline-flex shrink-0 items-center rounded border border-[var(--rs-border)] bg-[var(--rs-surface-subtle)] px-1.5 py-0.5 font-mono text-[0.6875rem] font-medium text-[var(--rs-ink-muted)] ${className}`}
     title={`Task code: ${code}`}
   >
     {labelPrefix ? `${labelPrefix} ${code}` : code}

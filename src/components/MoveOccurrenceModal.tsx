@@ -147,7 +147,7 @@ export const MoveOccurrenceModal: React.FC<MoveOccurrenceModalProps> = ({
                     />
                     {opt.label}
                   </span>
-                  <span className="tabular-nums text-[11px] font-medium text-[var(--rs-ink-muted)]">
+                  <span className="tabular-nums text-[0.6875rem] font-medium text-[var(--rs-ink-muted)]">
                     {formatShortDate(opt.date)} · {opt.dayPoints} pt
                     {opt.dayPoints === 1 ? '' : 's'}
                   </span>

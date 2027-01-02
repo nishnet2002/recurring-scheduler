@@ -44,7 +44,7 @@ export const WeekdayRulePicker: React.FC<WeekdayRulePickerProps> = ({
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs font-semibold text-[var(--rs-ink-secondary)]">Allowed days</span>
-        <div className="flex items-center gap-2.5 text-[11px] font-semibold">
+        <div className="flex items-center gap-2.5 text-[0.6875rem] font-semibold">
           <button
             type="button"
             onClick={() => onChange(undefined)}
@@ -93,7 +93,7 @@ export const WeekdayRulePicker: React.FC<WeekdayRulePickerProps> = ({
       </div>
 
       <p
-        className="truncate text-[11px] text-[var(--rs-ink-muted)]"
+        className="truncate text-[0.6875rem] text-[var(--rs-ink-muted)]"
         title={formatAllowedWeekdaysSummary(value)}
       >
         Rule:{' '}

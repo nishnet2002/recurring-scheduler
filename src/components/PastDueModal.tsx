@@ -101,7 +101,7 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
       {/* At-Risk / 3+ Consecutive Misses Section */}
       {atRiskTasks.length > 0 && (
         <section aria-label="Tasks missed 3 or more times in a row" className="space-y-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-warning-ink)]">
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--rs-warning-ink)]">
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />
             <span>Overlooked 3+ times in a row ({atRiskTasks.length})</span>
           </div>
@@ -140,7 +140,7 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                  <span className="shrink-0 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2.5 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
                     {attention.consecutiveMisses}× missed in a row
                   </span>
                 </li>
@@ -154,11 +154,11 @@ export const PastDueModal: React.FC<PastDueModalProps> = ({
       <section aria-label="Past-due pending tasks" className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
+            <h3 className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[var(--rs-ink-muted)]">
               Past-due pending tasks ({overdueOccurrences.length})
             </h3>
             {isPageMode && overdueOccurrences.length > 0 && (
-              <span className="text-[11px] font-medium text-[var(--rs-ink-muted)] sm:hidden">
+              <span className="text-[0.6875rem] font-medium text-[var(--rs-ink-muted)] sm:hidden">
                 Swipe → done
               </span>
             )}

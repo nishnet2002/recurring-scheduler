@@ -441,7 +441,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                                 </button>
                                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                   <CategoryBadge classMeta={cls} classCode={task.classCode} hideDot />
-                                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+                                  <span className="tabular-nums rounded-full border border-[var(--rs-border)] bg-[var(--rs-surface)] px-2.5 py-0.5 text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
                                     {formatCadenceLabel(
                                       task.cadenceType,
                                       task.intervalDays,
@@ -451,7 +451,7 @@ export const TodayFocusView: React.FC<TodayFocusViewProps> = ({
                                     · {task.effortWeight} pt{task.effortWeight === 1 ? '' : 's'}
                                   </span>
                                   {attention?.isAtRisk && (
-                                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[11px] font-semibold text-[var(--rs-danger-ink)]">
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-[var(--rs-danger-border)] bg-[var(--rs-danger-bg)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--rs-danger-ink)]">
                                       <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                                       {attention.consecutiveMisses}× missed
                                     </span>

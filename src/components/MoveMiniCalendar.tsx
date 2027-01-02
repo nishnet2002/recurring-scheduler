@@ -310,7 +310,7 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-[var(--rs-ink-muted)]">
+      <div className="grid grid-cols-7 gap-1 text-center text-[0.6875rem] font-semibold text-[var(--rs-ink-muted)]">
         {headers.map((h, i) => (
           <div key={`${h}-${i}`} className="py-0.5">
             {h}
@@ -369,7 +369,7 @@ export const MoveMiniCalendar: React.FC<MoveMiniCalendarProps> = ({
       </SwipePeriodPager>
 
       {/* Compact Legend */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-[var(--rs-border)] pt-2 text-[11px] font-medium text-[var(--rs-ink-secondary)]">
+      <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-[var(--rs-border)] pt-2 text-[0.6875rem] font-medium text-[var(--rs-ink-secondary)]">
         <span className="inline-flex items-center gap-1">
           <span
             className="h-2 w-2 rounded-full"

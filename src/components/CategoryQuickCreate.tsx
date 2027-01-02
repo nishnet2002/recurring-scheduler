@@ -181,7 +181,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <span className="block text-[11px] font-semibold text-[var(--rs-accent-soft-ink)]">
+          <span className="block text-[0.6875rem] font-semibold text-[var(--rs-accent-soft-ink)]">
             Accent Color
           </span>
           <div
@@ -213,7 +213,7 @@ export const CategoryQuickCreate: React.FC<CategoryQuickCreateProps> = ({
             })}
             <label
               htmlFor={customColorId}
-              className="rs-btn-secondary inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[11px] font-medium"
+              className="rs-btn-secondary inline-flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-[0.6875rem] font-medium"
             >
               <span>Custom</span>
               <input

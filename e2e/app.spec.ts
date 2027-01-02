@@ -195,15 +195,10 @@ test.describe('Recurring Schedule E2E', () => {
     }
 
     await page.getByRole('button', { name: 'Backup & Settings' }).click();
-    await expect(page.getByText('Storage durability')).toBeVisible();
-    await expect(page.getByText('App Version & Updates')).toBeVisible();
-    await expect(page.getByText('Starter Template Packs')).toBeVisible();
-    await page.getByRole('button', { name: 'Check for updates' }).click();
-    await expect(
-      page.getByText(/latest build|Update found|production builds/),
-    ).toBeVisible();
+    const settingsTabs = page.getByRole('tablist', { name: 'Settings sections' });
+    await expect(settingsTabs).toBeVisible();
 
-    // Toggle Dark Mode and verify <meta name="color-scheme"> updates
+    // Toggle Dark Mode on Preferences tab and verify <meta name="color-scheme"> updates
     await page.getByRole('button', { name: /Dark Always dark/ }).click();
     const darkMeta = await page
       .locator('meta[name="color-scheme"]')
@@ -214,12 +209,28 @@ test.describe('Recurring Schedule E2E', () => {
       expect(page.url()).toContain('#/settings');
     }
 
+    await settingsTabs.getByRole('tab', { name: 'Schedule & Packs' }).click();
+    await expect(page.getByText('Starter Template Packs')).toBeVisible();
+
+    await settingsTabs.getByRole('tab', { name: 'Backup & Sync' }).click();
+    await expect(page.getByText('Storage durability')).toBeVisible();
+
+    await settingsTabs.getByRole('tab', { name: 'Exports & Reminders' }).click();
+    await expect(page.getByText('App Version & Updates')).toBeVisible();
+    await page.getByRole('button', { name: 'Check for updates' }).click();
+    await expect(
+      page.getByText(/latest build|Update found|production builds/),
+    ).toBeVisible();
+
     await page.getByRole('button', { name: /About Us & GitHub Feedback/ }).click();
     await expect(page.getByText('Bugs & Feature Requests')).toBeVisible();
     if (isMobile) {
       expect(page.url()).toContain('#/about');
       await page.getByRole('button', { name: 'Go back' }).click();
-      await expect(page.getByText('Storage durability')).toBeVisible();
+      await expect(
+        page.getByRole('tablist', { name: 'Settings sections' }),
+      ).toBeVisible();
+      await expect(page.getByText('Appearance', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Go back' }).click();
       await page.getByRole('button', { name: 'Go back' }).click();
     } else {
@@ -363,17 +374,25 @@ test.describe('Recurring Schedule E2E', () => {
     const modeNav = page.getByRole('navigation', { name: 'App mode' });
     await expect(modeNav).toBeVisible();
 
-    // Open Settings & verify Phase 4 sections
+    // Open Settings & verify Phase 4 sections across tabs
     await page.getByRole('button', { name: /Settings and backup/ }).click();
+    const settingsTabs = page.getByRole('tablist', { name: 'Settings sections' });
+    await expect(settingsTabs).toBeVisible();
+
+    await settingsTabs.getByRole('tab', { name: 'Schedule & Packs' }).click();
     await expect(page.getByText('Vacation & Blackout Windows')).toBeVisible();
-    await expect(page.getByText('Calendar Export (.ics)')).toBeVisible();
-    await expect(page.getByText('Daily Digest Notification (Opt-in)')).toBeVisible();
-    await expect(page.getByText('QR & Sync Code Transfer (Zero Server)')).toBeVisible();
 
     // Add a blackout window
     await page.getByLabel('Label (optional)').fill('Summer Trip');
     await page.getByRole('button', { name: 'Add blackout window' }).click();
     await expect(page.getByText('Summer Trip')).toBeVisible();
+
+    await settingsTabs.getByRole('tab', { name: 'Exports & Reminders' }).click();
+    await expect(page.getByText('Calendar Export (.ics)')).toBeVisible();
+    await expect(page.getByText('Daily Digest Notification (Opt-in)')).toBeVisible();
+
+    await settingsTabs.getByRole('tab', { name: 'Backup & Sync' }).click();
+    await expect(page.getByText('QR & Sync Code Transfer (Zero Server)')).toBeVisible();
 
     // Generate compact sync code & scannable QR SVG
     await page.getByRole('button', { name: 'Generate Code / QR' }).click();
@@ -386,7 +405,7 @@ test.describe('Recurring Schedule E2E', () => {
 
     // Save Settings (saves blackout window & closes Settings)
     await page.getByRole('button', { name: 'Save Settings' }).click();
-    await expect(page.getByText('Vacation & Blackout Windows')).toHaveCount(0);
+    await expect(page.getByRole('tablist', { name: 'Settings sections' })).toHaveCount(0);
 
     // Switch to Plan mode -> Overview tab and verify Advisor, Trend Charts, and Share Packs
     await modeNav.getByRole('button', { name: 'Plan' }).click();
@@ -630,7 +649,7 @@ test.describe('Recurring Schedule E2E', () => {
     // 1. Open Categories from Plan toolbar (opens straight to Categories tab) and create "Health & Fitness"
     await page.getByRole('button', { name: 'Categories', exact: true }).click();
     await page.getByLabel('Category Name', { exact: true }).fill('Health & Fitness');
-    await page.getByRole('radio', { name: 'Emerald color' }).click();
+    await page.getByRole('radio', { name: 'Olive color' }).click();
     await page.getByRole('button', { name: 'Add Category' }).click();
     await expect(
       page.getByRole('textbox', { name: 'Category name for Health & Fitness' }),
@@ -682,6 +701,7 @@ test.describe('Recurring Schedule E2E', () => {
     const reopenedAdd = isMobile
       ? page.getByRole('region', { name: 'Add a task' })
       : page.getByRole('dialog');
+    await expect(reopenedAdd.getByLabel('Task category')).toBeVisible();
     const optionTexts = await reopenedAdd
       .getByLabel('Task category')
       .locator('option')
@@ -1035,10 +1055,17 @@ test.describe('Recurring Schedule E2E', () => {
     await page.getByRole('button', { name: 'Skip tour' }).click();
     await expect(page.getByRole('heading', { name: /^Scheduled \(/ })).toBeVisible();
 
-    // Open Settings & Backup overlay and verify destructive confirmation Cancel flow + axe
+    // Open Settings & Backup overlay and verify tabs + destructive confirmation Cancel flow + axe
     await page.getByRole('button', { name: /Settings and backup/i }).click();
+    const settingsTabs = page.getByRole('tablist', { name: 'Settings sections' });
+    await expect(settingsTabs).toBeVisible();
+    await assertCleanOverlayAxe('Settings & Backup — Preferences');
+
+    await settingsTabs.getByRole('tab', { name: 'Schedule & Packs' }).click();
     await expect(page.getByText('Starter Template Packs')).toBeVisible();
-    await assertCleanOverlayAxe('Settings & Backup overlay');
+
+    await settingsTabs.getByRole('tab', { name: 'Backup & Sync' }).click();
+    await assertCleanOverlayAxe('Settings & Backup — Backup & Sync');
 
     await page.getByRole('button', { name: 'Reset to Default Seed' }).click();
     await expect(page.getByRole('button', { name: 'Confirm Reset All Data' })).toBeVisible();
@@ -1109,5 +1136,92 @@ test.describe('Recurring Schedule E2E', () => {
       )
       .toBeLessThanOrEqual(2);
     await expect(page.locator('button[aria-label^="Undo:"]')).toHaveCount(0);
+  });
+
+  test('supports emoji & Unicode safely across category creation, task PK guard, IndexedDB persistence, search, and sync code', async ({
+    page,
+  }, testInfo) => {
+    const isMobile = testInfo.project.name === 'mobile';
+    const emojiCategory = '🏠 Home & 🌿 Garden';
+    const emojiTaskName = '🧹 Wipe counters 👨‍👩‍👧‍👦 🇮🇳';
+    const emojiNotes = 'Check under ☕️ mug — naïve résumé';
+    const emojiChecklist = '☀️ Polish sink 👍🏽';
+
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Skip tour' }).click();
+
+    // Use direct Add Task button on Today mode
+    await page.getByRole('button', { name: /Add Task/i }).click();
+    const addContainer = isMobile
+      ? page.getByRole('region', { name: 'Add a task' })
+      : page.getByRole('dialog');
+    await expect(addContainer).toBeVisible();
+
+    // Create an emoji-rich category inline
+    await addContainer.getByRole('button', { name: 'New Category' }).click();
+    await addContainer.getByLabel('Category Name', { exact: true }).fill(emojiCategory);
+    await addContainer.getByRole('button', { name: 'Create', exact: true }).click();
+    await expect(addContainer.getByLabel('Task category')).toContainText(emojiCategory);
+
+    // Reject emoji characters in Short Code primary key and show inline alert
+    await addContainer.locator('summary', { hasText: 'Advanced: Custom Short Code' }).click();
+    const shortCodeInput = addContainer.getByLabel(/Short Code/i);
+    await shortCodeInput.fill('🧹1');
+    await expect(addContainer.getByRole('alert')).toContainText(/A–Z/);
+    await expect(addContainer.getByRole('alert')).toContainText(/Emojis are welcome/i);
+    await addContainer.getByRole('button', { name: 'Add task', exact: true }).click();
+    await expect(addContainer).toBeVisible();
+
+    // Clear Short Code so auto ASCII key is generated, then populate emoji Task Name, Notes, and Checklist
+    await shortCodeInput.fill('');
+    await addContainer.getByLabel('Task Name', { exact: true }).fill(emojiTaskName);
+    await addContainer.getByPlaceholder('Optional details or instructions...').fill(emojiNotes);
+    await addContainer.getByPlaceholder('e.g., Check NAS health').fill(emojiChecklist);
+    await addContainer.getByRole('button', { name: 'Add step' }).click();
+    await expect(addContainer.getByRole('textbox', { name: 'Checklist step 1' })).toHaveValue(emojiChecklist);
+
+    await addContainer.getByRole('button', { name: 'Add task', exact: true }).click();
+    await expect(addContainer).toHaveCount(0);
+
+    // Reload and verify IndexedDB persistence + NFC/emoji search in Plan -> Tasks
+    await page.reload();
+    await page.getByRole('navigation', { name: 'App mode' }).getByRole('button', { name: 'Plan' }).click();
+    await page.getByRole('tab', { name: 'Tasks' }).click();
+
+    const searchInput = page.getByRole('searchbox', { name: 'Search tasks' });
+    if (!(await searchInput.isVisible())) {
+      await page.getByRole('button', { name: /Filters/ }).click();
+    }
+    await searchInput.fill('👨‍👩‍👧‍👦');
+    await expect(page.getByText(emojiTaskName)).toBeVisible();
+    await expect(page.locator('article', { hasText: emojiTaskName }).getByText(emojiCategory)).toBeVisible();
+
+    // Verify compact sync code generation round-trips emoji content without throwing
+    await page.getByRole('button', { name: /Settings and backup/i }).click();
+    const settingsTabs = page.getByRole('tablist', { name: 'Settings sections' });
+    await settingsTabs.getByRole('tab', { name: 'Backup & Sync' }).click();
+    await page.getByRole('button', { name: 'Generate Code / QR' }).click();
+    await expect(page.getByLabel('Generated sync code')).toHaveValue(/^RS4Q\./);
+
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Go back' }).click();
+    } else {
+      await page.getByRole('button', { name: 'Close settings' }).click();
+    }
+
+    await page
+      .waitForFunction(() => !document.documentElement.matches(':active-view-transition'))
+      .catch(() => undefined);
+    await page.evaluate(async () => {
+      const finite = document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity);
+      await Promise.all(finite.map((a) => a.finished.catch(() => undefined)));
+    });
+    const results = await new AxeBuilder({ page }).analyze();
+    const severe = results.violations.filter(
+      (v) => v.impact === 'critical' || v.impact === 'serious',
+    );
+    expect(severe, 'axe-core violations after emoji workflow').toEqual([]);
   });
 });
